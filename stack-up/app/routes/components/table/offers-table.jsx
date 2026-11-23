@@ -245,8 +245,6 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                             </s-text>
                         </s-clickable>
                     </s-table-header>
-                    <s-table-header>Cart Click</s-table-header>
-                    <s-table-header>Bundle Views</s-table-header>
                 </s-table-header-row>
 
                 <s-table-body>
@@ -329,8 +327,6 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                                             {offer.totalSale.toFixed(2)}
                                         </s-text>
                                     </s-table-cell>
-                                    <s-table-cell>{offer.cartClicks}</s-table-cell>
-                                    <s-table-cell>{offer.bundleViews}</s-table-cell>
                                 </s-table-row>
                             );
                         })

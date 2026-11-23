@@ -3,6 +3,7 @@ import { useLoaderData, useFetcher, useNavigate } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { syncAppStatusMetafield } from "../utils/appStatus.server";
+import { checkAllThemeBlocksStatus } from "../utils/themeBlockStatus.server";
 import { syncAllActiveOffersToShopMetafield } from "../utils/bundleMetafields.server";
 import { syncAllActiveSelectedOffersToShopMetafield } from "../utils/selectedOffersMetafields.server";
 import { syncAllActiveVolumeOffersToShopMetafield } from "../utils/volumeMetafields.server";
@@ -71,7 +72,7 @@ export const loader = async ({ request }) => {
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-  const [statusResult, masterDiscounts, counts, recentOffers, orderUsages, shopDetails] = await Promise.all([
+  const [statusResult, masterDiscounts, counts, recentOffers, orderUsages, shopDetails, themeBlocksStatus] = await Promise.all([
     syncAppStatusMetafield(admin),
     ensureMasterDiscounts(admin).catch((e) => {
       console.warn("Could not ensure master discounts:", e);
@@ -123,13 +124,18 @@ export const loader = async ({ request }) => {
       },
     }).catch(() => []),
     getShopDetails(admin, session.shop),
+    checkAllThemeBlocksStatus(admin, session.shop).catch(() => ({})),
+  ]);
+
+  // Background syncs and cleanups (fire without cluttering destructuring)
+  Promise.all([
     syncAllActiveOffersToShopMetafield(admin).catch((e) => console.warn("Failed to sync paired offers:", e)),
     syncAllActiveSelectedOffersToShopMetafield(admin).catch((e) => console.warn("Failed to sync selected offers:", e)),
     syncAllActiveVolumeOffersToShopMetafield(admin).catch((e) => console.warn("Failed to sync volume offers:", e)),
     syncAllActiveBogoOffersToShopMetafield(admin).catch((e) => console.warn("Failed to sync bogo offers:", e)),
     syncAllActiveCartGoalOffersToShopMetafield(admin).catch((e) => console.warn("Failed to sync cart goal offers:", e)),
     cleanupLegacyDiscounts(admin).catch((e) => console.warn("Failed to cleanup legacy discounts:", e)),
-  ]);
+  ]).catch(() => {});
 
   // Aggregate metrics
   const uniqueOrders = new Map();
@@ -145,15 +151,27 @@ export const loader = async ({ request }) => {
   const isAppEmbedEnabled = Boolean(statusResult?.isAppEmbedEnabled);
   const numericThemeId = statusResult?.numericThemeId;
 
+  let productThemeEditorUrl = `https://admin.shopify.com/store/${shopName}/themes/current/editor?template=product`;
   if (numericThemeId) {
     themeEditorUrl = `https://admin.shopify.com/store/${shopName}/themes/${numericThemeId}/editor?context=apps${activateQuery}`;
+    productThemeEditorUrl = `https://admin.shopify.com/store/${shopName}/themes/${numericThemeId}/editor?template=product`;
   }
+
+  // Check if at least one product-level discount block is already added to the theme
+  const isAnyBlockAdded = Boolean(
+    themeBlocksStatus?.volume?.isBlockAdded ||
+    themeBlocksStatus?.selected?.isBlockAdded ||
+    themeBlocksStatus?.paired?.isBlockAdded ||
+    themeBlocksStatus?.bogo?.isBlockAdded
+  );
 
   return {
     shopName,
     shop: session.shop,
     themeEditorUrl,
+    productThemeEditorUrl,
     isAppEmbedEnabled,
+    isAnyBlockAdded,
     masterDiscounts,
     counts,
     recentOffers,
@@ -170,7 +188,9 @@ export default function Index() {
   const {
     shopName,
     themeEditorUrl: initialUrl,
+    productThemeEditorUrl,
     isAppEmbedEnabled: initialEnabled,
+    isAnyBlockAdded,
     counts,
     recentOffers,
     metrics,
@@ -189,7 +209,8 @@ export default function Index() {
   const [expanded, setExpanded] = useState({
     step1: !isAppEmbedEnabled,
     step2: isAppEmbedEnabled && counts.total === 0,
-    step3: false,
+    step3: isAppEmbedEnabled && counts.total > 0 && !isAnyBlockAdded,
+    step4: false,
   });
 
   const [dealsFilter, setDealsFilter] = useState("all");
@@ -223,7 +244,10 @@ export default function Index() {
     }
   };
 
-  const completedSteps = (isAppEmbedEnabled ? 1 : 0) + (counts.total > 0 ? 1 : 0);
+  const completedSteps =
+    (isAppEmbedEnabled ? 1 : 0) +
+    (counts.total > 0 ? 1 : 0) +
+    (isAnyBlockAdded ? 1 : 0);
 
   const formatMoney = (amount) => {
     return `${metrics.currencySymbol}${Number(amount || 0).toLocaleString("en-US", {
@@ -513,13 +537,13 @@ export default function Index() {
                   Use this personalized guide to get your store ready for sales.
                 </s-paragraph> */}
                 <s-paragraph color="subdued">
-                  {completedSteps} out of 3 steps completed
+                  {completedSteps} out of 4 steps completed
                 </s-paragraph>
                 <s-progress
                   accessibilityLabel="Setup progress"
                   value={completedSteps}
-                  tone={completedSteps >= 2 ? "success" : ""}
-                  max="3"
+                  tone={completedSteps >= 3 ? "success" : ""}
+                  max="4"
                 />
               </s-grid>
 
@@ -656,16 +680,16 @@ export default function Index() {
 
                 <s-divider />
 
-                {/* Step 3: Customize Widget Styling (Optional) */}
+                {/* Step 3: Add Widget Blocks in Theme Editor */}
                 <s-box>
                   <s-grid gridTemplateColumns="1fr auto" gap="base" padding="small" alignItems="center">
                     <s-stack direction="inline" gap="small-200" alignItems="center">
                       <s-icon
-                        type="circle-dashed"
-                        tone="neutral"
-                        color="subdued"
+                        type={isAnyBlockAdded ? "check-circle-filled" : "circle-dashed"}
+                        tone={isAnyBlockAdded ? "success" : "neutral"}
+                        color={isAnyBlockAdded ? undefined : "subdued"}
                       />
-                      <s-text weight="medium">Customize widget styling to match your brand (Optional)</s-text>
+                      <s-text weight="medium">Add discount blocks to your theme</s-text>
                     </s-stack>
                     <s-button
                       accessibilityLabel="Toggle step 3 details"
@@ -678,6 +702,80 @@ export default function Index() {
                     padding="small"
                     paddingBlockStart="none"
                     display={expanded.step3 ? "auto" : "none"}
+                  >
+                    <s-box padding="base" background="subdued" borderRadius="base">
+                      <s-grid
+                        gridTemplateColumns="1fr auto"
+                        gap="base"
+                        alignItems="center"
+                      >
+                        <s-grid gap="small-200">
+                          <s-paragraph>
+                            Open your theme editor on the Product page, click <b>Add block</b>, and add the StackUp widget blocks (
+                            <b>
+                              "Quantity Breaks",
+                            </b>
+                            <b>
+                              "Product Add-ons",
+                            </b>
+                            <b>
+                              "Frequently Bought",
+                            </b>
+                            <b>
+                              "BOGO"
+                            </b>
+                            ) where you want them to appear.
+                          </s-paragraph>
+                          <s-stack direction="inline" gap="small-200" alignItems="center">
+                            {isAnyBlockAdded ? (
+                              <s-badge tone="success">Blocks Added in Theme</s-badge>
+                            ) : (
+                              <s-button
+                                variant="primary"
+                                href={productThemeEditorUrl}
+                                target="_blank"
+                                icon="external"
+                              >
+                                Open Theme Editor
+                              </s-button>
+                            )}
+                          </s-stack>
+                        </s-grid>
+                        <s-box maxBlockSize="80px" maxInlineSize="80px">
+                          <s-image
+                            src="https://cdn.shopify.com/s/assets/admin/checkout/settings-customizecart-705f57c725ac05be5a34ec20c05b94298cb8afd10aac7bd9c7ad02030f48cfa0.svg"
+                            alt="Add block illustration"
+                          />
+                        </s-box>
+                      </s-grid>
+                    </s-box>
+                  </s-box>
+                </s-box>
+
+                <s-divider />
+
+                {/* Step 4: Customize Widget Styling (Optional) */}
+                <s-box>
+                  <s-grid gridTemplateColumns="1fr auto" gap="base" padding="small" alignItems="center">
+                    <s-stack direction="inline" gap="small-200" alignItems="center">
+                      <s-icon
+                        type="circle-dashed"
+                        tone="neutral"
+                        color="subdued"
+                      />
+                      <s-text weight="medium">Customize widget styling to match your brand (Optional)</s-text>
+                    </s-stack>
+                    <s-button
+                      accessibilityLabel="Toggle step 4 details"
+                      variant="tertiary"
+                      onClick={() => setExpanded({ ...expanded, step4: !expanded.step4 })}
+                      icon={expanded.step4 ? "chevron-up" : "chevron-down"}
+                    />
+                  </s-grid>
+                  <s-box
+                    padding="small"
+                    paddingBlockStart="none"
+                    display={expanded.step4 ? "auto" : "none"}
                   >
                     <s-box padding="base" background="subdued" borderRadius="base">
                       <s-grid

@@ -322,16 +322,21 @@ export default function NewOfferSelect() {
                       Boost order value directly inside the cart drawer and on the cart page. Motivate customers to unlock tiered discounts, free shipping, and free gifts with an animated progress bar.
                     </s-text>
                     {hasCartGoal && (
-                      <s-box background="subdued" padding="small" borderRadius="base">
-                        <s-stack gap="extra-tight">
-                          <s-text size="small" tone="subdued">
-                            Only 1 Cart Goal campaign can run at a time to prevent duplicate progress bars.
-                          </s-text>
-                          <s-link href={`/app/offers/cart-goal/edit/${existingCartGoal.id || existingCartGoal.numericId}`}>
-                            Edit existing campaign ({existingCartGoal.title}) →
-                          </s-link>
-                        </s-stack>
-                      </s-box>
+                      <s-banner
+                        tone="info"
+                        heading="Active campaign limit reached"
+                      >
+                        <s-paragraph>
+                          Only 1 Cart Goal campaign can run at a time to prevent duplicate progress bars on your storefront.
+                        </s-paragraph>
+                        <s-button
+                          slot="secondary-actions"
+                          variant="secondary"
+                          href={`/app/offers/cart-goal/edit/${existingCartGoal.id || existingCartGoal.numericId}`}
+                        >
+                          Edit existing campaign ({existingCartGoal.title})
+                        </s-button>
+                      </s-banner>
                     )}
                   </s-stack>
                 </s-stack>

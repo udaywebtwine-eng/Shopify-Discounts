@@ -33,7 +33,7 @@ export const loader = async ({ request }) => {
     const { admin, session } = await authenticate.admin(request);
     const shopName = session.shop.replace(".myshopify.com", "");
 
-    const [shopTimezone, dbOffers, masterDiscounts, , , , , , , themeBlocksStatus] = await Promise.all([
+    const [shopTimezone, dbOffers, masterDiscounts, themeBlocksStatus] = await Promise.all([
         getShopTimezone(admin, session.shop).catch(() => "UTC"),
         prisma.offer.findMany({
             where: {
@@ -49,14 +49,18 @@ export const loader = async ({ request }) => {
             return [];
         }),
         ensureMasterDiscounts(admin).catch(() => null),
+        checkAllThemeBlocksStatus(admin, session.shop).catch(() => ({})),
+    ]);
+
+    // Background syncs and cleanups (fire without cluttering destructuring)
+    Promise.all([
         cleanupLegacyDiscounts(admin).catch(() => { }),
         syncAllActiveOffersToShopMetafield(admin).catch(() => { }),
         syncAllActiveSelectedOffersToShopMetafield(admin).catch(() => { }),
         syncAllActiveVolumeOffersToShopMetafield(admin).catch(() => { }),
         syncAllActiveBogoOffersToShopMetafield(admin).catch(() => { }),
         syncAllActiveCartGoalOffersToShopMetafield(admin).catch(() => { }),
-        checkAllThemeBlocksStatus(admin, session.shop).catch(() => ({})),
-    ]);
+    ]).catch(() => { });
 
     // Extract the live store-wide combinations directly from master discounts in Shopify
     const masterCombines =
