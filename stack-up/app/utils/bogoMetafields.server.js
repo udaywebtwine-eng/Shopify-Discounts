@@ -108,7 +108,7 @@ export async function removeBogoMetafieldFromProducts(admin, productIds = []) {
     const deleteInputs = chunk.map((ownerId) => ({
       ownerId,
       namespace: "stack_up",
-      key: "bogo_offer",yes
+      key: "bogo_offer",
     }));
 
     try {

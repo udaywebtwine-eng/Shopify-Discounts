@@ -146,9 +146,9 @@ export function cartLinesDiscountsGenerateRun(input) {
     return { operations: [] };
   }
 
-  // 1b. Validate discount class (PRODUCT)
+  // 1b. Validate discount class (ORDER or PRODUCT)
   const discountClasses = input.discount?.discountClasses;
-  if (Array.isArray(discountClasses) && !discountClasses.includes("PRODUCT")) {
+  if (Array.isArray(discountClasses) && !discountClasses.includes("ORDER") && !discountClasses.includes("PRODUCT")) {
     return { operations: [] };
   }
 

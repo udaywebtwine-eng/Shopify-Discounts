@@ -171,11 +171,12 @@ export default function OffersComparisonChart({
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f2f5" />
                                 <XAxis
                                     dataKey="title"
+                                    interval={0}
                                     tickLine={false}
                                     axisLine={{ stroke: "#e2e8f0" }}
-                                    tick={{ fill: "#64748b", fontSize: 11, fontWeight: 500 }}
+                                    tick={{ fill: "#64748b", fontSize: 10, fontWeight: 500 }}
                                     tickFormatter={(val) =>
-                                        val && val.length > 15 ? `${val.substring(0, 15)}...` : val || ""
+                                        val && val.length > 9 ? `${val.substring(0, 7)}...` : val || ""
                                     }
                                     dy={6}
                                 />

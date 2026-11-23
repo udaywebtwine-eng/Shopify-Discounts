@@ -272,7 +272,7 @@ export const loader = async ({ request }) => {
                         }
                     });
                 }
-            } catch {}
+            } catch { }
         }
     });
 
@@ -352,6 +352,7 @@ export const loader = async ({ request }) => {
 
     // 9. Aggregate Top Selling Products strictly from ordersInRange and purchasedProducts
     const productMap = {};
+    const productOrdersMap = new Map(); // canonicalId -> Set of unique orderIds
 
     ordersInRange.forEach((orderUsage) => {
         let items = [];
@@ -364,15 +365,23 @@ export const loader = async ({ request }) => {
         }
 
         if (Array.isArray(items) && items.length > 0) {
+            // Deduplicate per order with a Set
+            const seenProductIdsInOrder = new Set();
+            const orderKey = orderUsage.orderId ? String(orderUsage.orderId) : String(orderUsage.id);
+
             items.forEach((item) => {
                 if (!item || !item.productId) return;
                 const pid = String(item.productId);
                 const numericId = pid.split("/").pop();
-                const details = shopifyProductDetails[pid] || shopifyProductDetails[numericId] || {};
+                const canonicalId = pid.startsWith("gid://shopify/Product/")
+                    ? pid
+                    : `gid://shopify/Product/${pid}`;
 
-                if (!productMap[pid]) {
-                    productMap[pid] = {
-                        id: pid,
+                const details = shopifyProductDetails[canonicalId] || shopifyProductDetails[pid] || shopifyProductDetails[numericId] || {};
+
+                if (!productMap[canonicalId]) {
+                    productMap[canonicalId] = {
+                        id: canonicalId,
                         name: details.title || item.title || "Product",
                         image: details.image || "",
                         price: details.price || (item.price ? `$${Number(item.price).toFixed(2)}` : ""),
@@ -380,9 +389,23 @@ export const loader = async ({ request }) => {
                         totalOrders: 0,
                         availableQuantity: details.availableQuantity !== undefined ? details.availableQuantity : 0,
                     };
+                    productOrdersMap.set(canonicalId, new Set());
                 }
-                productMap[pid].totalOrders += 1;
-                productMap[pid].bundleCount += (item.quantity || 1);
+
+                // Deduplicate per order: increment totalOrders only once per unique order
+                if (!seenProductIdsInOrder.has(canonicalId)) {
+                    seenProductIdsInOrder.add(canonicalId);
+                    if (numericId) seenProductIdsInOrder.add(numericId);
+
+                    const orderSet = productOrdersMap.get(canonicalId);
+                    if (!orderSet.has(orderKey)) {
+                        orderSet.add(orderKey);
+                        productMap[canonicalId].totalOrders += 1;
+                    }
+                }
+
+                // Sum total purchased units across all lines
+                productMap[canonicalId].bundleCount += (item.quantity || 1);
             });
         }
     });
