@@ -163,13 +163,24 @@ export const action = async ({ request }) => {
         offerAllocatedDiscount = parseFloat(payload.total_discounts) || 0;
       }
     } else {
-      // Check line item discount allocations
-      const appIndex = Array.isArray(payload.discount_applications)
-        ? payload.discount_applications.findIndex((app) => {
-            const t = (app.title || app.description || app.code || "")?.toLowerCase().trim();
-            return t === title || t.includes(title);
-          })
-        : -1;
+      // Check line item discount allocations matching offer title or master discount type
+      const matchedAppIndices = new Set();
+      if (Array.isArray(payload.discount_applications)) {
+        payload.discount_applications.forEach((app, idx) => {
+          const t = (app.title || app.description || app.code || "")?.toLowerCase().trim();
+          if (title && (t === title || t.includes(title))) {
+            matchedAppIndices.add(idx);
+          } else if (off.type === "PAIRED" && (t.includes("paired") || (t.includes("stackup") && appliedPercentages.includes(off.percentage)))) {
+            matchedAppIndices.add(idx);
+          } else if (off.type === "SELECTED" && (t.includes("selected") || (t.includes("stackup") && appliedPercentages.includes(off.percentage)))) {
+            matchedAppIndices.add(idx);
+          } else if (off.type === "VOLUME" && (t.includes("volume") || t.includes("quantity") || t.includes("buy more"))) {
+            matchedAppIndices.add(idx);
+          } else if (off.type === "BOGO" && (t.includes("bogo") || t.includes("buy x") || t.includes("buy 1"))) {
+            matchedAppIndices.add(idx);
+          }
+        });
+      }
 
       orderLines.forEach((item) => {
         const pid = item.product_id ? String(item.product_id).trim() : "";
@@ -180,9 +191,9 @@ export const action = async ({ request }) => {
           const unitPrice = parseFloat(item.price) || 0;
 
           let lineDiscount = 0;
-          if (appIndex !== -1 && Array.isArray(item.discount_allocations)) {
+          if (Array.isArray(item.discount_allocations)) {
             for (const alloc of item.discount_allocations) {
-              if (alloc.discount_application_index === appIndex) {
+              if (matchedAppIndices.size === 0 || matchedAppIndices.has(alloc.discount_application_index)) {
                 lineDiscount += parseFloat(alloc.amount) || 0;
               }
             }
@@ -199,6 +210,19 @@ export const action = async ({ request }) => {
           });
         }
       });
+
+      // If line item allocations weren't indexed by Shopify, distribute discount proportionally
+      if (offerAllocatedDiscount === 0 && purchasedItems.length > 0) {
+        const totalLineAmount = purchasedItems.reduce((sum, it) => sum + (it.price * it.quantity), 0);
+        const effectiveDiscount = matchedOffers.length === 1 ? (parseFloat(payload.total_discounts) || 0) : 0;
+        if (effectiveDiscount > 0 && totalLineAmount > 0) {
+          purchasedItems.forEach((it) => {
+            const lineTotal = it.price * it.quantity;
+            it.discountAmount = (lineTotal / totalLineAmount) * effectiveDiscount;
+          });
+          offerAllocatedDiscount = effectiveDiscount;
+        }
+      }
     }
 
     matchedOffers.push({

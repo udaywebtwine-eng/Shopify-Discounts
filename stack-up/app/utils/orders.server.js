@@ -254,9 +254,29 @@ export async function cleanupMismatchedOrders(shop) {
         });
       }
 
-      // Recalculate accurate stats
+      // Recalculate accurate stats (Itemized revenue for product offers, cart total for Cart Goal)
       const newUsageCount = validUsages.length;
-      const newRevenue = validUsages.reduce((sum, o) => sum + (o.totalPrice || 0), 0);
+      const newRevenue = validUsages.reduce((sum, o) => {
+        if (offer.type === "CART_GOAL") {
+          return sum + (o.totalPrice || 0);
+        }
+        const prodData = o.purchasedProducts ?? rawProductMap.get(o.id);
+        if (prodData) {
+          try {
+            const items = typeof prodData === "string" ? JSON.parse(prodData) : prodData;
+            if (Array.isArray(items) && items.length > 0) {
+              const itemSum = items.reduce((iSum, it) => {
+                const price = parseFloat(it.price) || 0;
+                const qty = Number(it.quantity) || 1;
+                const discount = parseFloat(it.discountAmount) || 0;
+                return iSum + Math.max(0, (price * qty) - discount);
+              }, 0);
+              return sum + itemSum;
+            }
+          } catch {}
+        }
+        return sum + (o.totalPrice || 0);
+      }, 0);
       const newDiscount = validUsages.reduce((sum, o) => sum + (o.discountAmount || 0), 0);
 
       await db.offer.update({

@@ -125,6 +125,13 @@ export const loader = async ({ request }) => {
                         o.purchasedProducts = rawMap.get(o.id);
                     }
                 });
+                allOffers.forEach((off) => {
+                    (off.orders || []).forEach((o) => {
+                        if (!o.purchasedProducts && rawMap.has(o.id)) {
+                            o.purchasedProducts = rawMap.get(o.id);
+                        }
+                    });
+                });
             } catch (rawErr) {
                 console.warn("Could not query raw purchasedProducts in analytics:", rawErr);
             }
@@ -217,7 +224,37 @@ export const loader = async ({ request }) => {
     const offersData = allOffers.map((off) => {
         const offOrders = off.orders || [];
         const ordersCount = offOrders.length || off.usageCount || 0;
-        const salesAmount = offOrders.reduce((sum, o) => sum + (o.totalPrice || 0), 0) || off.totalRevenue || 0;
+        let salesAmount = 0;
+        if (off.type === "CART_GOAL") {
+            // Cart Goal applies storewide to the entire cart spend threshold
+            salesAmount = offOrders.reduce((sum, o) => sum + (o.totalPrice || 0), 0) || off.totalRevenue || 0;
+        } else {
+            // Product-specific offers (BOGO, PAIRED, SELECTED, VOLUME): calculate strictly from participating items
+            let hasItemized = false;
+            salesAmount = offOrders.reduce((sum, o) => {
+                const prodData = o.purchasedProducts;
+                if (prodData) {
+                    try {
+                        const items = typeof prodData === "string" ? JSON.parse(prodData) : prodData;
+                        if (Array.isArray(items) && items.length > 0) {
+                            hasItemized = true;
+                            const itemSum = items.reduce((iSum, it) => {
+                                const price = parseFloat(it.price) || 0;
+                                const qty = Number(it.quantity) || 1;
+                                const discount = parseFloat(it.discountAmount) || 0;
+                                return iSum + Math.max(0, (price * qty) - discount);
+                            }, 0);
+                            return sum + itemSum;
+                        }
+                    } catch {}
+                }
+                return sum + (o.totalPrice || 0);
+            }, 0);
+
+            if (!hasItemized && off.totalRevenue) {
+                salesAmount = off.totalRevenue;
+            }
+        }
 
         let discountType = "Paired Products";
         if (off.type === "SELECTED") discountType = "Selected Products";
