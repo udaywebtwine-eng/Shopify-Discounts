@@ -30,7 +30,9 @@ import {
 } from "../utils/selectedOffersMetafields.server";
 import { getActiveMainProductsMap, checkMainProductConflicts } from "../utils/productConflicts.server";
 import { syncRecentOrdersFromShopify } from "../utils/orders.server";
+import { checkThemeBlockStatus } from "../utils/themeBlockStatus.server";
 import SelectedWidgetPreview from "./components/Preview/SelectedWidgetPreview";
+import ThemeBlockStatusBanner from "./components/ThemeBlockStatusBanner";
 
 export const loader = async ({ request, params }) => {
     const t0 = performance.now();
@@ -210,6 +212,9 @@ export const loader = async ({ request, params }) => {
     const tEnd = performance.now();
     console.log(`⏱️ [SelectedProducts: EditLoader] Loaded offer ${numericId} in ${(tEnd - t0).toFixed(0)}ms`);
 
+    // Check if theme app block for Selected Products / Add-ons is added to theme
+    const themeBlockStatus = await checkThemeBlockStatus(admin, "selected", shop);
+
     // Load products already used as Main/Target in OTHER active offers
     const usedMainMap = await getActiveMainProductsMap({
         shop,
@@ -264,6 +269,7 @@ export const loader = async ({ request, params }) => {
             totalDiscountAmount: dbFallback.totalDiscountAmount || 0,
             recentOrders: dbFallback.orders || [],
         },
+        themeBlockStatus,
         shop,
     };
 };
@@ -1080,6 +1086,15 @@ export default function EditSelectedProductOffer() {
                 }}
             >
                 <s-stack gap="base">
+                    {data.themeBlockStatus && (
+                        <ThemeBlockStatusBanner
+                            isBlockAdded={data.themeBlockStatus.isBlockAdded}
+                            deepLinkUrl={data.themeBlockStatus.deepLinkUrl}
+                            blockName={data.themeBlockStatus.blockName}
+                            description={data.themeBlockStatus.description}
+                        />
+                    )}
+
                     {conflictBanner && (
                         <s-banner
                             tone="critical"

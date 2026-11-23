@@ -30,7 +30,9 @@ import {
   getVolumeProductsFromOffer,
 } from "../utils/volumeMetafields.server";
 import { getActiveMainProductsMap, checkMainProductConflicts } from "../utils/productConflicts.server";
+import { checkThemeBlockStatus } from "../utils/themeBlockStatus.server";
 import VolumeWidgetPreview from "./components/Preview/VolumeWidgetPreview";
+import ThemeBlockStatusBanner from "./components/ThemeBlockStatusBanner";
 
 function normalizeTier(tier, idx = 0, hasExplicitDefault = false) {
   const minQty = Number(tier.mq ?? tier.quantity ?? (idx + 1));
@@ -200,6 +202,9 @@ export const loader = async ({ request, params }) => {
     console.warn("[VolumeEdit:Loader] Could not fetch volume_widget_settings:", err);
   }
 
+  // Check if theme app block for Volume Discounts is added
+  const themeBlockStatus = await checkThemeBlockStatus(admin, "volume", shop);
+
   return {
     offer: {
       id: offer.id,
@@ -227,6 +232,7 @@ export const loader = async ({ request, params }) => {
     shopCurrency,
     usedMainProducts,
     widgetSettings,
+    themeBlockStatus,
   };
 };
 
@@ -279,7 +285,7 @@ export const action = async ({ request, params }) => {
 
       return redirect(`/app/offers/volume/edit/${numericId}?deactivated=true`);
     } catch (err) {
-      return { error: err instanceof Error ? err.message : "Failed to deactivate offer." };
+    return { error: err instanceof Error ? err.message : "Failed to deactivate offer." };
     }
   }
 
@@ -294,7 +300,7 @@ export const action = async ({ request, params }) => {
 
       return redirect(`/app/offers/volume/edit/${numericId}?activated=true`);
     } catch (err) {
-      return { error: err instanceof Error ? err.message : "Failed to activate offer." };
+    return { error: err instanceof Error ? err.message : "Failed to activate offer." };
     }
   }
 
@@ -311,7 +317,7 @@ export const action = async ({ request, params }) => {
 
       return redirect("/app/offers?deleted=true");
     } catch (err) {
-      return { error: err instanceof Error ? err.message : "Failed to delete offer." };
+    return { error: err instanceof Error ? err.message : "Failed to delete offer." };
     }
   }
 
@@ -366,11 +372,11 @@ export const action = async ({ request, params }) => {
   const qtySet = new Set();
   for (const t of compactTiers) {
     if (qtySet.has(t.mq)) {
-      return { error: `Duplicate tier quantity: Buy ${t.mq} is defined more than once.` };
+    return { error: `Duplicate tier quantity: Buy ${t.mq} is defined more than once.` };
     }
     qtySet.add(t.mq);
     if (t.d < 0 || (t.t === "P" && t.d > 100)) {
-      return { error: `Discount for Buy ${t.mq} must be between 1 and 100%.` };
+    return { error: `Discount for Buy ${t.mq} must be between 1 and 100%.` };
     }
   }
 
@@ -386,8 +392,7 @@ export const action = async ({ request, params }) => {
     const names = conflictCheck.conflictingProducts
       .map((cp) => `"${cp.title || cp.numericId}" (in offer: "${cp.offerTitle}")`)
       .join(", ");
-    return {
-      error: `${names} already has an active volume offer. Please remove it from the other offer first.`,
+    return { error: `${names} already has an active volume offer. Please remove it from the other offer first.`,
     };
   }
 
@@ -489,7 +494,7 @@ function getCurrencySymbol(code) {
 }
 
 export default function VolumeEdit() {
-  const { offer, shop, shopCurrency, shopTimezone, timezoneAbbr, currentTime, usedMainProducts, widgetSettings } = useLoaderData();
+  const { offer, shop, shopCurrency, shopTimezone, timezoneAbbr, currentTime, usedMainProducts, widgetSettings, themeBlockStatus } = useLoaderData();
   const actionData = useActionData();
   const navigation = useNavigation();
   const submit = useSubmit();
@@ -611,8 +616,7 @@ export default function VolumeEdit() {
     const firstConflict = usedMainProducts.find((p) =>
       conflictingProducts.some((cp) => String(cp.id).split("/").pop() === String(p.numericId))
     );
-    return {
-      message: `${names} already has an active volume offer. Please deactivate or remove it from the existing offer first.`,
+    return { message: `${names} already has an active volume offer. Please deactivate or remove it from the existing offer first.`,
       url: firstConflict?.editUrl || null,
     };
   }, [conflictingProducts, usedMainProducts]);
@@ -1020,6 +1024,15 @@ export default function VolumeEdit() {
         }}
       >
         <s-stack gap="base">
+          {themeBlockStatus && (
+            <ThemeBlockStatusBanner
+              isBlockAdded={themeBlockStatus.isBlockAdded}
+              deepLinkUrl={themeBlockStatus.deepLinkUrl}
+              blockName={themeBlockStatus.blockName}
+              description={themeBlockStatus.description}
+            />
+          )}
+
           {conflictBanner && (
             <s-banner
               tone="critical"

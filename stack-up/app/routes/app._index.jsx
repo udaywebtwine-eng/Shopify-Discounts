@@ -330,34 +330,48 @@ export default function Index() {
         {/* 2. OVERVIEW METRICS STRIP                                                  */}
         {/* ========================================================================= */}
 
-        <s-stack direction="inline" justifyContent="space-between" alignContent="flex-end">
+        <s-stack direction="inline" justifyContent="space-between" alignItems="end">
           <s-box>
             <s-heading>Overview</s-heading>
             <s-paragraph>Performance summary for the last 30 days</s-paragraph>
           </s-box>
           <s-box>
             <s-stack direction="inline" gap="base">
-              <s-button
-                variant="secondary"
-                tone="neutral"
-                icon="chart-vertical"
-                accessibilityLabel="View full analytics"
-                onClick={() => navigate("/app/analytics")}
-              />
-              <s-button
-                variant="secondary"
-                tone="neutral"
-                icon="layout-buy-button-horizontal"
-                accessibilityLabel="Customize widgets"
-                onClick={() => navigate("/app/customize")}
-              />
-              <s-button
-                variant="secondary"
-                tone="neutral"
-                icon="apps"
-                accessibilityLabel="View all discount offers"
-                onClick={() => navigate("/app/offers")}
-              />
+              <s-box>
+                <s-button
+                  variant="secondary"
+                  tone="neutral"
+                  icon="chart-vertical"
+                  accessibilityLabel="View full analytics"
+                  interestFor="btn-tip-analytics"
+                  onClick={() => navigate("/app/analytics")}
+                />
+                <s-tooltip id="btn-tip-analytics">View full analytics</s-tooltip>
+              </s-box>
+
+              <s-box>
+                <s-button
+                  variant="secondary"
+                  tone="neutral"
+                  icon="layout-buy-button-horizontal"
+                  accessibilityLabel="Customize widgets"
+                  interestFor="btn-tip-customize"
+                  onClick={() => navigate("/app/customize")}
+                />
+                <s-tooltip id="btn-tip-customize">Customize widgets</s-tooltip>
+              </s-box>
+
+              <s-box>
+                <s-button
+                  variant="secondary"
+                  tone="neutral"
+                  icon="apps"
+                  accessibilityLabel="View all discount offers"
+                  interestFor="btn-tip-offers"
+                  onClick={() => navigate("/app/offers")}
+                />
+                <s-tooltip id="btn-tip-offers">Create discount offers</s-tooltip>
+              </s-box>
             </s-stack>
           </s-box>
         </s-stack>
@@ -408,7 +422,11 @@ export default function Index() {
             >
               <s-grid gap="small-300">
                 <s-text color="subdued">Added revenue</s-text>
-                <s-heading size="medium">{formatMoney(metrics.addedRevenue)}</s-heading>
+                <s-heading size="medium">
+                  <s-badge tone="success">
+                    {formatMoney(metrics.addedRevenue)}
+                  </s-badge>
+                </s-heading>
               </s-grid>
             </s-clickable>
 
@@ -422,7 +440,9 @@ export default function Index() {
             >
               <s-grid gap="small-300">
                 <s-text color="subdued">Orders with discounts</s-text>
-                <s-heading size="medium">{metrics.totalOrders}</s-heading>
+                <s-badge tone="info">
+                  <s-heading size="medium">{metrics.totalOrders}</s-heading>
+                </s-badge>
               </s-grid>
             </s-clickable>
 
@@ -437,7 +457,9 @@ export default function Index() {
               <s-grid gap="small-300">
                 <s-text color="subdued">Average order value</s-text>
                 <s-heading size="medium">
-                  {metrics.totalOrders > 0 ? formatMoney(metrics.aov) : "—"}
+                  <s-badge tone="caution">
+                    {metrics.totalOrders > 0 ? formatMoney(metrics.aov) : "—"}
+                  </s-badge>
                 </s-heading>
               </s-grid>
             </s-clickable>
@@ -453,7 +475,7 @@ export default function Index() {
               <s-grid gap="small-300">
                 <s-text color="subdued">Active campaigns</s-text>
                 <s-stack direction="inline" gap="small-200" alignItems="center">
-                  <s-badge tone={counts.total > 0 ? "success" : "neutral"}>
+                  <s-badge tone={counts.total > 0 ? "warning" : "neutral"}>
                     <s-stack direction="inline" gap="small-300">
                       <s-heading size="medium">{counts.total}</s-heading>
                       {counts.total > 0 ? "Live" : "Idle"}
@@ -510,11 +532,14 @@ export default function Index() {
                 {/* Step 1: Turn on App Embed */}
                 <s-box>
                   <s-grid gridTemplateColumns="1fr auto" gap="base" padding="small" alignItems="center">
-                    <s-checkbox
-                      label="Turn on the app embed in your theme"
-                      checked={isAppEmbedEnabled}
-                      disabled
-                    />
+                    <s-stack direction="inline" gap="small-200" alignItems="center">
+                      <s-icon
+                        type={isAppEmbedEnabled ? "check-circle-filled" : "circle-dashed"}
+                        tone={isAppEmbedEnabled ? "success" : "neutral"}
+                        color={isAppEmbedEnabled ? undefined : "subdued"}
+                      />
+                      <s-text weight="medium">Turn on the app embed in your theme</s-text>
+                    </s-stack>
                     <s-button
                       accessibilityLabel="Toggle step 1 details"
                       variant="tertiary"
@@ -575,11 +600,14 @@ export default function Index() {
                 {/* Step 2: Activate First Discount Offer */}
                 <s-box>
                   <s-grid gridTemplateColumns="1fr auto" gap="base" padding="small" alignItems="center">
-                    <s-checkbox
-                      label="Activate your first discount offer"
-                      checked={counts.total > 0}
-                      disabled
-                    />
+                    <s-stack direction="inline" gap="small-200" alignItems="center">
+                      <s-icon
+                        type={counts.total > 0 ? "check-circle-filled" : "circle-dashed"}
+                        tone={counts.total > 0 ? "success" : "neutral"}
+                        color={counts.total > 0 ? undefined : "subdued"}
+                      />
+                      <s-text weight="medium">Activate your first discount offer</s-text>
+                    </s-stack>
                     <s-button
                       accessibilityLabel="Toggle step 2 details"
                       variant="tertiary"
@@ -631,10 +659,14 @@ export default function Index() {
                 {/* Step 3: Customize Widget Styling (Optional) */}
                 <s-box>
                   <s-grid gridTemplateColumns="1fr auto" gap="base" padding="small" alignItems="center">
-                    <s-checkbox
-                      label="Customize widget styling to match your brand (Optional)"
-                      checked={false}
-                    />
+                    <s-stack direction="inline" gap="small-200" alignItems="center">
+                      <s-icon
+                        type="circle-dashed"
+                        tone="neutral"
+                        color="subdued"
+                      />
+                      <s-text weight="medium">Customize widget styling to match your brand (Optional)</s-text>
+                    </s-stack>
                     <s-button
                       accessibilityLabel="Toggle step 3 details"
                       variant="tertiary"

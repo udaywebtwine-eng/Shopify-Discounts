@@ -25,7 +25,9 @@ import {
 } from "../utils/timezone";
 import { ensureMasterDiscounts } from "../utils/masterDiscount.server";
 import { syncAllActiveCartGoalOffersToShopMetafield, getCartGoalConfiguration } from "../utils/cartGoalMetafields.server";
+import { checkThemeBlockStatus } from "../utils/themeBlockStatus.server";
 import CartGoalWidgetPreview from "./components/Preview/CartGoalWidgetPreview";
+import ThemeBlockStatusBanner from "./components/ThemeBlockStatusBanner";
 
 export const loader = async ({ request, params }) => {
   const { admin, session } = await authenticate.admin(request);
@@ -112,6 +114,9 @@ export const loader = async ({ request, params }) => {
     console.warn("[CartGoalEdit:Loader] Failed to fetch cart_goal_widget_settings:", e);
   }
 
+  // Check if theme app block for Cart Goal Progress Bar is added to cart page
+  const themeBlockStatus = await checkThemeBlockStatus(admin, "cartGoal", shop);
+
   return {
     shopTimezone,
     timezoneAbbr,
@@ -120,6 +125,7 @@ export const loader = async ({ request, params }) => {
     shopCurrency,
     isFunctionDeployed: Boolean(masterStatus?.cartGoalMaster),
     widgetSettings,
+    themeBlockStatus,
     offer: {
       ...offer,
       computedStatus,
@@ -338,6 +344,7 @@ export default function CartGoalEditRoute() {
     offer,
     configuration,
     widgetSettings,
+    themeBlockStatus,
   } = useLoaderData();
   const actionData = useActionData();
   const navigation = useNavigation();
@@ -860,6 +867,15 @@ export default function CartGoalEditRoute() {
 
       <form onSubmit={(e) => { e.preventDefault(); handleSubmit(); }}>
         <s-stack gap="base">
+          {themeBlockStatus && (
+            <ThemeBlockStatusBanner
+              isBlockAdded={themeBlockStatus.isBlockAdded}
+              deepLinkUrl={themeBlockStatus.deepLinkUrl}
+              blockName={themeBlockStatus.blockName}
+              description={themeBlockStatus.description}
+            />
+          )}
+
           {actionData?.error && (
             <s-banner tone="critical" heading="Cannot save campaign" dismissible>
               <s-paragraph>{actionData.error}</s-paragraph>

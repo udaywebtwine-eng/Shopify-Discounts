@@ -29,7 +29,9 @@ import {
   getBogoBuyProducts,
 } from "../utils/bogoMetafields.server";
 import { getActiveMainProductsMap, checkMainProductConflicts } from "../utils/productConflicts.server";
+import { checkThemeBlockStatus } from "../utils/themeBlockStatus.server";
 import BogoWidgetPreview from "./components/Preview/BogoWidgetPreview";
+import ThemeBlockStatusBanner from "./components/ThemeBlockStatusBanner";
 
 export const loader = async ({ request, params }) => {
   const { admin, session } = await authenticate.admin(request);
@@ -268,6 +270,9 @@ export const loader = async ({ request, params }) => {
     editUrl: `/app/offers/bogo/edit/${info.numericId}`,
   }));
 
+  // Check if theme app block for BOGO Deals is added
+  const themeBlockStatus = await checkThemeBlockStatus(admin, "bogo", shop);
+
   return {
     offer: {
       id: offer.id,
@@ -297,6 +302,7 @@ export const loader = async ({ request, params }) => {
     shopCurrency,
     usedMainProducts,
     widgetSettings,
+    themeBlockStatus,
   };
 };
 
@@ -529,7 +535,7 @@ function getCurrencySymbol(code) {
 }
 
 export default function BogoEdit() {
-  const { offer, shopTimezone, timezoneAbbr, shop, shopCurrency, usedMainProducts, widgetSettings } = useLoaderData();
+  const { offer, shopTimezone, timezoneAbbr, shop, shopCurrency, usedMainProducts, widgetSettings, themeBlockStatus } = useLoaderData();
   const actionData = useActionData();
   const navigation = useNavigation();
   const submit = useSubmit();
@@ -958,6 +964,15 @@ export default function BogoEdit() {
         }}
       >
         <s-stack gap="base">
+          {themeBlockStatus && (
+            <ThemeBlockStatusBanner
+              isBlockAdded={themeBlockStatus.isBlockAdded}
+              deepLinkUrl={themeBlockStatus.deepLinkUrl}
+              blockName={themeBlockStatus.blockName}
+              description={themeBlockStatus.description}
+            />
+          )}
+
           {actionData?.error && (
             <s-banner tone="critical" heading="Could not update promotion">
               <s-paragraph>{actionData.error}</s-paragraph>

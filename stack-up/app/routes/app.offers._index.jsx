@@ -26,13 +26,14 @@ import {
 } from "../utils/bogoMetafields.server";
 import { syncAllActiveCartGoalOffersToShopMetafield } from "../utils/cartGoalMetafields.server";
 import { ensureMasterDiscounts, cleanupLegacyDiscounts } from "../utils/masterDiscount.server";
+import { checkAllThemeBlocksStatus } from "../utils/themeBlockStatus.server";
 
 export const loader = async ({ request }) => {
     const t0 = performance.now();
     const { admin, session } = await authenticate.admin(request);
     const shopName = session.shop.replace(".myshopify.com", "");
 
-    const [shopTimezone, dbOffers, masterDiscounts] = await Promise.all([
+    const [shopTimezone, dbOffers, masterDiscounts, , , , , , , themeBlocksStatus] = await Promise.all([
         getShopTimezone(admin, session.shop).catch(() => "UTC"),
         prisma.offer.findMany({
             where: {
@@ -54,6 +55,7 @@ export const loader = async ({ request }) => {
         syncAllActiveVolumeOffersToShopMetafield(admin).catch(() => { }),
         syncAllActiveBogoOffersToShopMetafield(admin).catch(() => { }),
         syncAllActiveCartGoalOffersToShopMetafield(admin).catch(() => { }),
+        checkAllThemeBlocksStatus(admin, session.shop).catch(() => ({})),
     ]);
 
     // Extract the live store-wide combinations directly from master discounts in Shopify
@@ -102,7 +104,7 @@ export const loader = async ({ request }) => {
                 try {
                     const cfg = typeof dbo.configuration === "string" ? JSON.parse(dbo.configuration) : dbo.configuration;
                     tiers = cfg?.tiers || [];
-                } catch {}
+                } catch { }
                 mainCount = tiers.length;
                 subCount = tiers.filter((t) => t.freeGift).length;
             }
@@ -163,6 +165,20 @@ export const loader = async ({ request }) => {
                         ? `${mainCount} Target + ${subCount} Add-on`
                         : `${mainCount} Main + ${subCount} Sub`;
 
+        // Determine theme block status for this offer type
+        const blockKey = isCartGoal
+            ? "cartGoal"
+            : isBogo
+                ? "bogo"
+                : isVolume
+                    ? "volume"
+                    : isSelected
+                        ? "selected"
+                        : "paired";
+
+        const blockInfo = themeBlocksStatus?.[blockKey] || null;
+        const isBlockMissing = blockInfo ? !blockInfo.isBlockAdded : false;
+
         return {
             id: dbo.discountId,
             numericId: dbo.numericId,
@@ -184,6 +200,8 @@ export const loader = async ({ request }) => {
             usageCount: dbo.usageCount || 0,
             startDate: dbo.startsAt ? formatDateInShopTimezone(dbo.startsAt, shopTimezone) : "Immediate",
             endDate: dbo.endsAt ? formatDateInShopTimezone(dbo.endsAt, shopTimezone) : null,
+            isBlockMissing,
+            blockInfo,
         };
     });
 
@@ -314,6 +332,12 @@ export default function AllOffersIndex() {
     const [isNavigatingCreate, setIsNavigatingCreate] = useState(false);
     const isCreateLoading = isNavigatingCreate || (navigation.state === "loading" && navigation.location?.pathname?.includes("/offers/new"));
     const [offerToDelete, setOfferToDelete] = useState(null);
+    const [themeWarningOffer, setThemeWarningOffer] = useState(null);
+
+    const handleOpenThemeWarning = (offer) => {
+        setThemeWarningOffer(offer);
+        shopify.modal.show("theme-block-warning-modal");
+    };
 
     const handleCreateOffer = () => {
         try {
@@ -753,7 +777,6 @@ export default function AllOffersIndex() {
                             <s-table-header>Discount</s-table-header>
                             <s-table-header>Products</s-table-header>
                             <s-table-header>Status</s-table-header>
-                            <s-table-header>Combinations</s-table-header>
                             <s-table-header>Used</s-table-header>
                             <s-table-header>Schedule</s-table-header>
                             <s-table-header>Actions</s-table-header>
@@ -853,50 +876,6 @@ export default function AllOffersIndex() {
                                                 </s-badge>
                                             </s-table-cell>
 
-                                            {/* Combinations */}
-                                            <s-table-cell>
-                                                <s-tooltip id={`combo-tip-${offer.numericId}`}>
-                                                    {[
-                                                        offer.combinesWith.productDiscounts ? "Product" : null,
-                                                        offer.combinesWith.orderDiscounts ? "Order" : null,
-                                                        offer.combinesWith.shippingDiscounts ? "Shipping" : null,
-                                                    ].filter(Boolean).length > 0
-                                                        ? `Combines with: ${[
-                                                            offer.combinesWith.productDiscounts ? "Product" : null,
-                                                            offer.combinesWith.orderDiscounts ? "Order" : null,
-                                                            offer.combinesWith.shippingDiscounts ? "Shipping" : null,
-                                                        ].filter(Boolean).join(", ")} · Click to edit in Settings`
-                                                        : "Does not combine with other discounts · Click to edit in Settings"}
-                                                </s-tooltip>
-                                                <s-link href="/app/settings" interestFor={`combo-tip-${offer.numericId}`}>
-                                                    <s-stack direction="inline" gap="small-400" alignItems="center">
-                                                        {/* Product Discounts Icon */}
-                                                        <s-icon
-                                                            type="product-add"
-                                                            size="small"
-                                                            tone={offer.combinesWith.productDiscounts ? "auto" : "subdued"}
-                                                            color={offer.combinesWith.productDiscounts ? "base" : "subdued"}
-                                                        />
-
-                                                        {/* Order Discounts Icon */}
-                                                        <s-icon
-                                                            type="order"
-                                                            size="small"
-                                                            tone={offer.combinesWith.orderDiscounts ? "auto" : "subdued"}
-                                                            color={offer.combinesWith.orderDiscounts ? "base" : "subdued"}
-                                                        />
-
-                                                        {/* Shipping Discounts Icon */}
-                                                        <s-icon
-                                                            type="delivery"
-                                                            size="small"
-                                                            tone={offer.combinesWith.shippingDiscounts ? "auto" : "subdued"}
-                                                            color={offer.combinesWith.shippingDiscounts ? "base" : "subdued"}
-                                                        />
-                                                    </s-stack>
-                                                </s-link>
-                                            </s-table-cell>
-
                                             {/* Used count */}
                                             <s-table-cell>
                                                 <s-text weight={offer.usageCount > 0 ? "bold" : "regular"}>
@@ -916,12 +895,17 @@ export default function AllOffersIndex() {
                                                 </div>
                                             </s-table-cell>
 
-                                            {/* Actions: Edit & Delete */}
+                                            {/* Actions: Theme Warning, Edit & Delete */}
                                             <s-table-cell>
                                                 <s-tooltip id={`edit-tip-${offer.numericId}`}>Edit offer</s-tooltip>
                                                 <s-tooltip id={`delete-tip-${offer.numericId}`}>Delete offer</s-tooltip>
+                                                {offer.isBlockMissing && (
+                                                    <s-tooltip id={`theme-tip-${offer.numericId}`}>Theme block missing</s-tooltip>
+                                                )}
 
                                                 <s-stack direction="inline" gap="small" alignItems="center">
+
+
                                                     {/* Edit Button (Pencil Icon) */}
                                                     <s-button
                                                         variant="primary"
@@ -943,6 +927,19 @@ export default function AllOffersIndex() {
                                                         onClick={() => handleOpenDeleteModal(offer)}
                                                         disabled={(isSubmitting || isNavigatingEdit || isCreateLoading) ? true : undefined}
                                                     />
+
+                                                    {/* Missing Theme Block Warning Icon Button */}
+                                                    {offer.isBlockMissing && (
+                                                        <s-button
+                                                            variant="tertiary"
+                                                            tone="warning"
+                                                            interestFor={`theme-tip-${offer.numericId}`}
+                                                            accessibilityLabel="Theme block missing"
+                                                            onClick={() => handleOpenThemeWarning(offer)}
+                                                        >
+                                                            <s-icon tone="caution" type="alert-triangle" />
+                                                        </s-button>
+                                                    )}
                                                 </s-stack>
                                             </s-table-cell>
                                         </s-table-row>
@@ -979,6 +976,40 @@ export default function AllOffersIndex() {
                             disabled={(isSubmitting || isCreateLoading) ? true : undefined}
                         >
                             Cancel
+                        </s-button>
+                    </s-modal>
+
+                    {/* Theme App Block Missing Warning Modal */}
+                    <s-modal id="theme-block-warning-modal" heading="Widget block not added to theme">
+                        <s-stack gap="base">
+                            <s-paragraph>
+                                The <b>&ldquo;{themeWarningOffer?.blockInfo?.blockName || "Widget"}&rdquo;</b> block has not been added to your theme yet.
+                            </s-paragraph>
+                            <s-paragraph tone="subdued">
+                                Without this block, customers will not be able to see the <b>&ldquo;{themeWarningOffer?.title}&rdquo;</b> widget on your store.
+                            </s-paragraph>
+                        </s-stack>
+
+                        {themeWarningOffer?.blockInfo?.deepLinkUrl && (
+                            <s-button
+                                slot="primary-action"
+                                variant="primary"
+                                href={themeWarningOffer.blockInfo.deepLinkUrl}
+                                target="_blank"
+                                icon="external"
+                                commandFor="theme-block-warning-modal"
+                                command="--hide"
+                            >
+                                Add in Theme Editor
+                            </s-button>
+                        )}
+                        <s-button
+                            slot="secondary-actions"
+                            variant="secondary"
+                            commandFor="theme-block-warning-modal"
+                            command="--hide"
+                        >
+                            Close
                         </s-button>
                     </s-modal>
 
