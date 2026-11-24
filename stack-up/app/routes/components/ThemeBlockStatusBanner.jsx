@@ -21,7 +21,7 @@ export default function ThemeBlockStatusBanner({
     >
       <s-stack gap="small-200">
         <s-paragraph>
-          To display this {description} on your storefront, please add the app block to your theme in the Theme Editor.
+          To display this {description} on your storefront, please add the app block to your theme in the Theme Editor (under <strong>Template → Add block → Apps → {blockName}</strong>).
         </s-paragraph>
         {deepLinkUrl && (
           <s-stack direction="inline" gap="small-200">

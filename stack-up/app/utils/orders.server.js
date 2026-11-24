@@ -41,6 +41,15 @@ export function getOfferProducts(offer) {
       } catch {}
       return giftProds;
     }
+    if (offer.type === "MIX_MATCH") {
+      try {
+        const cfg = typeof offer.configuration === "string" ? JSON.parse(offer.configuration) : offer.configuration;
+        const eligible = cfg?.eligibleProducts || [];
+        const targets = cfg?.targetProducts || [];
+        return [...eligible, ...targets];
+      } catch {}
+      return [];
+    }
     // SELECTED
     const p1 = JSON.parse(offer.targetProducts || "[]");
     const p2 = JSON.parse(offer.offeredProducts || offer.products || "[]");
@@ -57,8 +66,9 @@ export function getOfferProductIds(offer) {
   const prods = getOfferProducts(offer);
   const idSet = new Set();
   prods.forEach((p) => {
-    if (p?.id) {
-      const fullId = String(p.id).trim();
+    const rawId = typeof p === "object" ? p?.id : p;
+    if (rawId) {
+      const fullId = String(rawId).trim();
       const numId = fullId.split("/").pop();
       idSet.add(fullId);
       idSet.add(numId);
@@ -226,7 +236,7 @@ export async function cleanupMismatchedOrders(shop) {
 
         // 2. If purchasedProducts is populated, verify at least one product belongs to this offer (for product-specific offers)
         const prodData = usage.purchasedProducts ?? rawProductMap.get(usage.id);
-        if (prodData && offer.type !== "CART_GOAL" && offerProductIds.size > 0) {
+        if (prodData && offer.type !== "CART_GOAL" && offer.type !== "MIX_MATCH" && offerProductIds.size > 0) {
           try {
             const items = JSON.parse(prodData || "[]");
             if (Array.isArray(items) && items.length > 0) {
@@ -346,6 +356,10 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
                 id
                 title
                 quantity
+                customAttributes {
+                  key
+                  value
+                }
                 originalUnitPriceSet {
                   shopMoney {
                     amount
@@ -446,6 +460,16 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
         t.includes("free gift") ||
         t.includes("free shipping")
       );
+      const hasMasterMixMatch = appliedTitles.some((t) =>
+        ((t.includes("stackup") || t.includes("stack-up")) && (t.includes("mix") || t.includes("box"))) ||
+        t.includes("mix & match") ||
+        t.includes("mix-match") ||
+        t.includes("mix and match") ||
+        t.includes("build a box") ||
+        t.includes("custom box") ||
+        t.includes("box") ||
+        t.includes("bundle")
+      );
 
       const matchedOffers = [];
 
@@ -463,6 +487,22 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
         if (off.type === "CART_GOAL") {
           // Cart Goal is a cart-level storewide spend threshold offer. All products are eligible.
           hasMatchingProduct = true;
+        } else if (off.type === "MIX_MATCH") {
+          const hasBundleAttr = orderLines.some((line) =>
+            (line.customAttributes || []).some((attr) => attr.key === "_stackup_bundle" && String(attr.value).includes("mix_match"))
+          );
+          if (hasBundleAttr || hasMasterMixMatch) {
+            hasMatchingProduct = true;
+          } else if (offerProductIds.size > 0) {
+            for (const pid of offerProductIds) {
+              if (orderProductIds.has(pid)) {
+                hasMatchingProduct = true;
+                break;
+              }
+            }
+          } else {
+            hasMatchingProduct = true;
+          }
         } else {
           if (offerProductIds.size === 0) continue;
 
@@ -480,8 +520,15 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
 
         // GATE 3: Title or Master Discount Function Match
         const title = (off.title || "").toLowerCase().trim();
+        let widgetTitle = "";
+        try {
+          const cfg = typeof off.configuration === "string" ? JSON.parse(off.configuration) : off.configuration;
+          widgetTitle = (cfg?.widgetTitle || "").toLowerCase().trim();
+        } catch {}
+
         const titleMatches = Boolean(
-          title && appliedTitles.some((t) => t === title || t.includes(title))
+          (title && appliedTitles.some((t) => t === title || t.includes(title))) ||
+          (widgetTitle && appliedTitles.some((t) => t === widgetTitle || t.includes(widgetTitle)))
         );
 
         let isMatched = false;
@@ -494,6 +541,8 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
         } else if (off.type === "VOLUME" && hasMasterVolume) {
           isMatched = true;
         } else if (off.type === "BOGO" && hasMasterBogo) {
+          isMatched = true;
+        } else if (off.type === "MIX_MATCH" && (hasMasterMixMatch || titleMatches)) {
           isMatched = true;
         } else if (off.type === "CART_GOAL" && (hasMasterCartGoal || titleMatches)) {
           isMatched = true;
@@ -533,6 +582,41 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
               discountAmount: lineDiscount,
             });
           });
+        } else if (off.type === "MIX_MATCH") {
+          orderLines.forEach((line) => {
+            const linePid = line.product?.id ? String(line.product.id).trim() : "";
+            const lineNumId = linePid.split("/").pop();
+            const lineQty = Number(line.quantity) || 1;
+            const unitPrice = parseFloat(
+              line.discountedUnitPriceSet?.shopMoney?.amount ||
+              line.originalUnitPriceSet?.shopMoney?.amount ||
+              0
+            );
+
+            const hasBundleAttr = (line.customAttributes || []).some(
+              (attr) => attr.key === "_stackup_bundle" && String(attr.value).includes("mix_match")
+            );
+
+            let lineDiscount = 0;
+            (line.discountAllocations || []).forEach((alloc) => {
+              lineDiscount += parseFloat(alloc.allocatedAmountSet?.shopMoney?.amount) || 0;
+            });
+
+            if (hasBundleAttr || lineDiscount > 0 || offerProductIds.has(linePid) || offerProductIds.has(lineNumId) || offerProductIds.size === 0) {
+              lineAllocTotal += lineDiscount;
+              purchasedItems.push({
+                productId: linePid.startsWith("gid://shopify/Product/") ? linePid : `gid://shopify/Product/${lineNumId}`,
+                title: line.title || line.product?.title || "Product",
+                quantity: lineQty,
+                price: unitPrice,
+                discountAmount: lineDiscount,
+              });
+            }
+          });
+
+          if (lineAllocTotal === 0 && purchasedItems.length > 0) {
+            lineAllocTotal = parseFloat(order.totalDiscountsSet?.shopMoney?.amount || 0);
+          }
         } else {
           orderLines.forEach((line) => {
             const linePid = line.product?.id ? String(line.product.id).trim() : "";
@@ -554,7 +638,8 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
                   (hasMasterVolume && off.type === "VOLUME") ||
                   (hasMasterSelected && off.type === "SELECTED") ||
                   (hasMasterPaired && off.type === "PAIRED") ||
-                  (hasMasterBogo && off.type === "BOGO")
+                  (hasMasterBogo && off.type === "BOGO") ||
+                  (hasMasterMixMatch && off.type === "MIX_MATCH")
                 ) {
                   lineDiscount += parseFloat(alloc.allocatedAmountSet?.shopMoney?.amount) || 0;
                 }

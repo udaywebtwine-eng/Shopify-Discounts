@@ -358,6 +358,58 @@ export default function NewOfferSelect() {
                 </s-box>
               </s-stack>
             </s-box>
+
+            {/* Option 6: Build a Box (Mix & Match) */}
+            <s-box
+              background="subdued"
+              border="small"
+              borderRadius="base"
+              padding="base"
+            >
+              <s-stack gap="base" justifyContent="space-between">
+                <s-stack gap="base">
+                  {/* Preview Image */}
+                  <s-box
+                    borderRadius="base"
+                    overflow="hidden"
+                    border="small"
+                    background="surface"
+                  >
+                    <s-image
+                      src="/img1.png"
+                      alt="Build a Box / Mix & Match Bundle Preview"
+                      aspectRatio="16/9"
+                      objectFit="contain"
+                      inlineSize="fill"
+                    />
+                  </s-box>
+
+                  {/* Badge, Title & Description */}
+                  <s-stack gap="small">
+                    <s-stack direction="inline" justifyContent="space-between" alignItems="center">
+                      <s-badge tone="magic">Bundle Builder</s-badge>
+                    </s-stack>
+                    <s-heading size="medium">Build a Box (Mix & Match)</s-heading>
+                    <s-text tone="subdued">
+                      Let shoppers fill a custom box with products you choose. The more items they add, the bigger discount they unlock.
+                    </s-text>
+                  </s-stack>
+                </s-stack>
+
+                {/* Action Button */}
+                <s-box paddingBlockStart="base">
+                  <s-button
+                    variant="primary"
+                    inlineSize="fill"
+                    onClick={() => handleSelect("MIX_MATCH", "/app/offers/mix-match/create")}
+                    loading={selectedType === "MIX_MATCH" ? true : undefined}
+                    disabled={isBusy ? true : undefined}
+                  >
+                    Create Mix & Match Offer
+                  </s-button>
+                </s-box>
+              </s-stack>
+            </s-box>
           </s-grid>
         </s-box>
       </s-section>

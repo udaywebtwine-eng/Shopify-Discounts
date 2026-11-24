@@ -24,14 +24,15 @@ export const loader = async ({ request }) => {
   }
 
   // 2. Count active offers per type
-  let counts = { paired: 0, selected: 0, volume: 0, bogo: 0, cartGoal: 0, total: 0 };
+  let counts = { paired: 0, selected: 0, volume: 0, bogo: 0, cartGoal: 0, mixMatch: 0, total: 0 };
   try {
-    const [pairedCount, selectedCount, volumeCount, bogoCount, cartGoalCount] = await Promise.all([
+    const [pairedCount, selectedCount, volumeCount, bogoCount, cartGoalCount, mixMatchCount] = await Promise.all([
       db.offer.count({ where: { shop: session.shop, type: "PAIRED", status: "ACTIVE" } }),
       db.offer.count({ where: { shop: session.shop, type: "SELECTED", status: "ACTIVE" } }),
       db.offer.count({ where: { shop: session.shop, type: "VOLUME", status: "ACTIVE" } }),
       db.offer.count({ where: { shop: session.shop, type: "BOGO", status: "ACTIVE" } }),
       db.offer.count({ where: { shop: session.shop, type: "CART_GOAL", status: "ACTIVE" } }),
+      db.offer.count({ where: { shop: session.shop, type: "MIX_MATCH", status: "ACTIVE" } }),
     ]);
 
     counts = {
@@ -40,7 +41,8 @@ export const loader = async ({ request }) => {
       volume: volumeCount,
       bogo: bogoCount,
       cartGoal: cartGoalCount,
-      total: pairedCount + selectedCount + volumeCount + bogoCount + cartGoalCount,
+      mixMatch: mixMatchCount,
+      total: pairedCount + selectedCount + volumeCount + bogoCount + cartGoalCount + mixMatchCount,
     };
   } catch (dbErr) {
     console.error("[Customization] DB count error:", dbErr);
@@ -129,6 +131,18 @@ export default function Customization() {
       alt: "Cart Goal & Spend More, Save More Progress Bar Preview",
       activeOffers: counts.cartGoal,
       customizeUrl: "/app/customize/cart-goal",
+    },
+    {
+      id: "mix-match",
+      filterCategory: "mix-match",
+      title: "Build a Box / Mix & Match Bundle",
+      badgeLabel: "Bundle Builder",
+      badgeTone: "magic",
+      description: "Customize box slots, tier badge styles, interactive progress bar colors, product card selectors, and 'Add Box to Cart' button styling.",
+      image: "/img1.png",
+      alt: "Build a Box / Mix & Match Bundle Preview",
+      activeOffers: counts.mixMatch,
+      customizeUrl: "/app/customize/mix-match",
     },
   ];
 

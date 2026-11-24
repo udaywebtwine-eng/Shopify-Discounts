@@ -1,0 +1,43 @@
+query CartInput {
+  presentmentCurrencyRate
+  shop {
+    appStatus: metafield(namespace: "stack_up", key: "stack_up_app_enabled") {
+      value
+    }
+    offersMetafield: metafield(namespace: "stack_up", key: "mix_match_offers") {
+      value
+    }
+  }
+  cart {
+    lines {
+      id
+      quantity
+      cost {
+        subtotalAmount {
+          amount
+        }
+      }
+      attribute(key: "_stackup_bundle") {
+        value
+      }
+      merchandise {
+        __typename
+        ... on ProductVariant {
+          id
+          product {
+            id
+            mixMatchOffer: metafield(namespace: "stack_up", key: "mix_match_offer") {
+              value
+            }
+          }
+        }
+      }
+    }
+  }
+  discount {
+    discountClasses
+    metafield(namespace: "$app:discount", key: "function_configuration") {
+      value
+    }
+  }
+}

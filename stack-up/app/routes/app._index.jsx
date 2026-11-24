@@ -84,13 +84,15 @@ export const loader = async ({ request }) => {
       db.offer.count({ where: { shop: session.shop, type: "VOLUME", status: "ACTIVE" } }),
       db.offer.count({ where: { shop: session.shop, type: "BOGO", status: "ACTIVE" } }),
       db.offer.count({ where: { shop: session.shop, type: "CART_GOAL", status: "ACTIVE" } }),
-    ]).then(([paired, selected, volume, bogo, cartGoal]) => ({
+      db.offer.count({ where: { shop: session.shop, type: "MIX_MATCH", status: "ACTIVE" } }),
+    ]).then(([paired, selected, volume, bogo, cartGoal, mixMatch]) => ({
       paired,
       selected,
       volume,
       bogo,
       cartGoal,
-      total: paired + selected + volume + bogo + cartGoal,
+      mixMatch,
+      total: paired + selected + volume + bogo + cartGoal + mixMatch,
     })).catch((e) => {
       console.warn("Could not load counts:", e);
       return { paired: 0, selected: 0, volume: 0, bogo: 0, cartGoal: 0, total: 0 };
@@ -263,6 +265,7 @@ export default function Index() {
       VOLUME: "volume",
       BOGO: "bogo",
       CART_GOAL: "cart-goal",
+      MIX_MATCH: "mix-match",
     };
     const route = typeRouteMap[offer.type] || "paired";
     return `/app/offers/${route}/edit/${offer.id}`;
@@ -280,6 +283,8 @@ export default function Index() {
         return { label: "BOGO", tone: "magic" };
       case "CART_GOAL":
         return { label: "Cart Goal", tone: "success" };
+      case "MIX_MATCH":
+        return { label: "Mix & Match", tone: "warning" };
       default:
         return { label: type, tone: "neutral" };
     }

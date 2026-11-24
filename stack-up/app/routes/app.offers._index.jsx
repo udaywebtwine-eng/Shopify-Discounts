@@ -25,6 +25,12 @@ import {
     getBogoBuyProducts,
 } from "../utils/bogoMetafields.server";
 import { syncAllActiveCartGoalOffersToShopMetafield } from "../utils/cartGoalMetafields.server";
+import {
+    syncAllActiveMixMatchOffersToShopMetafield,
+    removeMixMatchMetafieldFromProducts,
+    getMixMatchConfiguration,
+} from "../utils/mixMatchMetafields.server";
+import { syncRecentOrdersFromShopify } from "../utils/orders.server";
 import { ensureMasterDiscounts, cleanupLegacyDiscounts } from "../utils/masterDiscount.server";
 import { checkAllThemeBlocksStatus } from "../utils/themeBlockStatus.server";
 
@@ -60,6 +66,8 @@ export const loader = async ({ request }) => {
         syncAllActiveVolumeOffersToShopMetafield(admin).catch(() => { }),
         syncAllActiveBogoOffersToShopMetafield(admin).catch(() => { }),
         syncAllActiveCartGoalOffersToShopMetafield(admin).catch(() => { }),
+        syncAllActiveMixMatchOffersToShopMetafield(admin).catch(() => { }),
+        syncRecentOrdersFromShopify(admin, session.shop).catch(() => { }),
     ]).catch(() => { });
 
     // Extract the live store-wide combinations directly from master discounts in Shopify
@@ -111,6 +119,16 @@ export const loader = async ({ request }) => {
                 } catch { }
                 mainCount = tiers.length;
                 subCount = tiers.filter((t) => t.freeGift).length;
+            } else if (dbo.type === "MIX_MATCH") {
+                let poolProds = [];
+                let tiers = [];
+                try {
+                    const cfg = typeof dbo.configuration === "string" ? JSON.parse(dbo.configuration) : dbo.configuration;
+                    poolProds = cfg?.eligibleProducts || [];
+                    tiers = cfg?.tiers || [];
+                } catch { }
+                mainCount = poolProds.length;
+                subCount = tiers.length;
             }
         } catch {
             mainCount = 0;
@@ -136,49 +154,58 @@ export const loader = async ({ request }) => {
         const isVolume = dbo.type === "VOLUME";
         const isBogo = dbo.type === "BOGO";
         const isCartGoal = dbo.type === "CART_GOAL";
+        const isMixMatch = dbo.type === "MIX_MATCH";
 
-        const typeLabel = isCartGoal
-            ? "Cart Goal"
-            : isBogo
-                ? "BOGO & Gift"
-                : isVolume
-                    ? "Quantity Breaks"
-                    : isSelected
-                        ? "Product Add-ons"
-                        : "Frequently Bought";
+        const typeLabel = isMixMatch
+            ? "Build a Box"
+            : isCartGoal
+                ? "Cart Goal"
+                : isBogo
+                    ? "BOGO & Gift"
+                    : isVolume
+                        ? "Quantity Breaks"
+                        : isSelected
+                            ? "Product Add-ons"
+                            : "Frequently Bought";
 
-        const typeBadgeTone = isCartGoal
-            ? "success"
-            : isBogo
-                ? "magic"
-                : isVolume
-                    ? "success"
-                    : isSelected
-                        ? "caution"
-                        : "info";
+        const typeBadgeTone = isMixMatch
+            ? "magic"
+            : isCartGoal
+                ? "success"
+                : isBogo
+                    ? "magic"
+                    : isVolume
+                        ? "success"
+                        : isSelected
+                            ? "caution"
+                            : "info";
 
-        const productSummary = isCartGoal
-            ? `${mainCount} Tier${mainCount === 1 ? "" : "s"}${subCount > 0 ? ` (${subCount} Gift)` : ""}`
-            : isBogo
-                ? (subCount > 0
-                    ? `${mainCount} Buy + ${subCount} Reward`
-                    : `${mainCount} Product${mainCount === 1 ? "" : "s"} (BOGO)`)
-                : isVolume
-                    ? `${mainCount} Product${mainCount === 1 ? "" : "s"} (${subCount} Tiers)`
-                    : isSelected
-                        ? `${mainCount} Target + ${subCount} Add-on`
-                        : `${mainCount} Main + ${subCount} Sub`;
+        const productSummary = isMixMatch
+            ? `${mainCount} Product${mainCount === 1 ? "" : "s"} (${subCount} Tier${subCount === 1 ? "" : "s"})`
+            : isCartGoal
+                ? `${mainCount} Tier${mainCount === 1 ? "" : "s"}${subCount > 0 ? ` (${subCount} Gift)` : ""}`
+                : isBogo
+                    ? (subCount > 0
+                        ? `${mainCount} Buy + ${subCount} Reward`
+                        : `${mainCount} Product${mainCount === 1 ? "" : "s"} (BOGO)`)
+                    : isVolume
+                        ? `${mainCount} Product${mainCount === 1 ? "" : "s"} (${subCount} Tiers)`
+                        : isSelected
+                            ? `${mainCount} Target + ${subCount} Add-on`
+                            : `${mainCount} Main + ${subCount} Sub`;
 
         // Determine theme block status for this offer type
-        const blockKey = isCartGoal
-            ? "cartGoal"
-            : isBogo
-                ? "bogo"
-                : isVolume
-                    ? "volume"
-                    : isSelected
-                        ? "selected"
-                        : "paired";
+        const blockKey = isMixMatch
+            ? "mixMatch"
+            : isCartGoal
+                ? "cartGoal"
+                : isBogo
+                    ? "bogo"
+                    : isVolume
+                        ? "volume"
+                        : isSelected
+                            ? "selected"
+                            : "paired";
 
         const blockInfo = themeBlocksStatus?.[blockKey] || null;
         const isBlockMissing = blockInfo ? !blockInfo.isBlockAdded : false;
@@ -267,6 +294,14 @@ export const action = async ({ request }) => {
                 if (prods.length > 0) {
                     await removeBogoMetafieldFromProducts(admin, prods.map((p) => p.id));
                 }
+            } else if (offerToDelete && offerToDelete.type === "MIX_MATCH") {
+                const cfg = getMixMatchConfiguration(offerToDelete);
+                const pids = [];
+                (cfg.eligibleProducts || []).forEach((p) => pids.push(p?.id || p));
+                (cfg.targetProducts || []).forEach((p) => pids.push(p?.id || p));
+                if (pids.length > 0) {
+                    await removeMixMatchMetafieldFromProducts(admin, pids);
+                }
             }
 
             await prisma.offer.deleteMany({ where: whereClause });
@@ -278,6 +313,7 @@ export const action = async ({ request }) => {
                 syncAllActiveVolumeOffersToShopMetafield(admin),
                 syncAllActiveBogoOffersToShopMetafield(admin),
                 syncAllActiveCartGoalOffersToShopMetafield(admin),
+                syncAllActiveMixMatchOffersToShopMetafield(admin),
             ]);
 
             return { success: true };
@@ -356,7 +392,9 @@ export default function AllOffersIndex() {
         try {
             shopify.loading(true);
         } catch { }
-        if (offer.type === "SELECTED") {
+        if (offer.type === "MIX_MATCH") {
+            navigate(`/app/offers/mix-match/edit/${offer.numericId}`);
+        } else if (offer.type === "SELECTED") {
             navigate(`/app/offers/selected/edit/${offer.numericId}`);
         } else if (offer.type === "VOLUME") {
             navigate(`/app/offers/volume/edit/${offer.numericId}`);
@@ -644,6 +682,9 @@ export default function AllOffersIndex() {
                 <s-button href="/app/customize/cart-goal">
                     Cart Goal Widget
                 </s-button>
+                <s-button href="/app/customize/mix-match">
+                    Build a Box Widget
+                </s-button>
             </s-menu>
             {/* KPI Metric Cards */}
             <s-box border="small" borderRadius="base" padding="small">
@@ -693,6 +734,7 @@ export default function AllOffersIndex() {
                                 onChange={(e) => handleTypeChange(e.target.value)}
                             >
                                 <s-option value="ALL">All Discount Types</s-option>
+                                <s-option value="MIX_MATCH">Build a Box</s-option>
                                 <s-option value="PAIRED">Frequently Bought</s-option>
                                 <s-option value="SELECTED">Product Add-ons</s-option>
                                 <s-option value="VOLUME">Quantity Breaks</s-option>
@@ -830,15 +872,17 @@ export default function AllOffersIndex() {
                                 </s-empty-state>
                             ) : (
                                 paginatedOffers.map((offer) => {
-                                    const editUrl = offer.type === "SELECTED"
-                                        ? `/app/offers/selected/edit/${offer.numericId}`
-                                        : offer.type === "VOLUME"
-                                            ? `/app/offers/volume/edit/${offer.numericId}`
-                                            : offer.type === "BOGO"
-                                                ? `/app/offers/bogo/edit/${offer.numericId}`
-                                                : offer.type === "CART_GOAL"
-                                                    ? `/app/offers/cart-goal/edit/${offer.numericId}`
-                                                    : `/app/offers/paired/edit/${offer.numericId}`;
+                                    const editUrl = offer.type === "MIX_MATCH"
+                                        ? `/app/offers/mix-match/edit/${offer.numericId}`
+                                        : offer.type === "SELECTED"
+                                            ? `/app/offers/selected/edit/${offer.numericId}`
+                                            : offer.type === "VOLUME"
+                                                ? `/app/offers/volume/edit/${offer.numericId}`
+                                                : offer.type === "BOGO"
+                                                    ? `/app/offers/bogo/edit/${offer.numericId}`
+                                                    : offer.type === "CART_GOAL"
+                                                        ? `/app/offers/cart-goal/edit/${offer.numericId}`
+                                                        : `/app/offers/paired/edit/${offer.numericId}`;
                                     return (
                                         <s-table-row key={offer.id}>
                                             {/* Offer Name */}
@@ -934,15 +978,18 @@ export default function AllOffersIndex() {
 
                                                     {/* Missing Theme Block Warning Icon Button */}
                                                     {offer.isBlockMissing && (
-                                                        <s-button
-                                                            variant="tertiary"
-                                                            tone="warning"
-                                                            interestFor={`theme-tip-${offer.numericId}`}
-                                                            accessibilityLabel="Theme block missing"
-                                                            onClick={() => handleOpenThemeWarning(offer)}
-                                                        >
-                                                            <s-icon tone="caution" type="alert-triangle" />
-                                                        </s-button>
+                                                        <s-box >
+
+                                                            <s-button
+                                                                variant="tertiary"
+                                                                tone="warning"
+                                                                interestFor={`theme-tip-${offer.numericId}`}
+                                                                accessibilityLabel="Theme block missing"
+                                                                onClick={() => handleOpenThemeWarning(offer)}
+                                                                icon="alert-triangle"
+                                                            />
+
+                                                        </s-box>
                                                     )}
                                                 </s-stack>
                                             </s-table-cell>

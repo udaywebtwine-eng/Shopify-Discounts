@@ -40,6 +40,13 @@ export const BLOCK_DEFINITIONS = {
     target: "mainSection",
     description: "Cart Goal Progress Bar Widget",
   },
+  mixMatch: {
+    handle: "mix-match",
+    name: "StackUp Mix & Match Box",
+    template: "product",
+    target: "mainSection",
+    description: "Build a Box / Mix & Match Bundle Widget",
+  },
 };
 
 /**
@@ -97,6 +104,38 @@ export async function checkAllThemeBlocksStatus(admin, shop = "") {
 
     const concatenatedContent = files.map((f) => f?.body?.content || "").join(" ");
 
+    // Determine actual main section IDs from template JSON to avoid deep link target errors
+    let mainProductSectionId = null;
+    let mainCartSectionId = null;
+    for (const file of files) {
+      if (file?.filename === "templates/product.json" && file.body?.content) {
+        try {
+          const parsed = JSON.parse(file.body.content);
+          if (parsed?.sections) {
+            for (const [secId, sec] of Object.entries(parsed.sections)) {
+              if (sec?.type?.includes("product") || secId === "main") {
+                mainProductSectionId = secId;
+                break;
+              }
+            }
+          }
+        } catch (_) {}
+      }
+      if (file?.filename === "templates/cart.json" && file.body?.content) {
+        try {
+          const parsed = JSON.parse(file.body.content);
+          if (parsed?.sections) {
+            for (const [secId, sec] of Object.entries(parsed.sections)) {
+              if (sec?.type?.includes("cart") || secId === "main") {
+                mainCartSectionId = secId;
+                break;
+              }
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
     // Search specifically within app block type URIs that belong to our app:
     // Shopify stores app blocks as: "shopify://apps/<app-handle-or-clientId>/blocks/<block-handle>/<uid>"
     // or inside sections: "type": ".../blocks/<block-handle>/..."
@@ -114,8 +153,10 @@ export async function checkAllThemeBlocksStatus(admin, shop = "") {
         concatenatedContent.includes(`/blocks/${handle}/`);
 
       const templateParam = blockDef.template || "product";
+      const targetSec = templateParam === "cart" ? mainCartSectionId : mainProductSectionId;
+      const targetParam = targetSec ? `&target=${encodeURIComponent(targetSec)}` : "";
       const addBlockParam = clientId
-        ? `&addAppBlockId=${encodeURIComponent(`${clientId}/${blockDef.handle}`)}&target=${blockDef.target || "mainSection"}`
+        ? `&addAppBlockId=${encodeURIComponent(`${clientId}/${blockDef.handle}`)}${targetParam}`
         : "";
 
       let deepLinkUrl = `https://admin.shopify.com/store/${shopName}/themes/current/editor?template=${templateParam}${addBlockParam}`;

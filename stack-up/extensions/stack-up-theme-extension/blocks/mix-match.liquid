@@ -1,0 +1,549 @@
+{% assign app_status = shop.metafields.stack_up.stack_up_app_enabled.value %}
+{% assign is_app_enabled = false %}
+{% if app_status == 'true' or app_status == true or app_status == blank %}
+  {% assign is_app_enabled = true %}
+{% endif %}
+{% if is_app_enabled %}
+  {% assign current_id = product.id | default: 0 | append: '' %}
+  {% assign prefixed_id = 'id_' | append: current_id %}
+  {% assign mix_match_data = product.metafields.stack_up.mix_match_offer.value %}
+  {% if mix_match_data == blank %}
+    {% assign all_offers = shop.metafields.stack_up.mix_match_offers.value %}
+    {% if all_offers != blank %}
+      {% assign mix_match_data = all_offers[prefixed_id] | default: all_offers[current_id] %}
+      {% if mix_match_data == blank %}
+        {% for item in all_offers %}
+          {% assign offer_key = item[0] | append: '' %}
+          {% if offer_key == current_id or offer_key == prefixed_id %}
+            {% assign mix_match_data = item[1] %}
+            {% break %}
+          {% endif %}
+        {% endfor %}
+      {% endif %}
+    {% endif %}
+  {% endif %}
+  {% assign is_editor = request.design_mode %}
+  {% assign is_active = false %}
+  {% if mix_match_data != blank %}
+    {% assign is_active = true %}
+  {% endif %}
+  {% if is_active and is_editor == false %}
+    {% if mix_match_data.mode == 'SPECIFIC_PRODUCTS' %}
+      {% assign is_target_match = false %}
+      {% if mix_match_data.targets != blank %}
+        {% for tid in mix_match_data.targets %}
+          {% assign tid_str = tid | append: '' %}
+          {% if tid_str == current_id %}
+            {% assign is_target_match = true %}
+            {% break %}
+          {% endif %}
+        {% endfor %}
+      {% endif %}
+      {% if is_target_match == false %}
+        {% assign is_active = false %}
+      {% endif %}
+    {% elsif mix_match_data.mode == 'ALL_ELIGIBLE' %}
+      {% assign is_pool_match = false %}
+      {% if mix_match_data.pool != blank %}
+        {% for pid in mix_match_data.pool %}
+          {% assign pid_str = pid | append: '' %}
+          {% if pid_str == current_id %}
+            {% assign is_pool_match = true %}
+            {% break %}
+          {% endif %}
+        {% endfor %}
+      {% endif %}
+      {% if is_pool_match == false %}
+        {% assign is_active = false %}
+      {% endif %}
+    {% endif %}
+  {% endif %}
+  {% if is_active or is_editor %}
+    {% assign custom_settings = shop.metafields.stack_up.mix_match_widget_settings.value %}
+    {% assign card_surface = custom_settings.styles.cardSurface | default: '#ffffff' %}
+    {% assign border_color = custom_settings.styles.borderColor | default: '#e5e7eb' %}
+    {% assign border_width = custom_settings.styles.borderWidth | default: 1 %}
+    {% assign border_radius = custom_settings.styles.borderRadius | default: 14 %}
+    {% assign primary_color = custom_settings.styles.primaryColor | default: '#111827' %}
+    {% assign badge_bg = custom_settings.styles.badgeBg | default: '#ede9fe' %}
+    {% assign badge_color = custom_settings.styles.badgeTextColor | default: '#6366f1' %}
+    {% assign slot_bg = custom_settings.styles.slotBg | default: '#f9fafb' %}
+    {% assign slot_border = custom_settings.styles.slotBorderColor | default: '#d1d5db' %}
+    {% assign progress_color = custom_settings.styles.progressColor | default: '#10b981' %}
+    {% if progress_color == blank %}{% assign progress_color = '#10b981' %}{% endif %}
+    {% assign btn_bg = custom_settings.styles.buttonBg | default: '#111827' %}
+    {% assign btn_color = custom_settings.styles.buttonTextColor | default: '#ffffff' %}
+    {% assign show_title = true %}
+    {% if custom_settings.display.showWidgetTitle == false %}
+      {% assign show_title = false %}
+    {% endif %}
+    {% assign show_subheading = true %}
+    {% if custom_settings.display.showSubheading == false %}
+      {% assign show_subheading = false %}
+    {% endif %}
+    {% assign show_tiers = true %}
+    {% if custom_settings.display.showTierPills == false %}
+      {% assign show_tiers = false %}
+    {% endif %}
+    {% assign show_progress = true %}
+    {% if custom_settings.display.showProgressBar == false %}
+      {% assign show_progress = false %}
+    {% endif %}
+    {% assign show_slot_numbers = true %}
+    {% if custom_settings.display.showSlotNumbers == false %}
+      {% assign show_slot_numbers = false %}
+    {% endif %}
+    {% assign show_savings_pill = true %}
+    {% if custom_settings.display.showSavingsPill == false %}
+      {% assign show_savings_pill = false %}
+    {% endif %}
+    {% if is_active %}
+      {% assign min_items = mix_match_data.min | default: 3 | plus: 0 %}
+      {% assign max_items = mix_match_data.max | default: 6 | plus: 0 %}
+      {% assign default_heading = mix_match_data.wt | default: mix_match_data.t | default: 'Build Your Custom Box' %}
+      {% assign widget_subheading = mix_match_data.wst
+        | default: custom_settings.content.subheading
+        | default: 'Select your favorite items to fill your box and unlock bundle savings.'
+      %}
+      {% assign tiers_list = mix_match_data.tiers %}
+      {% assign allow_dup = true %}
+      {% if mix_match_data.dup == false or mix_match_data.dup == 'false' %}
+        {% assign allow_dup = false %}
+      {% endif %}
+      {% assign max_dup = mix_match_data.maxPerProd | default: '' %}
+      {% assign offer_id = mix_match_data.id | default: 'mix_match_offer' %}
+      {% assign bundle_id = mix_match_data.bid | default: 'mix_match_bundle' %}
+    {% else %}
+      {% assign min_items = 3 %}
+      {% assign max_items = 6 %}
+      {% assign default_heading = 'Build Your Custom Box' %}
+      {% assign widget_subheading = custom_settings.content.subheading
+        | default: 'Select your favorite items to fill your box and unlock bundle savings.'
+      %}
+      {% assign tiers_list = blank %}
+      {% assign allow_dup = true %}
+      {% assign max_dup = '' %}
+      {% assign offer_id = 'demo_offer' %}
+      {% assign bundle_id = 'demo_bundle' %}
+    {% endif %}
+    {% if min_items < 1 %}{% assign min_items = 1 %}{% endif %}
+    {% if max_items < min_items %}{% assign max_items = min_items %}{% endif %}
+    {% assign global_heading = custom_settings.content.heading | default: '{widgettitle}' %}
+    {% if global_heading contains '{widgettitle}' %}
+      {% assign widget_heading = global_heading | replace: '{widgettitle}', default_heading %}
+    {% elsif is_active and mix_match_data.wt != blank %}
+      {% assign widget_heading = mix_match_data.wt %}
+    {% else %}
+      {% assign widget_heading = global_heading %}
+    {% endif %}
+    {% assign prod_id = product.id | default: 0 %}
+    {% assign prod_variant = product.selected_or_first_available_variant %}
+    {% assign prod_variant_id = prod_variant.id | default: 0 %}
+    {% assign prod_price = prod_variant.price | default: 2000 %}
+    {% assign prod_title = product.title | default: 'Sample Box Item' %}
+    {% assign prod_img_url = '' %}
+    {% if product.featured_image %}
+      {% assign prod_img_url = product.featured_image | image_url: width: 120 %}
+    {% endif %}
+    <div
+      class="stackup-mix-match-widget stackup-visible"
+      data-stackup-mix-match
+      data-offer-id="{{ offer_id }}"
+      data-bundle-id="{{ bundle_id }}"
+      data-min-items="{{ min_items }}"
+      data-max-items="{{ max_items }}"
+      data-allow-duplicates="{{ allow_dup }}"
+      data-max-per-product="{{ max_dup }}"
+      data-currency-symbol="{{ cart.currency.symbol | default: '$' }}"
+      style="
+        --stackup-mm-card-bg: {{ card_surface }};
+        --stackup-mm-border: {{ border_width }}px solid {{ border_color }};
+        --stackup-mm-radius: {{ border_radius }}px;
+        --stackup-mm-primary: {{ primary_color }};
+        --stackup-mm-badge-bg: {{ badge_bg }};
+        --stackup-mm-badge-color: {{ badge_color }};
+        --stackup-mm-slot-bg: {{ slot_bg }};
+        --stackup-mm-slot-border: {{ slot_border }};
+        --stackup-mm-progress: {{ progress_color }};
+        --stackup-mm-btn-bg: {{ btn_bg }};
+        --stackup-mm-btn-color: {{ btn_color }};
+        --stackup-mm-slots-count: {{ max_items }};
+      "
+    >
+      <script type="application/json" class="stackup-mix-match-json">
+        {
+        "offerId": {{ offer_id | json }},
+        "bundleId": {{ bundle_id | json }},
+        "title": {{ widget_heading | json }},
+        "minItems": {{ min_items | json }},
+        "maxItems": {{ max_items | json }},
+        "allowDuplicates": {{ allow_dup | json }},
+        "maxPerProd": {{ max_dup | json }},
+        "tiers": {% if tiers_list != blank %}{{ tiers_list | json }}{% else %}[{"items": 3, "discountType": "PERCENTAGE", "discountValue": 10, "label": "Pick 3, save 10%"}, {"items": 4, "discountType": "PERCENTAGE", "discountValue": 15, "label": "Pick 4, save 15%"}, {"items": 6, "discountType": "PERCENTAGE", "discountValue": 20, "label": "Pick 6, save 20%"}]{% endif %},
+        "pool": {% if mix_match_data.pool != blank %}{{ mix_match_data.pool | json }}{% else %}[]{% endif %},
+        "buttonText": {{ custom_settings.content.buttonText | default: '' | json }},
+        "completedMessage": {{ custom_settings.content.completedMessage | default: '🎉 Box complete! Bundle discount applied at checkout.' | json }},
+        "showSlotNumbers": {{ show_slot_numbers | json }},
+        "showSavingsPill": {{ show_savings_pill | json }}
+        }
+      </script>
+      {% if show_title or show_subheading %}
+        <div class="stackup-mm-header">
+          <div class="stackup-mm-header-left">
+            {% if show_title %}
+              <h3 class="stackup-mm-title">{{ widget_heading | escape }}</h3>
+            {% endif %}
+            {% if show_subheading and widget_subheading != blank %}
+              <p class="stackup-mm-subtitle">{{ widget_subheading | escape }}</p>
+            {% endif %}
+          </div>
+          <div class="stackup-mm-counter-badge">
+            <span class="stackup-mm-count">0</span>/<span class="stackup-mm-max">{{ max_items }}</span> Items
+          </div>
+        </div>
+      {% endif %}
+      {% if show_tiers %}
+        {% if tiers_list != blank and tiers_list.size > 0 %}
+          <div class="stackup-mm-tiers-bar">
+            {% for tier in tiers_list %}
+              {% assign items_req = tier.items | default: tier.mq | default: 1 %}
+              {% assign d_val = tier.discountValue | default: tier.d | default: 0 %}
+              {% assign is_fixed = false %}
+              {% if tier.discountType == 'FIXED_AMOUNT' or tier.dType == 'F' or tier.t == 'F' %}
+                {% assign is_fixed = true %}
+              {% endif %}
+              <div class="stackup-mm-tier-pill" data-tier-items="{{ items_req }}">
+                {% if is_fixed %}
+                  Pick {{ items_req }}, save {{ cart.currency.symbol | default: '$' }}{{ d_val }}
+                {% elsif tier.label != blank %}
+                  {{ tier.label | escape }}
+                {% else %}
+                  Pick {{ items_req }}, save {{ d_val }}%
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% elsif is_editor %}
+          <div class="stackup-mm-tiers-bar">
+            <div class="stackup-mm-tier-pill" data-tier-items="3">Pick 3, save 10%</div>
+            <div class="stackup-mm-tier-pill" data-tier-items="4">Pick 4, save 15%</div>
+            <div class="stackup-mm-tier-pill" data-tier-items="6">Pick 6, save 20%</div>
+          </div>
+        {% endif %}
+      {% endif %}
+      {% if show_progress %}
+        <div class="stackup-mm-progress-wrap">
+          <div class="stackup-mm-progress-track">
+            <div class="stackup-mm-progress-fill"></div>
+          </div>
+          <div class="stackup-mm-progress-text">
+            <span class="stackup-mm-progress-msg">Add {{ min_items }} items to complete your box</span>
+            <span class="stackup-mm-progress-stat">0 / {{ max_items }}</span>
+          </div>
+        </div>
+      {% endif %}
+      <div class="stackup-mm-slots-section">
+        <div class="stackup-mm-section-label">Your Custom Box</div>
+        <div class="stackup-mm-slots-grid" data-slots-grid style="grid-template-columns: repeat({{ max_items }}, minmax(0, 1fr));">
+          {% for i in (1..max_items) %}
+            <div
+              class="stackup-mm-slot empty {% if forloop.index <= min_items %}required{% endif %}"
+              data-slot-index="{{ forloop.index0 }}"
+            >
+              {% if show_slot_numbers %}
+                <div class="stackup-mm-slot-num">{{ forloop.index }}</div>
+              {% endif %}
+              {% if forloop.index <= min_items %}
+                <div class="stackup-mm-slot-req">Req</div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="stackup-mm-pool-section">
+        <div class="stackup-mm-section-label">Choose Items to Fill Your Box</div>
+        <div class="stackup-mm-pool-grid" data-pool-grid>
+          {% assign seen_pids = '' %}
+          {% assign rendered_count = 0 %}
+          {% if mix_match_data.cols != blank %}
+            {% for col_handle in mix_match_data.cols %}
+              {% assign current_col = collections[col_handle] %}
+              {% if current_col != blank and current_col.products_count > 0 %}
+                {% for pool_prod in current_col.products %}
+                  {% assign pid_s = pool_prod.id | append: ',' %}
+                  {% unless seen_pids contains pid_s %}
+                    {% assign seen_pids = seen_pids | append: pid_s %}
+                    {% assign rendered_count = rendered_count | plus: 1 %}
+                    {% assign p_variant = pool_prod.selected_or_first_available_variant
+                      | default: pool_prod.variants[0]
+                    %}
+                    {% assign p_price = p_variant.price | default: 0 %}
+                    {% assign p_avail = p_variant.available %}
+                    {% if p_avail == null %}{% assign p_avail = pool_prod.available %}{% endif %}
+                    {% if p_avail == null %}{% assign p_avail = true %}{% endif %}
+                    {% assign p_img = '' %}
+                    {% if pool_prod.featured_image %}
+                      {% assign p_img = pool_prod.featured_image | image_url: width: 120 %}
+                    {% endif %}
+                    <div
+                      class="stackup-mm-prod-card"
+                      data-product-id="{{ pool_prod.id }}"
+                      data-variant-id="{{ p_variant.id }}"
+                      data-price="{{ p_price }}"
+                      data-title="{{ pool_prod.title | escape }}"
+                      data-image="{{ p_img }}"
+                    >
+                      <div class="stackup-mm-prod-img-wrap">
+                        {% if p_img != blank %}
+                          <img
+                            src="{{ p_img }}"
+                            alt="{{ pool_prod.title | escape }}"
+                            loading="lazy"
+                            width="50"
+                            height="50"
+                          >
+                        {% else %}
+                          <div style="width: 50px; height: 50px; background: #e5e7eb; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                            📦
+                          </div>
+                        {% endif %}
+                      </div>
+                      <div class="stackup-mm-prod-info">
+                        <div class="stackup-mm-prod-title">{{ pool_prod.title }}</div>
+                        <div class="stackup-mm-prod-price">{{ p_price | money }}</div>
+                        {% if pool_prod.variants and pool_prod.variants.size > 1 %}
+                          <select class="stackup-mm-variant-select">
+                            {% for variant in pool_prod.variants %}
+                              {% assign v_price = variant.price | default: p_price %}
+                              {% assign v_img = variant.featured_image
+                                | default: pool_prod.featured_image
+                                | image_url: width: 120
+                              %}
+                              <option
+                                value="{{ variant.id }}"
+                                data-price="{{ v_price }}"
+                                data-image="{{ v_img }}"
+                                data-available="{{ variant.available }}"
+                                {% if variant == p_variant %}
+                                  selected
+                                {% endif %}
+                                {% unless variant.available %}
+                                  disabled
+                                {% endunless %}
+                              >
+                                {{ variant.title }} - {{ v_price | money -}}
+                                {%- unless variant.available %} (Sold out){% endunless %}
+                              </option>
+                            {% endfor %}
+                          </select>
+                        {% endif %}
+                      </div>
+                      <button
+                        type="button"
+                        class="stackup-mm-add-item-btn"
+                        data-add-to-box
+                        {% unless p_avail %}
+                          disabled
+                        {% endunless %}
+                      >
+                        {% if p_avail %}+ Add{% else %}Sold Out{% endif %}
+                      </button>
+                    </div>
+                  {% endunless %}
+                {% endfor %}
+              {% endif %}
+            {% endfor %}
+          {% endif %}
+          {% if mix_match_data.prods != blank %}
+            {% for prod_handle in mix_match_data.prods %}
+              {% assign pool_prod = all_products[prod_handle] %}
+              {% if pool_prod != blank %}
+                {% assign pid_s = pool_prod.id | append: ',' %}
+                {% unless seen_pids contains pid_s %}
+                  {% assign seen_pids = seen_pids | append: pid_s %}
+                  {% assign rendered_count = rendered_count | plus: 1 %}
+                  {% assign p_variant = pool_prod.selected_or_first_available_variant
+                    | default: pool_prod.variants[0]
+                  %}
+                  {% assign p_price = p_variant.price | default: 0 %}
+                  {% assign p_avail = p_variant.available %}
+                  {% if p_avail == null %}{% assign p_avail = pool_prod.available %}{% endif %}
+                  {% if p_avail == null %}{% assign p_avail = true %}{% endif %}
+                  {% assign p_img = '' %}
+                  {% if pool_prod.featured_image %}
+                    {% assign p_img = pool_prod.featured_image | image_url: width: 120 %}
+                  {% endif %}
+                  <div
+                    class="stackup-mm-prod-card"
+                    data-product-id="{{ pool_prod.id }}"
+                    data-variant-id="{{ p_variant.id }}"
+                    data-price="{{ p_price }}"
+                    data-title="{{ pool_prod.title | escape }}"
+                    data-image="{{ p_img }}"
+                  >
+                    <div class="stackup-mm-prod-img-wrap">
+                      {% if p_img != blank %}
+                        <img
+                          src="{{ p_img }}"
+                          alt="{{ pool_prod.title | escape }}"
+                          loading="lazy"
+                          width="50"
+                          height="50"
+                        >
+                      {% else %}
+                        <div style="width: 50px; height: 50px; background: #e5e7eb; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                          📦
+                        </div>
+                      {% endif %}
+                    </div>
+                    <div class="stackup-mm-prod-info">
+                      <div class="stackup-mm-prod-title">{{ pool_prod.title }}</div>
+                      <div class="stackup-mm-prod-price">{{ p_price | money }}</div>
+                      {% if pool_prod.variants and pool_prod.variants.size > 1 %}
+                        <select class="stackup-mm-variant-select">
+                          {% for variant in pool_prod.variants %}
+                            {% assign v_price = variant.price | default: p_price %}
+                            {% assign v_img = variant.featured_image
+                              | default: pool_prod.featured_image
+                              | image_url: width: 120
+                            %}
+                            <option
+                              value="{{ variant.id }}"
+                              data-price="{{ v_price }}"
+                              data-image="{{ v_img }}"
+                              data-available="{{ variant.available }}"
+                              {% if variant == p_variant %}
+                                selected
+                              {% endif %}
+                              {% unless variant.available %}
+                                disabled
+                              {% endunless %}
+                            >
+                              {{ variant.title }} - {{ v_price | money -}}
+                              {%- unless variant.available %} (Sold out){% endunless %}
+                            </option>
+                          {% endfor %}
+                        </select>
+                      {% endif %}
+                    </div>
+                    <button
+                      type="button"
+                      class="stackup-mm-add-item-btn"
+                      data-add-to-box
+                      {% unless p_avail %}
+                        disabled
+                      {% endunless %}
+                    >
+                      {% if p_avail %}+ Add{% else %}Sold Out{% endif %}
+                    </button>
+                  </div>
+                {% endunless %}
+              {% endif %}
+            {% endfor %}
+          {% endif %}
+          {% if rendered_count == 0 %}
+            <div
+              class="stackup-mm-prod-card"
+              data-product-id="{{ prod_id }}"
+              data-variant-id="{{ prod_variant_id }}"
+              data-price="{{ prod_price }}"
+              data-title="{{ prod_title | escape }}"
+              data-image="{{ prod_img_url }}"
+            >
+              <div class="stackup-mm-prod-img-wrap">
+                {% if prod_img_url != blank %}
+                  <img
+                    src="{{ prod_img_url }}"
+                    alt="{{ prod_title | escape }}"
+                    loading="lazy"
+                    width="50"
+                    height="50"
+                  >
+                {% else %}
+                  <div style="width: 50px; height: 50px; background: #e5e7eb; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                    📦
+                  </div>
+                {% endif %}
+              </div>
+              <div class="stackup-mm-prod-info">
+                <div class="stackup-mm-prod-title">{{ prod_title }}</div>
+                <div class="stackup-mm-prod-price">{{ prod_price | money }}</div>
+                {% if product.variants and product.variants.size > 1 %}
+                  <select class="stackup-mm-variant-select">
+                    {% for variant in product.variants %}
+                      {% assign v_price = variant.price | default: prod_price %}
+                      <option
+                        value="{{ variant.id }}"
+                        data-price="{{ v_price }}"
+                        {% if variant == prod_variant %}
+                          selected
+                        {% endif %}
+                        {% unless variant.available %}
+                          disabled
+                        {% endunless %}
+                      >
+                        {{ variant.title }} - {{ v_price | money }}
+                      </option>
+                    {% endfor %}
+                  </select>
+                {% endif %}
+              </div>
+              <button type="button" class="stackup-mm-add-item-btn" data-add-to-box>+ Add</button>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="stackup-mm-footer">
+        <div class="stackup-mm-summary">
+          <div class="stackup-mm-total-price">
+            Total: <span class="stackup-mm-final-price">{{ 0 | money }}</span>
+          </div>
+          {% if show_savings_pill %}
+            <div class="stackup-mm-savings-note" style="display: none;">
+              Bundle Discount: -<span class="stackup-mm-discount-amount">{{ 0 | money }}</span>
+            </div>
+          {% endif %}
+        </div>
+        <button
+          type="button"
+          class="stackup-mm-submit-btn"
+          disabled
+          data-submit-box
+        >
+          <span class="stackup-mm-btn-text">Pick {{ min_items }} items to complete box</span>
+          <span class="stackup-mm-btn-spinner" style="display: none;">
+            <svg
+              class="stackup-spin"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+              <path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path>
+            </svg>
+          </span>
+        </button>
+      </div>
+      <div class="stackup-mm-alert" style="display: none;">
+        <span class="stackup-mm-alert-msg">Could not add box to cart. Please try again.</span>
+      </div>
+    </div>
+  {% endif %}
+{% endif %}
+{% schema %}
+{
+  "name": "StackUp Mix & Match Box",
+  "target": "section",
+  "stylesheet": "stack-up.css",
+  "javascript": "stack-up.js",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Displays a Build a Box / Mix & Match bundle builder widget on your product pages. Manage products, pool items, box limits, and tiered bundle discounts in the StackUp admin app."
+    }
+  ]
+}
+{% endschema %}

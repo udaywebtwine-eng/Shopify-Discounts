@@ -197,6 +197,12 @@ export const loader = async ({ request }) => {
     // Helper to safely extract products from any offer type
     const getOfferProductsList = (off) => {
         try {
+            if (off.type === "MIX_MATCH") {
+                const cfg = typeof off.configuration === "string" ? JSON.parse(off.configuration) : (off.configuration || {});
+                const eligible = cfg.eligibleProducts || [];
+                const targets = cfg.targetProducts || [];
+                return { p1: eligible, p2: targets, all: [...eligible, ...targets] };
+            }
             if (off.type === "PAIRED" || off.type === "BOGO") {
                 const p1 = JSON.parse(off.mainProducts || "[]");
                 const p2 = JSON.parse(off.subProducts || "[]");
@@ -261,6 +267,7 @@ export const loader = async ({ request }) => {
         else if (off.type === "VOLUME") discountType = "Volume Discount";
         else if (off.type === "BOGO") discountType = "BOGO & Buy X Get Y";
         else if (off.type === "CART_GOAL") discountType = "Cart Goal";
+        else if (off.type === "MIX_MATCH") discountType = "Mix & Match";
 
         const prods = getOfferProductsList(off);
 

@@ -1,0 +1,25 @@
+api_version = "2026-07"
+
+[[extensions]]
+name = "t:name"
+handle = "mix-match-discount"
+type = "function"
+uid = "6b3d313d-f956-b371-7bc9-7a677f703d9442ecbfca"
+description = "t:description"
+
+  [[extensions.targeting]]
+  target = "cart.lines.discounts.generate.run"
+  input_query = "src/cart_lines_discounts_generate_run.graphql"
+  export = "cart-lines-discounts-generate-run"
+
+  [extensions.build]
+  command = ""
+  path = "dist/function.wasm"
+
+[[extensions.metafields]]
+namespace = "stack_up"
+key = "stack_up_app_enabled"
+
+[[extensions.metafields]]
+namespace = "stack_up"
+key = "mix_match_offers"

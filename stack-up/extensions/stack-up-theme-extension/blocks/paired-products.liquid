@@ -1,18 +1,10 @@
-{% comment %}
-  StackUp - Paired Products Bundle Widget
-  Target: section (Online Store 2.0 Product Template Block)
-{% endcomment %}
-
 {% assign app_status = shop.metafields.stack_up.stack_up_app_enabled.value %}
 {% assign is_app_enabled = false %}
 {% if app_status == 'true' or app_status == true or app_status == blank %}
   {% assign is_app_enabled = true %}
 {% endif %}
-
 {% if is_app_enabled %}
   {% assign custom_settings = shop.metafields.stack_up.paired_widget_settings.value %}
-
-  {% comment %} Look up bundle offer for current product {% endcomment %}
   {% assign current_id = product.id | append: '' %}
   {% assign prefixed_id = 'id_' | append: current_id %}
   {% assign all_offers = shop.metafields.stack_up.paired_offers.value %}
@@ -20,7 +12,6 @@
     | default: all_offers[prefixed_id]
     | default: all_offers[current_id]
   %}
-
   {% if bundle == blank and all_offers != blank %}
     {% for item in all_offers %}
       {% assign offer_key = item[0] | append: '' %}
@@ -30,34 +21,27 @@
       {% endif %}
     {% endfor %}
   {% endif %}
-
   {% assign is_editor = request.design_mode %}
   {% assign bundle_sub_products = bundle.subs | default: bundle.subProducts %}
   {% assign is_active_offer = false %}
   {% if bundle != blank and bundle_sub_products.size > 0 %}
     {% assign is_active_offer = true %}
   {% endif %}
-
-  {% comment %} Show if active offer exists OR if merchant is previewing in Theme Editor {% endcomment %}
   {% if is_active_offer or is_editor %}
     {% if is_active_offer %}
       {% assign discount_pct = bundle.d | default: bundle.percentage %}
       {% assign main_qty = bundle.mq | default: bundle.mainQuantity | default: 1 %}
       {% assign sub_products_count = bundle_sub_products.size %}
     {% else %}
-      {% comment %} Sample Data for Theme Editor Preview {% endcomment %}
       {% assign discount_pct = 20 %}
       {% assign main_qty = 1 %}
       {% assign sub_products_count = 1 %}
     {% endif %}
-
     {% assign total_bundle_items = sub_products_count | plus: 1 %}
     {% assign default_btn_text = 'Add All ' | append: total_bundle_items | append: ' to Cart' %}
     {% if total_bundle_items == 2 %}
       {% assign default_btn_text = 'Add Both to Cart' %}
     {% endif %}
-
-    {% comment %} Resolve Settings with Safe Defaults {% endcomment %}
     {% assign offer_custom_heading = bundle.wt | default: bundle.widgetTitle | default: '' %}
     {% assign global_heading = custom_settings.content.heading | default: '{widgettitle}' %}
     {% if global_heading == 'Frequently Bought Together' and offer_custom_heading != blank %}
@@ -75,11 +59,14 @@
       {% assign heading = global_heading %}
     {% endif %}
     {% assign offer_display_title = bundle.t | default: bundle.title %}
-    {% assign heading = heading | replace: '{widgetname}', offer_display_title | replace: '{offername}', offer_display_title | replace: '{percentage}', discount_pct %}
+    {% assign heading = heading
+      | replace: '{widgetname}', offer_display_title
+      | replace: '{offername}', offer_display_title
+      | replace: '{percentage}', discount_pct
+    %}
     {% assign button_text = custom_settings.content.buttonText | default: default_btn_text %}
     {% assign badge_template = custom_settings.content.badgeText | default: 'Save {percentage}% OFF' %}
     {% assign badge_label = badge_template | replace: '{percentage}', discount_pct %}
-
     {% assign card_bg = custom_settings.styles.cardSurface | default: '#ffffff' %}
     {% assign border_color = custom_settings.styles.borderColor | default: '#e5e7eb' %}
     {% assign border_width = custom_settings.styles.borderWidth | default: 1 %}
@@ -91,32 +78,26 @@
     {% assign badge_bg = custom_settings.styles.badgeBg | default: '#ede9fe' %}
     {% assign badge_text_color = custom_settings.styles.badgeTextColor | default: '#6d28d9' %}
     {% assign total_bg = custom_settings.styles.totalBoxBg | default: '#f9fafb' %}
-
     {% assign show_title = true %}
     {% if custom_settings.display.showWidgetTitle == false %}
       {% assign show_title = false %}
     {% endif %}
-
     {% assign show_plus = true %}
     {% if custom_settings.display.showPlusIcon == false %}
       {% assign show_plus = false %}
     {% endif %}
-
     {% assign show_total = true %}
     {% if custom_settings.display.showTotalBox == false %}
       {% assign show_total = false %}
     {% endif %}
-
     {% assign show_badge = true %}
     {% if custom_settings.display.showSaleBadge == false %}
       {% assign show_badge = false %}
     {% endif %}
-
     {% assign show_atc = true %}
     {% if custom_settings.display.showAddToCart == false %}
       {% assign show_atc = false %}
     {% endif %}
-
     {% assign main_variant = product.selected_or_first_available_variant | default: product.variants[0] %}
     {% assign main_available = main_variant.available %}
     {% if main_available == null %}
@@ -125,10 +106,8 @@
     {% if is_editor and is_active_offer == false %}
       {% assign main_available = true %}
     {% endif %}
-
     {% assign main_price = main_variant.price | default: 4800 %}
     {% assign main_line_price = main_price | times: main_qty %}
-
     {% assign total_original_price = main_line_price %}
     {% if is_active_offer %}
       {% for sub in bundle_sub_products %}
@@ -140,10 +119,8 @@
     {% else %}
       {% assign total_original_price = main_line_price | plus: 2400 %}
     {% endif %}
-
     {% assign discount_mult = 100 | minus: discount_pct %}
     {% assign final_bundle_total = total_original_price | times: discount_mult | divided_by: 100 %}
-
     <div
       class="stackup-paired-widget"
       id="stackup-paired-widget-{{ product.id | default: 'preview' }}"
@@ -173,7 +150,6 @@
           >
         </div>
       {% endif %}
-
       {% if show_title %}
         <div class="stackup-widget-title-wrap">
           <div class="stackup-widget-title">
@@ -182,9 +158,7 @@
           </div>
         </div>
       {% endif %}
-
       <div class="stackup-products-list">
-        <!-- Main Product Card -->
         {% assign main_variant_title = main_variant.title %}
         <div
           class="stackup-product-item stackup-main-item{% if main_available == false %} is-out-of-stock{% endif %}"
@@ -210,7 +184,6 @@
               </svg>
             </span>
           </label>
-
           <div class="stackup-thumb">
             {% if product.featured_image %}
               {{ product.featured_image | image_url: width: 140 | image_tag: loading: 'lazy', alt: product.title }}
@@ -218,7 +191,6 @@
               <div class="stackup-no-img">👕</div>
             {% endif %}
           </div>
-
           <div class="stackup-info">
             <div class="stackup-item-title-wrap">
               <span class="stackup-item-title">{{ product.title | default: 'Main Product' }}</span>
@@ -237,7 +209,6 @@
               </div>
             {% endif %}
           </div>
-
           <div class="stackup-price-wrap">
             <span class="stackup-price stackup-main-price">{{ main_line_price | money }}</span>
             {% if main_qty > 1 %}
@@ -245,8 +216,6 @@
             {% endif %}
           </div>
         </div>
-
-        <!-- Single Plus Separator between Main Product and Subproducts -->
         {% if show_plus and is_active_offer and bundle_sub_products.size > 0 %}
           <div class="stackup-plus-wrap">
             <div class="stackup-plus-line"></div>
@@ -267,8 +236,6 @@
             <div class="stackup-plus-line"></div>
           </div>
         {% endif %}
-
-        <!-- Sub / Add-on Product Cards (NO plus icon between subproducts) -->
         {% if is_active_offer %}
           {% for sub in bundle_sub_products %}
             {% assign sub_qty = sub.q | default: sub.quantity | default: 1 %}
@@ -278,7 +245,6 @@
             {% assign sub_variants = sub.variants %}
             {% assign sub_first_variant_id = sub.vid | default: sub.variants[0].id | default: sub.numericId %}
             {% assign sub_price = sub.p | default: sub.variants[0].price | default: sub.price %}
-
             {% assign sub_prod = all_products[sub_handle] %}
             {% assign sub_first_v_avail = true %}
             {% if sub_prod != blank %}
@@ -291,9 +257,7 @@
             {% elsif sub.availableForSale != blank %}
               {% assign sub_first_v_avail = sub.availableForSale %}
             {% endif %}
-
             {% assign sub_line_price = sub_price | times: sub_qty %}
-
             <div
               class="stackup-product-item stackup-sub-item{% if sub_first_v_avail == false %} is-out-of-stock{% endif %}"
               data-quantity="{{ sub_qty }}"
@@ -306,7 +270,11 @@
                   type="checkbox"
                   class="stackup-item-check"
                   data-role="sub"
-                  {% if sub_first_v_avail == false %}disabled{% else %}checked{% endif %}
+                  {% if sub_first_v_avail == false %}
+                    disabled
+                  {% else %}
+                    checked
+                  {% endif %}
                 >
                 <span class="stackup-custom-check">
                   <svg
@@ -323,7 +291,6 @@
                   </svg>
                 </span>
               </label>
-
               <div class="stackup-thumb">
                 {% if sub_prod != blank and sub_prod.featured_image != blank %}
                   {{ sub_prod.featured_image | image_url: width: 140 | image_tag: loading: 'lazy', alt: sub_title }}
@@ -333,7 +300,6 @@
                   <div class="stackup-no-img">🎁</div>
                 {% endif %}
               </div>
-
               <div class="stackup-info">
                 <div class="stackup-sub-header">
                   <span class="stackup-item-title">{{ sub_title }}</span>
@@ -343,8 +309,6 @@
                     >Out of stock</span
                   >
                 </div>
-
-                <!-- Variant Selector if multiple variants exist -->
                 {% if sub_variants.size > 1 %}
                   <select class="stackup-variant-select" aria-label="Select variant">
                     {% for v in sub_variants %}
@@ -379,14 +343,12 @@
                     data-available="{{ sub_first_v_avail }}"
                   >
                 {% endif %}
-
                 {% if sub_qty > 1 %}
                   <div class="stackup-item-qty-wrap">
                     <span class="stackup-qty-pill">Qty: {{ sub_qty }}</span>
                   </div>
                 {% endif %}
               </div>
-
               <div class="stackup-price-wrap">
                 <span class="stackup-price stackup-sub-price">{{ sub_line_price | money }}</span>
                 {% if sub_qty > 1 %}
@@ -396,7 +358,6 @@
             </div>
           {% endfor %}
         {% else %}
-          <!-- Sample Sub Product for Theme Editor Preview -->
           {% if show_plus %}
             <div class="stackup-plus-wrap">
               <div class="stackup-plus-line"></div>
@@ -417,7 +378,6 @@
               <div class="stackup-plus-line"></div>
             </div>
           {% endif %}
-
           <div
             class="stackup-product-item stackup-sub-item"
             data-quantity="1"
@@ -442,11 +402,9 @@
                 </svg>
               </span>
             </label>
-
             <div class="stackup-thumb">
               <div class="stackup-no-img">🎁</div>
             </div>
-
             <div class="stackup-info">
               <div class="stackup-sub-header">
                 <span class="stackup-item-title">Classic Leather Belt (Sample Pair)</span>
@@ -459,15 +417,12 @@
                 data-available="true"
               >
             </div>
-
             <div class="stackup-price-wrap">
               <span class="stackup-price stackup-sub-price">$24.00</span>
             </div>
           </div>
         {% endif %}
       </div>
-
-      <!-- Total Summary Box -->
       {% if show_total %}
         <div class="stackup-total-box">
           <div class="stackup-total-left">
@@ -485,8 +440,6 @@
           {% endif %}
         </div>
       {% endif %}
-
-      <!-- Red Out of Stock & Error Alert Banner -->
       <div class="stackup-stock-alert" role="alert" style="display: none;">
         <span class="stackup-alert-icon">
           <svg
@@ -506,9 +459,7 @@
         </span>
         <span class="stackup-alert-text">This product is out of stock, not available</span>
       </div>
-
       {% if show_atc %}
-        <!-- 1-Click Action Button -->
         <button
           type="button"
           class="stackup-add-button"
@@ -551,7 +502,6 @@
     </div>
   {% endif %}
 {% endif %}
-
 {% schema %}
 {
   "name": "StackUp Paired Bundle",
