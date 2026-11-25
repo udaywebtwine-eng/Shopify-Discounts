@@ -137,7 +137,7 @@ export const loader = async ({ request }) => {
     syncAllActiveBogoOffersToShopMetafield(admin).catch((e) => console.warn("Failed to sync bogo offers:", e)),
     syncAllActiveCartGoalOffersToShopMetafield(admin).catch((e) => console.warn("Failed to sync cart goal offers:", e)),
     cleanupLegacyDiscounts(admin).catch((e) => console.warn("Failed to cleanup legacy discounts:", e)),
-  ]).catch(() => {});
+  ]).catch(() => { });
 
   // Aggregate metrics
   const uniqueOrders = new Map();
@@ -855,14 +855,14 @@ export default function Index() {
                   <s-stack gap="small-200">
                     <s-stack direction="inline" justifyContent="space-between" alignItems="center">
                       <s-heading size="small">{card.title}</s-heading>
-                      <s-badge tone="info">{card.subtitle}</s-badge>
+                      {/* <s-badge tone="info">{card.subtitle}</s-badge> */}
                     </s-stack>
                     <s-paragraph color="subdued">
                       {card.description}
                     </s-paragraph>
                   </s-stack>
 
-                  <s-stack direction="inline" gap="small-200" justifyContent="space-between" alignItems="center">
+                  {/* <s-stack direction="inline" gap="small-200" justifyContent="space-between" alignItems="center">
                     <s-button
                       variant="secondary"
                       onClick={() => navigate(card.customizeUrl)}
@@ -875,7 +875,7 @@ export default function Index() {
                     >
                       {card.actionText}
                     </s-button>
-                  </s-stack>
+                  </s-stack> */}
                 </s-stack>
               </s-box>
             ))}

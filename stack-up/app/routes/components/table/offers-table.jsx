@@ -115,8 +115,8 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                         onChange={(e) => handleTypeChange(e.target.value)}
                     >
                         <s-option value="ALL">All Types</s-option>
-                        <s-option value="Paired Products">Paired Products</s-option>
-                        <s-option value="Selected Products">Selected Products</s-option>
+                        <s-option value="Frequently Bought">Frequently Bought</s-option>
+                        <s-option value="Product Add-ons">Product Add-ons</s-option>
                         <s-option value="Volume Discount">Volume Discount</s-option>
                         <s-option value="BOGO & Buy X Get Y">BOGO & Buy X Get Y</s-option>
                         <s-option value="Cart Goal">Cart Goal</s-option>
@@ -281,16 +281,30 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                         </s-empty-state>
                     ) : (
                         paginatedOffers.map((offer, index) => {
+                            const isMixMatch =
+                                offer.discountType === "Mix & Match" || offer.type === "MIX_MATCH";
+                            const isBogo =
+                                offer.discountType === "BOGO & Buy X Get Y" ||
+                                offer.discountType === "BOGO" ||
+                                offer.type === "BOGO";
+                            const isCartGoal =
+                                offer.discountType === "Cart Goal" || offer.type === "CART_GOAL";
+                            const isVolume =
+                                offer.discountType === "Volume Discount" || offer.type === "VOLUME";
+                            const isSelected =
+                                offer.discountType === "Product Add-ons" ||
+                                offer.discountType === "Selected Products" ||
+                                offer.type === "SELECTED";
                             const editUrl =
-                                offer.discountType === "Mix & Match" || offer.type === "MIX_MATCH"
+                                isMixMatch
                                     ? `/app/offers/mix-match/edit/${offer.numericId}`
-                                    : offer.discountType === "Selected Products" || offer.type === "SELECTED"
+                                    : isSelected
                                     ? `/app/offers/selected/edit/${offer.numericId}`
-                                    : offer.discountType === "Volume Discount" || offer.type === "VOLUME"
+                                    : isVolume
                                     ? `/app/offers/volume/edit/${offer.numericId}`
-                                    : offer.discountType === "BOGO & Buy X Get Y" || offer.type === "BOGO"
+                                    : isBogo
                                     ? `/app/offers/bogo/edit/${offer.numericId}`
-                                    : offer.discountType === "Cart Goal" || offer.type === "CART_GOAL"
+                                    : isCartGoal
                                     ? `/app/offers/cart-goal/edit/${offer.numericId}`
                                     : `/app/offers/paired/edit/${offer.numericId}`;
                             return (
@@ -307,19 +321,38 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                                         </s-link>
                                     </s-table-cell>
                                     <s-table-cell>
-                                        <s-badge
-                                            tone={
-                                                offer.discountType === "Mix & Match"
-                                                    ? "warning"
-                                                    : offer.discountType === "Paired Products"
-                                                    ? "info"
-                                                    : offer.discountType === "Volume Discount"
-                                                    ? "success"
-                                                    : offer.discountType === "Cart Goal"
-                                                    ? "attention"
-                                                    : "warning"
-                                            }
-                                        >{offer.discountType}</s-badge>
+                                        {isMixMatch || isBogo ? (
+                                            <span
+                                                style={{
+                                                    display: "inline-flex",
+                                                    alignItems: "center",
+                                                    padding: "2px 8px",
+                                                    borderRadius: "8px",
+                                                    fontSize: "12px",
+                                                    fontWeight: 500,
+                                                    lineHeight: "16px",
+                                                    whiteSpace: "nowrap",
+                                                    backgroundColor: isMixMatch ? "#a7f3d0" : "#e4c7ff",
+                                                    color: isMixMatch ? "#065f46" : "#3b0764",
+                                                }}
+                                            >
+                                                {offer.discountType}
+                                            </span>
+                                        ) : (
+                                            <s-badge
+                                                tone={
+                                                    isCartGoal
+                                                        ? "warning"
+                                                        : isVolume
+                                                        ? "success"
+                                                        : isSelected
+                                                        ? "caution"
+                                                        : "info"
+                                                }
+                                            >
+                                                {offer.discountType}
+                                            </s-badge>
+                                        )}
                                     </s-table-cell>
                                     <s-table-cell>
                                         <s-text weight={offer.totalOrders > 0 ? "bold" : "regular"}>

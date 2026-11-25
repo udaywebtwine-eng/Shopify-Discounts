@@ -157,13 +157,13 @@ export const loader = async ({ request }) => {
         const isMixMatch = dbo.type === "MIX_MATCH";
 
         const typeLabel = isMixMatch
-            ? "Build a Box"
+            ? "Mix & Match"
             : isCartGoal
                 ? "Cart Goal"
                 : isBogo
-                    ? "BOGO & Gift"
+                    ? "BOGO & Buy X Get Y"
                     : isVolume
-                        ? "Quantity Breaks"
+                        ? "Volume Discount"
                         : isSelected
                             ? "Product Add-ons"
                             : "Frequently Bought";
@@ -734,11 +734,11 @@ export default function AllOffersIndex() {
                                 onChange={(e) => handleTypeChange(e.target.value)}
                             >
                                 <s-option value="ALL">All Discount Types</s-option>
-                                <s-option value="MIX_MATCH">Build a Box</s-option>
+                                <s-option value="MIX_MATCH">Mix & Match</s-option>
                                 <s-option value="PAIRED">Frequently Bought</s-option>
                                 <s-option value="SELECTED">Product Add-ons</s-option>
-                                <s-option value="VOLUME">Quantity Breaks</s-option>
-                                <s-option value="BOGO">BOGO & Gift</s-option>
+                                <s-option value="VOLUME">Volume Discount</s-option>
+                                <s-option value="BOGO">BOGO & Buy X Get Y</s-option>
                                 <s-option value="CART_GOAL">Cart Goal</s-option>
                             </s-select>
 
@@ -894,9 +894,38 @@ export default function AllOffersIndex() {
 
                                             {/* Type */}
                                             <s-table-cell>
-                                                <s-badge tone={offer.typeBadgeTone}>
-                                                    {offer.typeLabel}
-                                                </s-badge>
+                                                {offer.type === "MIX_MATCH" || offer.type === "BOGO" ? (
+                                                    <span
+                                                        style={{
+                                                            display: "inline-flex",
+                                                            alignItems: "center",
+                                                            padding: "2px 8px",
+                                                            borderRadius: "7px",
+                                                            fontSize: "12px",
+                                                            fontWeight: 500,
+                                                            lineHeight: "16px",
+                                                            whiteSpace: "nowrap",
+                                                            backgroundColor: offer.type === "MIX_MATCH" ? "#a7f3d0" : "#e4c7ff",
+                                                            color: offer.type === "MIX_MATCH" ? "#065f46" : "#3b0764",
+                                                        }}
+                                                    >
+                                                        {offer.typeLabel}
+                                                    </span>
+                                                ) : (
+                                                    <s-badge
+                                                        tone={
+                                                            offer.type === "CART_GOAL"
+                                                                ? "warning"
+                                                                : offer.type === "VOLUME"
+                                                                    ? "success"
+                                                                    : offer.type === "SELECTED"
+                                                                        ? "caution"
+                                                                        : "info"
+                                                        }
+                                                    >
+                                                        {offer.typeLabel}
+                                                    </s-badge>
+                                                )}
                                             </s-table-cell>
 
                                             {/* Discount */}

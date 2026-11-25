@@ -262,8 +262,8 @@ export const loader = async ({ request }) => {
             }
         }
 
-        let discountType = "Paired Products";
-        if (off.type === "SELECTED") discountType = "Selected Products";
+        let discountType = "Frequently Bought";
+        if (off.type === "SELECTED") discountType = "Product Add-ons";
         else if (off.type === "VOLUME") discountType = "Volume Discount";
         else if (off.type === "BOGO") discountType = "BOGO & Buy X Get Y";
         else if (off.type === "CART_GOAL") discountType = "Cart Goal";

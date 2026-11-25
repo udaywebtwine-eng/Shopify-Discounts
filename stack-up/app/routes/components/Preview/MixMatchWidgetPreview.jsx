@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from "react";
+/* eslint-disable react/prop-types */
+import { useState, useMemo, useEffect } from "react";
 
 function parsePrice(raw) {
   if (typeof raw === "number") return isNaN(raw) ? 0 : raw;
@@ -26,7 +27,6 @@ export default function MixMatchWidgetPreview({
   targetProducts = [],
   displayMode = "SPECIFIC_PRODUCTS",
   shopDomain = "",
-  shopCurrency = "USD",
   currencySymbol = "$",
   asSection = false,
   widgetSettings = null,

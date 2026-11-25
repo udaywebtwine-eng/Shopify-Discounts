@@ -1,450 +1,439 @@
 {% assign app_status = shop.metafields.stack_up.stack_up_app_enabled.value %}
 {% assign is_app_enabled = false %}
 {% if app_status == 'true' or app_status == true or app_status == blank %}
-  {% assign is_app_enabled = true %}
+{% assign is_app_enabled = true %}
 {% endif %}
 {% if is_app_enabled %}
-  {% assign current_id = product.id | append: '' %}
-  {% assign prefixed_id = 'id_' | append: current_id %}
-  {% assign volume_data = product.metafields.stack_up.volume_tiers.value %}
-  {% if volume_data == blank %}
-    {% assign all_offers = shop.metafields.stack_up.volume_offers.value %}
-    {% assign volume_data = all_offers[prefixed_id] | default: all_offers[current_id] %}
-    {% if volume_data == blank and all_offers != blank %}
-      {% for item in all_offers %}
-        {% assign offer_key = item[0] | append: '' %}
-        {% if offer_key == current_id or offer_key == prefixed_id %}
-          {% assign volume_data = item[1] %}
-          {% break %}
-        {% endif %}
-      {% endfor %}
-    {% endif %}
-  {% endif %}
-  {% assign is_editor = request.design_mode %}
-  {% assign is_active = false %}
-  {% if volume_data != blank and volume_data.tiers.size > 0 %}
-    {% assign is_active = true %}
-  {% endif %}
-  {% if is_active or is_editor %}
-    {% assign custom_settings = shop.metafields.stack_up.volume_widget_settings.value %}
-    {% assign card_surface = custom_settings.styles.cardSurface | default: '#ffffff' %}
-    {% assign border_color = custom_settings.styles.borderColor | default: '#e5e7eb' %}
-    {% assign border_width = custom_settings.styles.borderWidth | default: 1 %}
-    {% assign border_radius = custom_settings.styles.borderRadius | default: 14 %}
-    {% assign active_border_color = custom_settings.styles.activeBorderColor | default: '#111827' %}
-    {% assign active_border_width = custom_settings.styles.activeBorderWidth | default: 2 %}
-    {% assign badge_bg = custom_settings.styles.badgeBg | default: '#c50707' %}
-    {% assign badge_color = custom_settings.styles.badgeTextColor | default: '#ffffff' %}
-    {% assign btn_bg = custom_settings.styles.buttonBg | default: '#111827' %}
-    {% assign btn_color = custom_settings.styles.buttonTextColor | default: '#ffffff' %}
-    {% assign savings_bg = custom_settings.styles.savingsBg | default: '#ecfdf5' %}
-    {% assign savings_color = custom_settings.styles.savingsTextColor | default: '#059669' %}
-    {% assign show_title = true %}
-    {% if custom_settings.display.showWidgetTitle == false %}
-      {% assign show_title = false %}
-    {% endif %}
-    {% assign show_divider = true %}
-    {% if custom_settings.display.showDivider == false %}
-      {% assign show_divider = false %}
-    {% endif %}
-    {% assign show_badge = true %}
-    {% if custom_settings.display.showBadge == false %}
-      {% assign show_badge = false %}
-    {% endif %}
-    {% assign show_savings = true %}
-    {% if custom_settings.display.showSavings == false %}
-      {% assign show_savings = false %}
-    {% endif %}
-    {% assign show_atc = true %}
-    {% if custom_settings.display.showAddToCart == false %}
-      {% assign show_atc = false %}
-    {% endif %}
-    {% assign default_heading = volume_data.wt | default: volume_data.widgetTitle | default: 'Buy more, Save more' %}
-    {% assign global_heading = custom_settings.content.heading | default: '{widgettitle}' %}
-    {% if global_heading contains '{widgettitle}' %}
-      {% assign widget_heading = global_heading | replace: '{widgettitle}', default_heading %}
-    {% elsif volume_data.wt != blank or volume_data.widgetTitle != blank %}
-      {% assign widget_heading = default_heading %}
-    {% else %}
-      {% assign widget_heading = global_heading %}
-    {% endif %}
-    {% assign btn_template = custom_settings.content.buttonText | default: 'Add {quantity} to Cart' %}
-    {% assign tiers_list = volume_data.tiers %}
-    {% assign base_unit_price = product.selected_or_first_available_variant.price | default: 12540 %}
-    {% assign has_explicit_default = false %}
-    {% if is_active %}
-      {% for t in tiers_list %}
-        {% if t.df == true or t.df == 'true' or t.isDefault == true or t.isDefault == 'true' %}
-          {% assign has_explicit_default = true %}
-          {% break %}
-        {% endif %}
-      {% endfor %}
-    {% endif %}
-    {% assign default_qty = 1 %}
-    {% assign default_total_price = base_unit_price %}
-    {% assign default_orig_price = base_unit_price %}
-    {% assign default_discount_val = 0 %}
-    {% if is_active %}
-      {% for tier in tiers_list %}
-        {% assign is_def = false %}
-        {% if tier.df == true or tier.df == 'true' or tier.isDefault == true or tier.isDefault == 'true' %}
-          {% assign is_def = true %}
-        {% elsif has_explicit_default == false and forloop.first %}
-          {% assign is_def = true %}
-        {% endif %}
-        {% if is_def %}
-          {% assign default_qty = tier.mq | default: tier.quantity | default: 1 | times: 1 %}
-          {% assign default_discount_val = tier.d | default: tier.value | default: 0 | times: 1 %}
-          {% assign default_orig_price = base_unit_price | times: default_qty %}
-          {% if default_discount_val > 0 %}
-            {% if tier.t == 'F' or tier.discountType == 'fixed' %}
-              {% assign fixed_c = default_discount_val | times: 100 %}
-              {% assign d_unit = base_unit_price | minus: fixed_c %}
-              {% assign default_total_price = d_unit | times: default_qty %}
-            {% else %}
-              {% assign d_factor = 100 | minus: default_discount_val %}
-              {% assign default_total_price = base_unit_price
-                | times: default_qty
-                | times: d_factor
-                | divided_by: 100
-              %}
-            {% endif %}
-          {% else %}
-            {% assign default_total_price = default_orig_price %}
-          {% endif %}
-          {% break %}
-        {% endif %}
-      {% endfor %}
-    {% else %}
-      {% assign default_qty = 1 %}
-      {% assign default_total_price = base_unit_price %}
-      {% assign default_orig_price = base_unit_price %}
-      {% assign default_discount_val = 0 %}
-    {% endif %}
-    {% assign initial_btn_text = btn_template | replace: '{quantity}', default_qty %}
-    <div
-      class="stackup-volume-widget"
-      id="stackup-volume-widget-{{ product.id }}"
-      data-product-id="{{ product.id }}"
-      data-base-price="{{ base_unit_price }}"
-      data-btn-template="{{ btn_template | escape }}"
-      data-active-border="{{ active_border_color }}"
-      data-active-border-width="{{ active_border_width }}"
-      data-normal-border="{{ border_color }}"
-      data-default-variant-id="{{ product.selected_or_first_available_variant.id }}"
-      style="margin: 20px 0; border: {{ border_width }}px solid {{ border_color }}; border-radius: {{ border_radius }}px; padding: 18px; background: {{ card_surface }}; box-shadow: 0 1px 3px rgba(0,0,0,0.04); font-family: inherit;"
-    >
-      {% if is_editor and is_active == false %}
-        <div style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 6px 10px; border-radius: 6px; font-size: 11px; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
-          <span>💡</span>
-          <span><strong>Theme Editor Preview:</strong> Showing sample quantity break options for styling.</span>
-        </div>
-      {% endif %}
-      {% if show_title or show_divider %}
-        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
-          {% if show_title %}
-            <h3 style="margin: 0; font-size: 16px; font-weight: 700; color: #111827; white-space: nowrap; letter-spacing: -0.01em;">
-              {{ widget_heading }}
-            </h3>
-          {% endif %}
-          {% if show_divider %}
-            <div style="flex: 1; height: 1px; background: {{ border_color }};"></div>
-          {% endif %}
-        </div>
-      {% endif %}
-      <div class="stackup-volume-tiers" style="display: flex; flex-direction: column; gap: 12px;">
-        {% if is_active %}
-          {% assign has_explicit_default = false %}
-          {% for t in tiers_list %}
-            {% if t.df == true or t.df == 'true' or t.isDefault == true or t.isDefault == 'true' %}
-              {% assign has_explicit_default = true %}
-              {% break %}
-            {% endif %}
-          {% endfor %}
-          {% for tier in tiers_list %}
-            {% assign qty = tier.mq | default: tier.quantity | default: 1 | times: 1 %}
-            {% assign discount_val = tier.d | default: tier.value | default: 0 | times: 1 %}
-            {% assign is_fixed = false %}
-            {% if tier.t == 'F' or tier.discountType == 'fixed' %}
-              {% assign is_fixed = true %}
-            {% endif %}
-            {% assign tier_unit_price = base_unit_price %}
-            {% assign tier_total_price = base_unit_price | times: qty %}
-            {% if discount_val > 0 %}
-              {% if is_fixed %}
-                {% assign fixed_cents = discount_val | times: 100 %}
-                {% assign tier_unit_price = base_unit_price | minus: fixed_cents %}
-                {% assign tier_total_price = tier_unit_price | times: qty %}
-              {% else %}
-                {% assign discount_factor = 100 | minus: discount_val %}
-                {% assign tier_unit_price = base_unit_price | times: discount_factor | divided_by: 100 %}
-                {% assign tier_total_price = base_unit_price | times: qty | times: discount_factor | divided_by: 100 %}
-              {% endif %}
-            {% endif %}
-            {% assign is_default = false %}
-            {% if tier.df == true or tier.df == 'true' or tier.isDefault == true or tier.isDefault == 'true' %}
-              {% assign is_default = true %}
-            {% elsif has_explicit_default == false and forloop.first %}
-              {% assign is_default = true %}
-            {% endif %}
-            {% assign tier_title = tier.title | default: '' %}
-            {% if tier_title == blank or tier_title contains '{quantity}' %}
-              {% assign tier_title = 'Buy ' | append: qty %}
-            {% endif %}
-            {% assign tier_label = tier.s | default: tier.label | default: '' %}
-            {% assign tier_badge = tier.b | default: tier.badge | default: '' %}
-            {% assign orig_total = base_unit_price | times: qty %}
-            <div
-              class="stackup-volume-tier-card {% if is_default %}active{% endif %}"
-              data-is-default="{% if is_default %}true{% else %}false{% endif %}"
-              data-qty="{{ qty }}"
-              data-discount="{{ discount_val }}"
-              data-orig-price="{{ orig_total }}"
-              data-type="{{ tier.t | default: 'P' }}"
-              data-unit-price="{{ tier_unit_price }}"
-              data-total-price="{{ tier_total_price }}"
-              style="position: relative; display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-radius: {{ border_radius | minus: 2 | at_least: 6 }}px; border: {% if is_default %}{{ active_border_width }}px solid {{ active_border_color }}{% else %}{{ active_border_width }}px solid {{ border_color }}{% endif %}; background: #ffffff; cursor: pointer; transition: all 0.15s ease;"
-            >
-              {% if show_badge and tier_badge != blank %}
-                <div style="position: absolute; top: -10px; right: 18px; background: {{ badge_bg }}; color: {{ badge_color }}; font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 4px 4px 0 0; letter-spacing: 0.02em; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18); z-index: 2;">
-                  {{ tier_badge }}
-                </div>
-              {% endif %}
-              <div style="display: flex; align-items: center; gap: 12px;">
-                <div
-                  class="stackup-tier-radio"
-                  style="display: flex !important; align-items: center !important; justify-content: center !important; width: 20px !important; height: 20px !important; min-width: 20px !important; min-height: 20px !important; border-radius: 50% !important; border: {% if is_default %}6px solid {{ active_border_color }}{% else %}2px solid #9ca3af{% endif %} !important; background: #ffffff !important; box-sizing: border-box !important; flex-shrink: 0 !important; transition: border 0.15s ease;"
-                >
-                  <span style="display: block; width: 0; height: 0; visibility: hidden; line-height: 0;">&nbsp;</span>
-                </div>
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                  <span style="font-size: 15px; font-weight: 700; color: #111827;">
-                    {{ tier_title }}
-                  </span>
-                  {% if tier_label != blank %}
-                    <span style="background: #f3f4f6; color: #374151; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 500; white-space: nowrap;">
-                      {{ tier_label }}
-                    </span>
-                  {% endif %}
-                </div>
-              </div>
-              <div style="text-align: right;">
-                <div
-                  class="stackup-tier-price"
-                  style="font-size: 16px; font-weight: 700; color: #111827; letter-spacing: -0.01em;"
-                >
-                  {{ tier_total_price | money }}
-                </div>
-                {% if discount_val > 0 %}
-                  <div style="font-size: 13px; color: #9ca3af; text-decoration: line-through; margin-top: 1px;">
-                    {{ orig_total | money }}
-                  </div>
-                {% endif %}
-              </div>
-            </div>
-          {% endfor %}
-        {% else %}
-          {% assign mock_p1 = base_unit_price %}
-          {% assign mock_p2 = base_unit_price | times: 90 | divided_by: 100 %}
-          {% assign mock_t2 = mock_p2 | times: 2 %}
-          {% assign mock_p3 = base_unit_price | times: 80 | divided_by: 100 %}
-          {% assign mock_t3 = mock_p3 | times: 3 %}
-          <div
-            class="stackup-volume-tier-card active"
-            data-qty="1"
-            data-discount="0"
-            data-orig-price="{{ mock_p1 }}"
-            data-type="P"
-            data-unit-price="{{ mock_p1 }}"
-            data-total-price="{{ mock_p1 }}"
-            style="position: relative; display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-radius: {{ border_radius | minus: 2 | at_least: 6 }}px; border: {{ active_border_width }}px solid {{ active_border_color }}; background: #ffffff; cursor: pointer; transition: all 0.15s ease;"
-          >
-            <div style="display: flex; align-items: center; gap: 12px;">
-              <div
-                class="stackup-tier-radio"
-                style="display: flex !important; align-items: center !important; justify-content: center !important; width: 20px !important; height: 20px !important; min-width: 20px !important; min-height: 20px !important; border-radius: 50% !important; border: 6px solid {{ active_border_color }} !important; background: #ffffff !important; box-sizing: border-box !important; flex-shrink: 0 !important;"
-              >
-                <span style="display: block; width: 0; height: 0; visibility: hidden; line-height: 0;">&nbsp;</span>
-              </div>
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 15px; font-weight: 700; color: #111827;">Buy 1</span>
-                <span style="background: #f3f4f6; color: #374151; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 500;"
-                  >Standard</span
-                >
-              </div>
-            </div>
-            <div style="text-align: right;">
-              <div class="stackup-tier-price" style="font-size: 16px; font-weight: 700; color: #111827;">
-                {{ mock_p1 | money }}
-              </div>
-            </div>
-          </div>
-          {% assign orig2 = mock_p1 | times: 2 %}
-          <div
-            class="stackup-volume-tier-card"
-            data-qty="2"
-            data-discount="10"
-            data-orig-price="{{ orig2 }}"
-            data-type="P"
-            data-unit-price="{{ mock_p2 }}"
-            data-total-price="{{ mock_t2 }}"
-            style="position: relative; display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-radius: {{ border_radius | minus: 2 | at_least: 6 }}px; border: {{ active_border_width }}px solid {{ border_color }}; background: #ffffff; cursor: pointer; transition: all 0.15s ease;"
-          >
-            {% if show_badge %}
-              <div style="position: absolute; top: -10px; right: 18px; background: {{ badge_bg }}; color: {{ badge_color }}; font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 4px 4px 0 0; letter-spacing: 0.02em; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18); z-index: 2;">
-                {{ default_badge_text }}
-              </div>
-            {% endif %}
-            <div style="display: flex; align-items: center; gap: 12px;">
-              <div
-                class="stackup-tier-radio"
-                style="display: flex !important; align-items: center !important; justify-content: center !important; width: 20px !important; height: 20px !important; min-width: 20px !important; min-height: 20px !important; border-radius: 50% !important; border: 2px solid #9ca3af !important; background: #ffffff !important; box-sizing: border-box !important; flex-shrink: 0 !important;"
-              >
-                <span style="display: block; width: 0; height: 0; visibility: hidden; line-height: 0;">&nbsp;</span>
-              </div>
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 15px; font-weight: 700; color: #111827;">Buy 2</span>
-                <span style="background: #f3f4f6; color: #374151; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 500;"
-                  >Save 10%</span
-                >
-              </div>
-            </div>
-            <div style="text-align: right;">
-              <div class="stackup-tier-price" style="font-size: 16px; font-weight: 700; color: #111827;">
-                {{ mock_t2 | money }}
-              </div>
-              <div style="font-size: 13px; color: #9ca3af; text-decoration: line-through; margin-top: 1px;">
-                {{ orig2 | money }}
-              </div>
-            </div>
-          </div>
-          {% assign orig3 = mock_p1 | times: 3 %}
-          <div
-            class="stackup-volume-tier-card"
-            data-qty="3"
-            data-discount="20"
-            data-orig-price="{{ orig3 }}"
-            data-type="P"
-            data-unit-price="{{ mock_p3 }}"
-            data-total-price="{{ mock_t3 }}"
-            style="position: relative; display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-radius: {{ border_radius | minus: 2 | at_least: 6 }}px; border: {{ active_border_width }}px solid {{ border_color }}; background: #ffffff; cursor: pointer; transition: all 0.15s ease;"
-          >
-            <div style="display: flex; align-items: center; gap: 12px;">
-              <div
-                class="stackup-tier-radio"
-                style="display: flex !important; align-items: center !important; justify-content: center !important; width: 20px !important; height: 20px !important; min-width: 20px !important; min-height: 20px !important; border-radius: 50% !important; border: 2px solid #9ca3af !important; background: #ffffff !important; box-sizing: border-box !important; flex-shrink: 0 !important;"
-              >
-                <span style="display: block; width: 0; height: 0; visibility: hidden; line-height: 0;">&nbsp;</span>
-              </div>
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 15px; font-weight: 700; color: #111827;">Buy 3+</span>
-                <span style="background: #f3f4f6; color: #374151; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 500;"
-                  >Save 20%</span
-                >
-              </div>
-            </div>
-            <div style="text-align: right;">
-              <div class="stackup-tier-price" style="font-size: 16px; font-weight: 700; color: #111827;">
-                {{ mock_t3 | money }}
-              </div>
-              <div style="font-size: 13px; color: #9ca3af; text-decoration: line-through; margin-top: 1px;">
-                {{ orig3 | money }}
-              </div>
-            </div>
-          </div>
-        {% endif %}
-      </div>
-      {% if show_atc %}
-        <div style="margin-top: 18px;">
-          <button
-            type="button"
-            class="stackup-volume-atc-btn"
-            style="width: 100%; min-height: 48px; background: {{ btn_bg }}; color: {{ btn_color }}; border: none; border-radius: 10px; padding: 14px 18px; font-size: 14px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.08); transition: opacity 0.2s ease;"
-          >
-            <span class="stackup-btn-icon" style="display: inline-flex; align-items: center;">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
-                <line x1="3" y1="6" x2="21" y2="6"></line>
-                <path d="M16 10a4 4 0 0 1-8 0"></path>
-              </svg>
-            </span>
-            <span class="stackup-atc-text">{{ initial_btn_text }} • {{ default_total_price | money }}</span>
-            <span class="stackup-btn-spinner" style="display: none; align-items: center;">
-              <svg
-                class="stackup-spin"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-              >
-                <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
-                <path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path>
-              </svg>
-            </span>
-          </button>
-        </div>
-        <div
-          class="stackup-volume-stock-alert"
-          style="display: none; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 14px; background: #fef2f2; border: 1px solid #fee2e2; border-radius: 8px; color: #991b1b; font-size: 13px;"
-        >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            style="flex-shrink: 0;"
-          >
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="8" x2="12" y2="12"></line>
-            <line x1="12" y1="16" x2="12.01" y2="16"></line>
-          </svg>
-          <span class="stackup-volume-alert-text">Could not add items to cart. Please try again.</span>
-        </div>
-      {% endif %}
-      {% if show_savings %}
-        {% assign default_savings = default_orig_price | minus: default_total_price %}
-        <div
-          class="stackup-volume-savings-banner"
-          style="{% if default_savings > 0 and default_discount_val > 0 %}display: flex;{% else %}display: none;{% endif %} margin-top: 8px; padding: 6px 8px; background: {{ savings_bg }}; border-radius: 6px; text-align: center; font-size: 11px; font-weight: 700; color: {{ savings_color }}; align-items: center; justify-content: center; gap: 4px;"
-        >
-          <span>🎉 Total Savings:</span>
-          <span class="stackup-volume-savings-amount">
-            {%- if default_savings > 0 %}{{ default_savings | money }}{% endif -%}
-          </span>
-          <span class="stackup-volume-savings-pct">
-            {%- if default_discount_val > 0 %}({{ default_discount_val }}% OFF){% endif -%}
-          </span>
-        </div>
-      {% endif %}
-    </div>
-  {% endif %}
+{% assign current_id = product.id | append: '' %}
+{% assign prefixed_id = 'id_' | append: current_id %}
+{% assign volume_data = product.metafields.stack_up.volume_tiers.value %}
+{% if volume_data == blank %}
+{% assign all_offers = shop.metafields.stack_up.volume_offers.value %}
+{% assign volume_data = all_offers[prefixed_id] | default: all_offers[current_id] %}
+{% if volume_data == blank and all_offers != blank %}
+{% for item in all_offers %}
+{% assign offer_key = item[0] | append: '' %}
+{% if offer_key == current_id or offer_key == prefixed_id %}
+{% assign volume_data = item[1] %}
+{% break %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endif %}
+{% assign is_editor = request.design_mode %}
+{% assign is_active = false %}
+{% if volume_data != blank and volume_data.tiers.size > 0 %}
+{% assign is_active = true %}
+{% endif %}
+{% if is_active or is_editor %}
+{% assign custom_settings = shop.metafields.stack_up.volume_widget_settings.value %}
+{% assign card_surface = custom_settings.styles.cardSurface | default: '#ffffff' %}
+{% assign border_color = custom_settings.styles.borderColor | default: '#e5e7eb' %}
+{% assign border_width = custom_settings.styles.borderWidth | default: 1 %}
+{% assign border_radius = custom_settings.styles.borderRadius | default: 14 %}
+{% assign active_border_color = custom_settings.styles.activeBorderColor | default: '#111827' %}
+{% assign active_border_width = custom_settings.styles.activeBorderWidth | default: 2 %}
+{% assign badge_bg = custom_settings.styles.badgeBg | default: '#c50707' %}
+{% assign badge_color = custom_settings.styles.badgeTextColor | default: '#ffffff' %}
+{% assign btn_bg = custom_settings.styles.buttonBg | default: '#111827' %}
+{% assign btn_color = custom_settings.styles.buttonTextColor | default: '#ffffff' %}
+{% assign savings_bg = custom_settings.styles.savingsBg | default: '#ecfdf5' %}
+{% assign savings_color = custom_settings.styles.savingsTextColor | default: '#059669' %}
+{% assign show_title = true %}
+{% if custom_settings.display.showWidgetTitle == false %}
+{% assign show_title = false %}
+{% endif %}
+{% assign show_divider = true %}
+{% if custom_settings.display.showDivider == false %}
+{% assign show_divider = false %}
+{% endif %}
+{% assign show_badge = true %}
+{% if custom_settings.display.showBadge == false %}
+{% assign show_badge = false %}
+{% endif %}
+{% assign show_savings = true %}
+{% if custom_settings.display.showSavings == false %}
+{% assign show_savings = false %}
+{% endif %}
+{% assign show_atc = true %}
+{% if custom_settings.display.showAddToCart == false %}
+{% assign show_atc = false %}
+{% endif %}
+{% assign default_heading = volume_data.wt | default: volume_data.widgetTitle | default: 'Buy more, Save more' %}
+{% assign global_heading = custom_settings.content.heading | default: '{widgettitle}' %}
+{% if global_heading contains '{widgettitle}' %}
+{% assign widget_heading = global_heading | replace: '{widgettitle}', default_heading %}
+{% elsif volume_data.wt != blank or volume_data.widgetTitle != blank %}
+{% assign widget_heading = default_heading %}
+{% else %}
+{% assign widget_heading = global_heading %}
+{% endif %}
+{% assign btn_template = custom_settings.content.buttonText | default: 'Add {quantity} to Cart' %}
+{% assign tiers_list = volume_data.tiers %}
+{% assign base_unit_price = product.selected_or_first_available_variant.price | default: 12540 %}
+{% assign has_explicit_default = false %}
+{% if is_active %}
+{% for t in tiers_list %}
+{% if t.df == true or t.df == 'true' or t.isDefault == true or t.isDefault == 'true' %}
+{% assign has_explicit_default = true %}
+{% break %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% assign default_qty = 1 %}
+{% assign default_total_price = base_unit_price %}
+{% assign default_orig_price = base_unit_price %}
+{% assign default_discount_val = 0 %}
+{% if is_active %}
+{% for tier in tiers_list %}
+{% assign is_def = false %}
+{% if tier.df == true or tier.df == 'true' or tier.isDefault == true or tier.isDefault == 'true' %}
+{% assign is_def = true %}
+{% elsif has_explicit_default == false and forloop.first %}
+{% assign is_def = true %}
+{% endif %}
+{% if is_def %}
+{% assign default_qty = tier.mq | default: tier.quantity | default: 1 | times: 1 %}
+{% assign default_discount_val = tier.d | default: tier.value | default: 0 | times: 1 %}
+{% assign default_orig_price = base_unit_price | times: default_qty %}
+{% if default_discount_val > 0 %}
+{% if tier.t == 'F' or tier.discountType == 'fixed' %}
+{% assign fixed_c = default_discount_val | times: 100 %}
+{% assign d_unit = base_unit_price | minus: fixed_c %}
+{% assign default_total_price = d_unit | times: default_qty %}
+{% else %}
+{% assign d_factor = 100 | minus: default_discount_val %}
+{% assign default_total_price = base_unit_price
+| times: default_qty
+| times: d_factor
+| divided_by: 100
+%}
+{% endif %}
+{% else %}
+{% assign default_total_price = default_orig_price %}
+{% endif %}
+{% break %}
+{% endif %}
+{% endfor %}
+{% else %}
+{% assign default_qty = 1 %}
+{% assign default_total_price = base_unit_price %}
+{% assign default_orig_price = base_unit_price %}
+{% assign default_discount_val = 0 %}
+{% endif %}
+{% assign initial_btn_text = btn_template | replace: '{quantity}', default_qty %}
+<div
+class="stackup-volume-widget"
+id="stackup-volume-widget-{{ product.id }}"
+data-product-id="{{ product.id }}"
+data-base-price="{{ base_unit_price }}"
+data-btn-template="{{ btn_template | escape }}"
+data-active-border="{{ active_border_color }}"
+data-active-border-width="{{ active_border_width }}"
+data-normal-border="{{ border_color }}"
+data-default-variant-id="{{ product.selected_or_first_available_variant.id }}"
+style="margin: 20px 0; border: {{ border_width }}px solid {{ border_color }}; border-radius: {{ border_radius }}px; padding: 18px; background: {{ card_surface }}; box-shadow: 0 1px 3px rgba(0,0,0,0.04); font-family: inherit;"
+>
+{% if is_editor and is_active == false %}
+<div style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 6px 10px; border-radius: 6px; font-size: 11px; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
+<span>💡</span>
+<span><strong>Theme Editor Preview:</strong> Showing sample quantity break options for styling.</span>
+</div>
+{% endif %}
+{% if show_title or show_divider %}
+<div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
+{% if show_title %}
+<h3 style="margin: 0; font-size: 16px; font-weight: 700; color: #111827; white-space: nowrap; letter-spacing: -0.01em;">
+{{ widget_heading }}
+</h3>
+{% endif %}
+{% if show_divider %}
+<div style="flex: 1; height: 1px; background: {{ border_color }};"></div>
+{% endif %}
+</div>
+{% endif %}
+<div class="stackup-volume-tiers" style="display: flex; flex-direction: column; gap: 12px;">
+{% if is_active %}
+{% assign has_explicit_default = false %}
+{% for t in tiers_list %}
+{% if t.df == true or t.df == 'true' or t.isDefault == true or t.isDefault == 'true' %}
+{% assign has_explicit_default = true %}
+{% break %}
+{% endif %}
+{% endfor %}
+{% for tier in tiers_list %}
+{% assign qty = tier.mq | default: tier.quantity | default: 1 | times: 1 %}
+{% assign discount_val = tier.d | default: tier.value | default: 0 | times: 1 %}
+{% assign is_fixed = false %}
+{% if tier.t == 'F' or tier.discountType == 'fixed' %}
+{% assign is_fixed = true %}
+{% endif %}
+{% assign tier_unit_price = base_unit_price %}
+{% assign tier_total_price = base_unit_price | times: qty %}
+{% if discount_val > 0 %}
+{% if is_fixed %}
+{% assign fixed_cents = discount_val | times: 100 %}
+{% assign tier_unit_price = base_unit_price | minus: fixed_cents %}
+{% assign tier_total_price = tier_unit_price | times: qty %}
+{% else %}
+{% assign discount_factor = 100 | minus: discount_val %}
+{% assign tier_unit_price = base_unit_price | times: discount_factor | divided_by: 100 %}
+{% assign tier_total_price = base_unit_price | times: qty | times: discount_factor | divided_by: 100 %}
+{% endif %}
+{% endif %}
+{% assign is_default = false %}
+{% if tier.df == true or tier.df == 'true' or tier.isDefault == true or tier.isDefault == 'true' %}
+{% assign is_default = true %}
+{% elsif has_explicit_default == false and forloop.first %}
+{% assign is_default = true %}
+{% endif %}
+{% assign tier_title = tier.title | default: '' %}
+{% if tier_title == blank or tier_title contains '{quantity}' %}
+{% assign tier_title = 'Buy ' | append: qty %}
+{% endif %}
+{% assign tier_label = tier.s | default: tier.label | default: '' %}
+{% assign tier_badge = tier.b | default: tier.badge | default: '' %}
+{% assign orig_total = base_unit_price | times: qty %}
+<div
+class="stackup-volume-tier-card {% if is_default %}active{% endif %}"
+data-is-default="{% if is_default %}true{% else %}false{% endif %}"
+data-qty="{{ qty }}"
+data-discount="{{ discount_val }}"
+data-orig-price="{{ orig_total }}"
+data-type="{{ tier.t | default: 'P' }}"
+data-unit-price="{{ tier_unit_price }}"
+data-total-price="{{ tier_total_price }}"
+style="position: relative; display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-radius: {{ border_radius | minus: 2 | at_least: 6 }}px; border: {% if is_default %}{{ active_border_width }}px solid {{ active_border_color }}{% else %}{{ active_border_width }}px solid {{ border_color }}{% endif %}; background: #ffffff; cursor: pointer; transition: all 0.15s ease;"
+>
+{% if show_badge and tier_badge != blank %}
+<div style="position: absolute; top: -10px; right: 18px; background: {{ badge_bg }}; color: {{ badge_color }}; font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 4px 4px 0 0; letter-spacing: 0.02em; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18); z-index: 2;">
+{{ tier_badge }}
+</div>
+{% endif %}
+<div style="display: flex; align-items: center; gap: 12px;">
+<div
+class="stackup-tier-radio"
+style="display: flex !important; align-items: center !important; justify-content: center !important; width: 20px !important; height: 20px !important; min-width: 20px !important; min-height: 20px !important; border-radius: 50% !important; border: {% if is_default %}6px solid {{ active_border_color }}{% else %}2px solid #9ca3af{% endif %} !important; background: #ffffff !important; box-sizing: border-box !important; flex-shrink: 0 !important; transition: border 0.15s ease;"
+>
+<span style="display: block; width: 0; height: 0; visibility: hidden; line-height: 0;">&nbsp;</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+<span style="font-size: 15px; font-weight: 700; color: #111827;">
+{{ tier_title }}
+</span>
+{% if tier_label != blank %}
+<span style="background: #f3f4f6; color: #374151; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 500; white-space: nowrap;">
+{{ tier_label }}
+</span>
+{% endif %}
+</div>
+</div>
+<div style="text-align: right;">
+<div
+class="stackup-tier-price"
+style="font-size: 16px; font-weight: 700; color: #111827; letter-spacing: -0.01em;"
+>
+{{ tier_total_price | money }}
+</div>
+{% if discount_val > 0 %}
+<div style="font-size: 13px; color: #9ca3af; text-decoration: line-through; margin-top: 1px;">
+{{ orig_total | money }}
+</div>
+{% endif %}
+</div>
+</div>
+{% endfor %}
+{% else %}
+{% assign mock_p1 = base_unit_price %}
+{% assign mock_p2 = base_unit_price | times: 90 | divided_by: 100 %}
+{% assign mock_t2 = mock_p2 | times: 2 %}
+{% assign mock_p3 = base_unit_price | times: 80 | divided_by: 100 %}
+{% assign mock_t3 = mock_p3 | times: 3 %}
+<div
+class="stackup-volume-tier-card active"
+data-qty="1"
+data-discount="0"
+data-orig-price="{{ mock_p1 }}"
+data-type="P"
+data-unit-price="{{ mock_p1 }}"
+data-total-price="{{ mock_p1 }}"
+style="position: relative; display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-radius: {{ border_radius | minus: 2 | at_least: 6 }}px; border: {{ active_border_width }}px solid {{ active_border_color }}; background: #ffffff; cursor: pointer; transition: all 0.15s ease;"
+>
+<div style="display: flex; align-items: center; gap: 12px;">
+<div
+class="stackup-tier-radio"
+style="display: flex !important; align-items: center !important; justify-content: center !important; width: 20px !important; height: 20px !important; min-width: 20px !important; min-height: 20px !important; border-radius: 50% !important; border: 6px solid {{ active_border_color }} !important; background: #ffffff !important; box-sizing: border-box !important; flex-shrink: 0 !important;"
+>
+<span style="display: block; width: 0; height: 0; visibility: hidden; line-height: 0;">&nbsp;</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px;">
+<span style="font-size: 15px; font-weight: 700; color: #111827;">Buy 1</span>
+<span style="background: #f3f4f6; color: #374151; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 500;"
+>Standard</span
+>
+</div>
+</div>
+<div style="text-align: right;">
+<div class="stackup-tier-price" style="font-size: 16px; font-weight: 700; color: #111827;">
+{{ mock_p1 | money }}
+</div>
+</div>
+</div>
+{% assign orig2 = mock_p1 | times: 2 %}
+<div
+class="stackup-volume-tier-card"
+data-qty="2"
+data-discount="10"
+data-orig-price="{{ orig2 }}"
+data-type="P"
+data-unit-price="{{ mock_p2 }}"
+data-total-price="{{ mock_t2 }}"
+style="position: relative; display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-radius: {{ border_radius | minus: 2 | at_least: 6 }}px; border: {{ active_border_width }}px solid {{ border_color }}; background: #ffffff; cursor: pointer; transition: all 0.15s ease;"
+>
+{% if show_badge %}
+<div style="position: absolute; top: -10px; right: 18px; background: {{ badge_bg }}; color: {{ badge_color }}; font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 4px 4px 0 0; letter-spacing: 0.02em; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18); z-index: 2;">
+{{ default_badge_text }}
+</div>
+{% endif %}
+<div style="display: flex; align-items: center; gap: 12px;">
+<div
+class="stackup-tier-radio"
+style="display: flex !important; align-items: center !important; justify-content: center !important; width: 20px !important; height: 20px !important; min-width: 20px !important; min-height: 20px !important; border-radius: 50% !important; border: 2px solid #9ca3af !important; background: #ffffff !important; box-sizing: border-box !important; flex-shrink: 0 !important;"
+>
+<span style="display: block; width: 0; height: 0; visibility: hidden; line-height: 0;">&nbsp;</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px;">
+<span style="font-size: 15px; font-weight: 700; color: #111827;">Buy 2</span>
+<span style="background: #f3f4f6; color: #374151; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 500;"
+>Save 10%</span
+>
+</div>
+</div>
+<div style="text-align: right;">
+<div class="stackup-tier-price" style="font-size: 16px; font-weight: 700; color: #111827;">
+{{ mock_t2 | money }}
+</div>
+<div style="font-size: 13px; color: #9ca3af; text-decoration: line-through; margin-top: 1px;">
+{{ orig2 | money }}
+</div>
+</div>
+</div>
+{% assign orig3 = mock_p1 | times: 3 %}
+<div
+class="stackup-volume-tier-card"
+data-qty="3"
+data-discount="20"
+data-orig-price="{{ orig3 }}"
+data-type="P"
+data-unit-price="{{ mock_p3 }}"
+data-total-price="{{ mock_t3 }}"
+style="position: relative; display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-radius: {{ border_radius | minus: 2 | at_least: 6 }}px; border: {{ active_border_width }}px solid {{ border_color }}; background: #ffffff; cursor: pointer; transition: all 0.15s ease;"
+>
+<div style="display: flex; align-items: center; gap: 12px;">
+<div
+class="stackup-tier-radio"
+style="display: flex !important; align-items: center !important; justify-content: center !important; width: 20px !important; height: 20px !important; min-width: 20px !important; min-height: 20px !important; border-radius: 50% !important; border: 2px solid #9ca3af !important; background: #ffffff !important; box-sizing: border-box !important; flex-shrink: 0 !important;"
+>
+<span style="display: block; width: 0; height: 0; visibility: hidden; line-height: 0;">&nbsp;</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px;">
+<span style="font-size: 15px; font-weight: 700; color: #111827;">Buy 3+</span>
+<span style="background: #f3f4f6; color: #374151; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 500;"
+>Save 20%</span
+>
+</div>
+</div>
+<div style="text-align: right;">
+<div class="stackup-tier-price" style="font-size: 16px; font-weight: 700; color: #111827;">
+{{ mock_t3 | money }}
+</div>
+<div style="font-size: 13px; color: #9ca3af; text-decoration: line-through; margin-top: 1px;">
+{{ orig3 | money }}
+</div>
+</div>
+</div>
+{% endif %}
+</div>
+{% if show_atc %}
+<div style="margin-top: 18px;">
+<button
+type="button"
+class="stackup-volume-atc-btn"
+style="width: 100%; min-height: 48px; background: {{ btn_bg }}; color: {{ btn_color }}; border: none; border-radius: 10px; padding: 14px 18px; font-size: 14px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.08); transition: opacity 0.2s ease;"
+>
+<span class="stackup-btn-icon" style="display: inline-flex; align-items: center;">
+<svg
+width="16"
+height="16"
+viewBox="0 0 24 24"
+fill="none"
+stroke="currentColor"
+stroke-width="2"
+stroke-linecap="round"
+stroke-linejoin="round"
+>
+<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+<line x1="3" y1="6" x2="21" y2="6"></line>
+<path d="M16 10a4 4 0 0 1-8 0"></path>
+</svg>
+</span>
+<span class="stackup-atc-text">{{ initial_btn_text }} • {{ default_total_price | money }}</span>
+<span class="stackup-btn-spinner" style="display: none; align-items: center;">
+<svg
+class="stackup-spin"
+width="18"
+height="18"
+viewBox="0 0 24 24"
+fill="none"
+stroke="currentColor"
+stroke-width="2.5"
+>
+<circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+<path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path>
+</svg>
+</span>
+</button>
+</div>
+<div
+class="stackup-volume-stock-alert"
+style="display: none; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 14px; background: #fef2f2; border: 1px solid #fee2e2; border-radius: 8px; color: #991b1b; font-size: 13px;"
+>
+<svg
+width="16"
+height="16"
+viewBox="0 0 24 24"
+fill="none"
+stroke="currentColor"
+stroke-width="2"
+stroke-linecap="round"
+stroke-linejoin="round"
+style="flex-shrink: 0;"
+>
+<circle cx="12" cy="12" r="10"></circle>
+<line x1="12" y1="8" x2="12" y2="12"></line>
+<line x1="12" y1="16" x2="12.01" y2="16"></line>
+</svg>
+<span class="stackup-volume-alert-text">Could not add items to cart. Please try again.</span>
+</div>
+{% endif %}
+{% if show_savings %}
+{% assign default_savings = default_orig_price | minus: default_total_price %}
+<div
+class="stackup-volume-savings-banner"
+style="{% if default_savings > 0 and default_discount_val > 0 %}display: flex;{% else %}display: none;{% endif %} margin-top: 8px; padding: 6px 8px; background: {{ savings_bg }}; border-radius: 6px; text-align: center; font-size: 11px; font-weight: 700; color: {{ savings_color }}; align-items: center; justify-content: center; gap: 4px;"
+>
+<span>🎉 Total Savings:</span>
+<span class="stackup-volume-savings-amount">
+{%- if default_savings > 0 %}{{ default_savings | money }}{% endif -%}
+</span>
+<span class="stackup-volume-savings-pct">
+{%- if default_discount_val > 0 %}({{ default_discount_val }}% OFF){% endif -%}
+</span>
+</div>
+{% endif %}
+</div>
+{% endif %}
 {% endif %}
 {% schema %}
-{
-  "name": "StackUp Volume Discounts",
-  "target": "section",
-  "stylesheet": "stack-up.css",
-  "javascript": "stack-up.js",
-  "settings": [
-    {
-      "type": "paragraph",
-      "content": "Displays tiered quantity discount cards (Buy More, Save More / Quantity Breaks) on your product pages. Manage products and discount tiers in the StackUp admin app."
-    }
-  ]
-}
+{"name":"StackUp Volume Discounts","target":"section","stylesheet":"stack-up.css","javascript":"stack-up.js","settings":[{"type":"paragraph","content":"Displays tiered quantity discount cards (Buy More, Save More / Quantity Breaks) on your product pages. Manage products and discount tiers in the StackUp admin app."}]}
 {% endschema %}

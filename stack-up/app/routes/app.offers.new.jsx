@@ -26,6 +26,63 @@ export const loader = async ({ request }) => {
   return { existingCartGoal };
 };
 
+const OFFER_TYPES = [
+  {
+    type: "PAIRED",
+    title: "Frequently Bought",
+    image: "/img1.png",
+    description:
+      "Pair complementary products together on your product page. When customers add both to cart, they unlock an instant bundle discount.",
+    path: "/app/offers/paired/create",
+    buttonLabel: "Create Frequently Bought Offer",
+  },
+  {
+    type: "SELECTED",
+    title: "Product Add-ons",
+    image: "/img2.png",
+    description:
+      "Recommend high-converting add-on products with simple checkboxes on the product page. Customers get special discounts only on add-ons.",
+    path: "/app/offers/selected/create",
+    buttonLabel: "Create Product Add-on Offer",
+  },
+  {
+    type: "VOLUME",
+    title: "Volume Discount",
+    image: "/img3.png",
+    description:
+      "Motivate shoppers to purchase higher quantities with tiered volume discounts. Automatic savings are calculated and applied at checkout.",
+    path: "/app/offers/volume/create",
+    buttonLabel: "Create Volume Offer",
+  },
+  {
+    type: "BOGO",
+    title: "BOGO & Buy X Get Y",
+    image: "/img4.png",
+    description:
+      "Reward customers with free items or special deals when purchasing qualifying items. Fully supports Buy 1 Get 1 and tiered gifts.",
+    path: "/app/offers/bogo/create",
+    buttonLabel: "Create BOGO Offer",
+  },
+  {
+    type: "CART_GOAL",
+    title: "Cart Goal",
+    image: "/img5.png",
+    description:
+      "Boost order value inside the cart drawer with an animated progress bar. Motivate shoppers to unlock tiered discounts and rewards.",
+    path: "/app/offers/cart-goal/create",
+    buttonLabel: "Create Cart Goal Offer",
+  },
+  {
+    type: "MIX_MATCH",
+    title: "Mix & Match",
+    image: "/img6.png",
+    description:
+      "Let shoppers fill a custom box with products they choose. The more items they add, the bigger discount they unlock.",
+    path: "/app/offers/mix-match/create",
+    buttonLabel: "Create Mix & Match Offer",
+  },
+];
+
 export default function NewOfferSelect() {
   const { existingCartGoal } = useLoaderData() || {};
   const hasCartGoal = Boolean(existingCartGoal);
@@ -73,346 +130,120 @@ export default function NewOfferSelect() {
       <s-section padding="none">
         <s-box padding="base">
           <s-grid
-            gridTemplateColumns="@container (inline-size <= 900px) 1fr, 1fr 1fr"
+            gridTemplateColumns="repeat(auto-fit, minmax(280px, 1fr))"
             gap="base"
           >
-            {/* Option 1: Frequently Bought Together */}
-            <s-box
-              background="subdued"
-              border="small"
-              borderRadius="base"
-              padding="base"
-            >
-              <s-stack gap="base" justifyContent="space-between">
-                <s-stack gap="base">
-                  {/* Preview Image */}
-                  <s-box
-                    borderRadius="base"
-                    overflow="hidden"
-                    border="small"
-                    background="surface"
-                  >
-                    <s-image
-                      src="/img1.png"
-                      alt="Frequently Bought Together Preview"
-                      aspectRatio="16/9"
-                      objectFit="contain"
-                      inlineSize="fill"
-                    />
-                  </s-box>
+            {OFFER_TYPES.map((item) => {
+              const isCartGoalItem = item.type === "CART_GOAL";
+              const isCartGoalDisabled = isCartGoalItem && hasCartGoal;
+              const isLoading = selectedType === item.type;
 
-                  {/* Badge, Title & Description */}
-                  <s-stack gap="small">
-                    <s-stack direction="inline" justifyContent="space-between" alignItems="center">
-                      <s-badge tone="info">Frequently Bought</s-badge>
-                    </s-stack>
-                    <s-heading size="medium">Frequently Bought Together</s-heading>
-                    <s-text tone="subdued">
-                      Pair complementary products together on your product page. When customers add both to cart, they get an exclusive bundle discount at checkout.
-                    </s-text>
-                  </s-stack>
-                </s-stack>
-
-                {/* Action Button */}
-                <s-box paddingBlockStart="base">
-                  <s-button
-                    variant="primary"
-                    inlineSize="fill"
-                    onClick={() => handleSelect("PAIRED", "/app/offers/paired/create")}
-                    loading={selectedType === "PAIRED" ? true : undefined}
-                    disabled={isBusy ? true : undefined}
-                  >
-                    Create Frequently Bought Offer
-                  </s-button>
-                </s-box>
-              </s-stack>
-            </s-box>
-
-            {/* Option 2: Product Add-ons */}
-            <s-box
-              background="subdued"
-              border="small"
-              borderRadius="base"
-              padding="base"
-            >
-              <s-stack gap="base" justifyContent="space-between">
-                <s-stack gap="base">
-                  {/* Preview Image */}
-                  <s-box
-                    borderRadius="base"
-                    overflow="hidden"
-                    border="small"
-                    background="surface"
-                  >
-                    <s-image
-                      src="/img2.png"
-                      alt="Product Add-ons Preview"
-                      aspectRatio="16/9"
-                      objectFit="contain"
-                      inlineSize="fill"
-                    />
-                  </s-box>
-
-                  {/* Badge, Title & Description */}
-                  <s-stack gap="small">
-                    <s-stack direction="inline" justifyContent="space-between" alignItems="center">
-                      <s-badge tone="caution">Product Add-ons</s-badge>
-                    </s-stack>
-                    <s-heading size="medium">Product Add-ons</s-heading>
-                    <s-text tone="subdued">
-                      Recommend high-converting add-on products with checkboxes directly on the product page. Customers get a special discounted price only on the add-on items.
-                    </s-text>
-                  </s-stack>
-                </s-stack>
-
-                {/* Action Button */}
-                <s-box paddingBlockStart="base">
-                  <s-button
-                    variant="primary"
-                    inlineSize="fill"
-                    onClick={() => handleSelect("SELECTED", "/app/offers/selected/create")}
-                    loading={selectedType === "SELECTED" ? true : undefined}
-                    disabled={isBusy ? true : undefined}
-                  >
-                    Create Product Add-on Offer
-                  </s-button>
-                </s-box>
-              </s-stack>
-            </s-box>
-
-            {/* Option 3: Quantity Breaks / Volume Discount */}
-            <s-box
-              background="subdued"
-              border="small"
-              borderRadius="base"
-              padding="base"
-            >
-              <s-stack gap="base" justifyContent="space-between">
-                <s-stack gap="base">
-                  {/* Preview Image */}
-                  <s-box
-                    borderRadius="base"
-                    overflow="hidden"
-                    border="small"
-                    background="surface"
-                  >
-                    <s-image
-                      src="/img3.png"
-                      alt="Quantity Breaks Volume Discount Preview"
-                      aspectRatio="16/9"
-                      objectFit="contain"
-                      inlineSize="fill"
-                    />
-                  </s-box>
-
-                  {/* Badge, Title & Description */}
-                  <s-stack gap="small">
-                    <s-stack direction="inline" justifyContent="space-between" alignItems="center">
-                      <s-badge tone="success">Volume Discount</s-badge>
-                    </s-stack>
-                    <s-heading size="medium">Quantity Breaks</s-heading>
-                    <s-text tone="subdued">
-                      Motivate customers to buy higher quantities with tiered discounts (e.g. Buy 2 get 10% OFF, Buy 3 get 20% OFF). Automatically applied at checkout.
-                    </s-text>
-                  </s-stack>
-                </s-stack>
-
-                {/* Action Button */}
-                <s-box paddingBlockStart="base">
-                  <s-button
-                    variant="primary"
-                    inlineSize="fill"
-                    onClick={() => handleSelect("VOLUME", "/app/offers/volume/create")}
-                    loading={selectedType === "VOLUME" ? true : undefined}
-                    disabled={isBusy ? true : undefined}
-                  >
-                    Create Volume Offer
-                  </s-button>
-                </s-box>
-              </s-stack>
-            </s-box>
-
-            {/* Option 4: Automatic BOGO & Buy X Get Y */}
-            <s-box
-              background="subdued"
-              border="small"
-              borderRadius="base"
-              padding="base"
-            >
-              <s-stack gap="base" justifyContent="space-between">
-                <s-stack gap="base">
-                  {/* Preview Image */}
-                  <s-box
-                    borderRadius="base"
-                    overflow="hidden"
-                    border="small"
-                    background="surface"
-                  >
-                    <s-image
-                      src="/img4.png"
-                      alt="Automatic BOGO & Buy X Get Y Preview"
-                      aspectRatio="16/9"
-                      objectFit="contain"
-                      inlineSize="fill"
-                    />
-                  </s-box>
-
-                  {/* Badge, Title & Description */}
-                  <s-stack gap="small">
-                    <s-stack direction="inline" justifyContent="space-between" alignItems="center">
-                      <s-badge tone="magic">BOGO & Buy X Get Y</s-badge>
-                    </s-stack>
-                    <s-heading size="medium">Automatic BOGO & Buy X Get Y</s-heading>
-                    <s-text tone="subdued">
-                      Reward customers with free items or special deals when purchasing qualifying items. Supports Buy 1 Get 1 Free, Buy X Get X, and Buy X Get Y.
-                    </s-text>
-                  </s-stack>
-                </s-stack>
-
-                {/* Action Button */}
-                <s-box paddingBlockStart="base">
-                  <s-button
-                    variant="primary"
-                    inlineSize="fill"
-                    onClick={() => handleSelect("BOGO", "/app/offers/bogo/create")}
-                    loading={selectedType === "BOGO" ? true : undefined}
-                    disabled={isBusy ? true : undefined}
-                  >
-                    Create BOGO Offer
-                  </s-button>
-                </s-box>
-              </s-stack>
-            </s-box>
-
-            {/* Option 5: Cart Goal / Tiered Cart-Value Discount */}
-            <s-box
-              background="subdued"
-              border="small"
-              borderRadius="base"
-              padding="base"
-            >
-              <s-stack gap="base" justifyContent="space-between">
-                <s-stack gap="base">
-                  {/* Preview Image */}
-                  <s-box
-                    borderRadius="base"
-                    overflow="hidden"
-                    border="small"
-                    background="surface"
-                  >
-                    <s-image
-                      src="/img5.png"
-                      alt="Cart Goal & Tiered Cart Discount Preview"
-                      aspectRatio="16/9"
-                      objectFit="contain"
-                      inlineSize="fill"
-                    />
-                  </s-box>
-
-                  {/* Badge, Title & Description */}
-                  <s-stack gap="small">
-                    <s-stack direction="inline" justifyContent="space-between" alignItems="center">
-                      <s-badge tone="success">Cart & Order Discount</s-badge>
-                      {hasCartGoal && (
-                        <s-badge tone="attention">1 Active (Limit reached)</s-badge>
-                      )}
-                    </s-stack>
-                    <s-heading size="medium">Cart Goal / Spend More, Save More</s-heading>
-                    <s-text tone="subdued">
-                      Boost order value directly inside the cart drawer and on the cart page. Motivate customers to unlock tiered discounts, free shipping, and free gifts with an animated progress bar.
-                    </s-text>
-                    {hasCartGoal && (
-                      <s-banner
-                        tone="info"
-                        heading="Active campaign limit reached"
-                      >
-                        <s-paragraph>
-                          Only 1 Cart Goal campaign can run at a time to prevent duplicate progress bars on your storefront.
-                        </s-paragraph>
-                        <s-button
-                          slot="secondary-actions"
-                          variant="secondary"
-                          href={`/app/offers/cart-goal/edit/${existingCartGoal.id || existingCartGoal.numericId}`}
-                        >
-                          Edit existing campaign ({existingCartGoal.title})
-                        </s-button>
-                      </s-banner>
-                    )}
-                  </s-stack>
-                </s-stack>
-
-                {/* Action Button */}
-                <s-box paddingBlockStart="base">
-                  <s-button
-                    variant={hasCartGoal ? "secondary" : "primary"}
-                    inlineSize="fill"
+              return (
+                <s-box
+                  key={item.type}
+                  border="base"
+                  borderRadius="base"
+                  overflow="hidden"
+                  background="surface"
+                >
+                  {/* Clickable Image Banner matching /app Recommended for you */}
+                  <s-clickable
                     onClick={() => {
-                      if (hasCartGoal) return;
-                      handleSelect("CART_GOAL", "/app/offers/cart-goal/create");
+                      if (isCartGoalDisabled) {
+                        shopify.modal.show("cart-goal-limit-modal");
+                        return;
+                      }
+                      handleSelect(item.type, item.path);
                     }}
-                    loading={selectedType === "CART_GOAL" ? true : undefined}
-                    disabled={(isBusy || hasCartGoal) ? true : undefined}
-                  >
-                    {hasCartGoal ? "Cart Goal Already Created" : "Create Cart Goal Offer"}
-                  </s-button>
-                </s-box>
-              </s-stack>
-            </s-box>
-
-            {/* Option 6: Build a Box (Mix & Match) */}
-            <s-box
-              background="subdued"
-              border="small"
-              borderRadius="base"
-              padding="base"
-            >
-              <s-stack gap="base" justifyContent="space-between">
-                <s-stack gap="base">
-                  {/* Preview Image */}
-                  <s-box
-                    borderRadius="base"
-                    overflow="hidden"
-                    border="small"
-                    background="surface"
+                    accessibilityLabel={`${item.title} offer`}
                   >
                     <s-image
-                      src="/img1.png"
-                      alt="Build a Box / Mix & Match Bundle Preview"
                       aspectRatio="16/9"
                       objectFit="contain"
-                      inlineSize="fill"
+                      alt={item.title}
+                      src={item.image}
                     />
-                  </s-box>
+                  </s-clickable>
 
-                  {/* Badge, Title & Description */}
-                  <s-stack gap="small">
-                    <s-stack direction="inline" justifyContent="space-between" alignItems="center">
-                      <s-badge tone="magic">Bundle Builder</s-badge>
+                  <s-divider />
+
+                  {/* Card Content & Action Button */}
+                  <s-stack gap="base" padding="base" justifyContent="space-between">
+                    <s-stack gap="small-200">
+                      <div style={{ height: "28px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                        <s-heading size="small">{item.title}</s-heading>
+                        {isCartGoalItem && hasCartGoal && (
+                          <s-button
+                            variant="tertiary"
+                            tone="warning"
+                            size="small"
+                            onClick={() => shopify.modal.show("cart-goal-limit-modal")}
+                            accessibilityLabel="Active campaign limit reached"
+                            icon="alert-circle"
+                          />
+                        )}
+                      </div>
+                      <div style={{ minHeight: "56px" }}>
+                        <s-paragraph color="subdued">
+                          {item.description}
+                        </s-paragraph>
+                      </div>
                     </s-stack>
-                    <s-heading size="medium">Build a Box (Mix & Match)</s-heading>
-                    <s-text tone="subdued">
-                      Let shoppers fill a custom box with products you choose. The more items they add, the bigger discount they unlock.
-                    </s-text>
-                  </s-stack>
-                </s-stack>
 
-                {/* Action Button */}
-                <s-box paddingBlockStart="base">
-                  <s-button
-                    variant="primary"
-                    inlineSize="fill"
-                    onClick={() => handleSelect("MIX_MATCH", "/app/offers/mix-match/create")}
-                    loading={selectedType === "MIX_MATCH" ? true : undefined}
-                    disabled={isBusy ? true : undefined}
-                  >
-                    Create Mix & Match Offer
-                  </s-button>
+                    {/* Action Button */}
+                    <s-button
+                      variant={isCartGoalDisabled ? "secondary" : "primary"}
+                      inlineSize="fill"
+                      onClick={() => {
+                        if (isCartGoalDisabled) {
+                          shopify.modal.show("cart-goal-limit-modal");
+                          return;
+                        }
+                        handleSelect(item.type, item.path);
+                      }}
+                      loading={isLoading ? true : undefined}
+                      disabled={isBusy ? true : undefined}
+                    >
+                      {isCartGoalDisabled ? "Cart Goal Already Created" : item.buttonLabel}
+                    </s-button>
+                  </s-stack>
                 </s-box>
-              </s-stack>
-            </s-box>
+              );
+            })}
           </s-grid>
         </s-box>
       </s-section>
+
+      {/* Cart Goal Active Limit Modal */}
+      {hasCartGoal && (
+        <s-modal id="cart-goal-limit-modal" heading="Active campaign limit reached">
+          <s-stack gap="base">
+            <s-paragraph>
+              Only 1 Cart Goal campaign can run at a time to prevent duplicate progress bars on your storefront.
+            </s-paragraph>
+            {existingCartGoal?.title && (
+              <s-paragraph tone="subdued">
+                Currently active campaign: <b>&ldquo;{existingCartGoal.title}&rdquo;</b>
+              </s-paragraph>
+            )}
+          </s-stack>
+          <s-button
+            slot="primary-action"
+            variant="primary"
+            href={`/app/offers/cart-goal/edit/${existingCartGoal?.id || existingCartGoal?.numericId}`}
+          >
+            Edit existing campaign
+          </s-button>
+          <s-button
+            slot="secondary-actions"
+            variant="secondary"
+            commandFor="cart-goal-limit-modal"
+            onClick={() => shopify.modal.hide("cart-goal-limit-modal")}
+          >
+            Close
+          </s-button>
+        </s-modal>
+      )}
     </s-page>
   );
 }

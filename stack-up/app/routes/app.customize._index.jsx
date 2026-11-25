@@ -75,7 +75,7 @@ export default function Customization() {
     {
       id: "paired",
       filterCategory: "paired",
-      title: "Frequently Bought Together",
+      title: "Frequently Bought",
       badgeLabel: "Frequently Bought",
       badgeTone: "info",
       description: "Customize bundle widget layout, heading text, bundle discount badges, and 'Add Both to Cart' button styling.",
@@ -99,12 +99,12 @@ export default function Customization() {
     {
       id: "volume",
       filterCategory: "volume",
-      title: "Quantity Breaks Table",
+      title: "Volume Discount",
       badgeLabel: "Volume Discount",
       badgeTone: "success",
       description: "Customize tiered pricing tables, 'Most Popular' / 'Best Value' badges, quantity selectors, and instant cart discounts.",
       image: "/img3.png",
-      alt: "Quantity Breaks Volume Discount Preview",
+      alt: "Volume Discount Preview",
       activeOffers: counts.volume,
       customizeUrl: "/app/customize/volume",
     },
@@ -112,7 +112,7 @@ export default function Customization() {
       id: "bogo",
       filterCategory: "bogo",
       title: "BOGO & Buy X Get Y",
-      badgeLabel: "BOGO & Deals",
+      badgeLabel: "BOGO & Buy X Get Y",
       badgeTone: "magic",
       description: "Customize Buy X Get Y promotional cards, free gift reward badges, equal or lesser value notice, and single CTA button.",
       image: "/img4.png",
@@ -123,24 +123,24 @@ export default function Customization() {
     {
       id: "cart-goal",
       filterCategory: "cart-goal",
-      title: "Cart Goal Progress Bar",
-      badgeLabel: "Cart & Order Discount",
-      badgeTone: "success",
+      title: "Cart Goal",
+      badgeLabel: "Cart Goal",
+      badgeTone: "warning",
       description: "Customize animated progress bar colors, milestone marker icons, motivational copy templates, and cart drawer placement.",
       image: "/img5.png",
-      alt: "Cart Goal & Spend More, Save More Progress Bar Preview",
+      alt: "Cart Goal Progress Bar Preview",
       activeOffers: counts.cartGoal,
       customizeUrl: "/app/customize/cart-goal",
     },
     {
       id: "mix-match",
       filterCategory: "mix-match",
-      title: "Build a Box / Mix & Match Bundle",
-      badgeLabel: "Bundle Builder",
+      title: "Mix & Match",
+      badgeLabel: "Mix & Match",
       badgeTone: "magic",
       description: "Customize box slots, tier badge styles, interactive progress bar colors, product card selectors, and 'Add Box to Cart' button styling.",
-      image: "/img1.png",
-      alt: "Build a Box / Mix & Match Bundle Preview",
+      image: "/img6.png",
+      alt: "Mix & Match Bundle Preview",
       activeOffers: counts.mixMatch,
       customizeUrl: "/app/customize/mix-match",
     },
@@ -201,19 +201,25 @@ export default function Customization() {
             variant={activeFilter === "volume" ? "primary" : "secondary"}
             onClick={() => setActiveFilter("volume")}
           >
-            Quantity Breaks
+            Volume Discount
           </s-button>
           <s-button
             variant={activeFilter === "bogo" ? "primary" : "secondary"}
             onClick={() => setActiveFilter("bogo")}
           >
-            Buy X Get Y
+            BOGO & Buy X Get Y
           </s-button>
           <s-button
             variant={activeFilter === "cart-goal" ? "primary" : "secondary"}
             onClick={() => setActiveFilter("cart-goal")}
           >
             Cart Goal
+          </s-button>
+          <s-button
+            variant={activeFilter === "mix-match" ? "primary" : "secondary"}
+            onClick={() => setActiveFilter("mix-match")}
+          >
+            Mix & Match
           </s-button>
         </s-stack>
       </s-box>
@@ -254,7 +260,26 @@ export default function Customization() {
                   <s-stack gap="small">
                     <s-stack direction="inline" justifyContent="space-between" alignItems="center">
                       <s-heading size="medium">{item.title}</s-heading>
-                      <s-badge tone={item.badgeTone}>{item.badgeLabel}</s-badge>
+                      {item.id === "mix-match" || item.id === "bogo" ? (
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            padding: "2px 8px",
+                            borderRadius: "8px",
+                            fontSize: "12px",
+                            fontWeight: 500,
+                            lineHeight: "16px",
+                            whiteSpace: "nowrap",
+                            backgroundColor: item.id === "mix-match" ? "#a7f3d0" : "#e4c7ff",
+                            color: item.id === "mix-match" ? "#065f46" : "#3b0764",
+                          }}
+                        >
+                          {item.badgeLabel}
+                        </span>
+                      ) : (
+                        <s-badge tone={item.badgeTone}>{item.badgeLabel}</s-badge>
+                      )}
                     </s-stack>
                     <s-text tone="subdued">{item.description}</s-text>
                   </s-stack>
