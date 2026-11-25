@@ -69,7 +69,6 @@ model OrderUsage {
   shop              String
   orderId           String
   orderName         String? // e.g. "#1001"
-  customerEmail     String?
   totalPrice        Float
   discountAmount    Float
   currency          String   @default("USD")

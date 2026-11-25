@@ -87,7 +87,6 @@ export async function safeSaveOrderUsage({
   shop,
   orderId,
   orderName,
-  customerEmail,
   totalPrice,
   discountAmount,
   currency,
@@ -147,7 +146,6 @@ export async function safeSaveOrderUsage({
           shop,
           orderId,
           orderName,
-          customerEmail,
           totalPrice,
           discountAmount,
           currency,
@@ -163,7 +161,6 @@ export async function safeSaveOrderUsage({
             shop,
             orderId,
             orderName,
-            customerEmail,
             totalPrice,
             discountAmount,
             currency,
@@ -670,7 +667,6 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
       const totalPrice = parseFloat(order.totalPriceSet?.shopMoney?.amount) || 0;
       const totalDiscounts = parseFloat(order.totalDiscountsSet?.shopMoney?.amount) || 0;
       const currency = order.totalPriceSet?.shopMoney?.currencyCode || "USD";
-      const customerEmail = "Customer";
 
       for (const matched of matchedOffers) {
         let offerDiscount = matched.lineAllocTotal;
@@ -684,7 +680,6 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
           shop,
           orderId: orderIdStr,
           orderName: order.name,
-          customerEmail,
           totalPrice,
           discountAmount: offerDiscount,
           currency,

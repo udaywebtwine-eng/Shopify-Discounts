@@ -324,7 +324,6 @@ export const action = async ({ request }) => {
 
   const totalPrice = parseFloat(payload.total_price) || 0;
   const totalDiscounts = parseFloat(payload.total_discounts) || 0;
-  const customerEmail = payload.email || payload.customer?.email || "Customer";
   const currency = payload.currency || "USD";
 
   try {
@@ -338,7 +337,6 @@ export const action = async ({ request }) => {
         shop,
         orderId: orderIdStr,
         orderName: payload.name || `#${payload.order_number || payload.id}`,
-        customerEmail,
         totalPrice,
         discountAmount: finalDiscount,
         currency,
