@@ -121,12 +121,20 @@
 {% endif %}
 {% assign discount_mult = 100 | minus: discount_pct %}
 {% assign final_bundle_total = total_original_price | times: discount_mult | divided_by: 100 %}
+{% capture main_variant_ids %}{% for v in product.variants %}{{ v.id }}{% unless forloop.last %},{% endunless %}{% endfor %}{% endcapture %}
+{% assign allowed_main_vids_attr = bundle.mvids | default: bundle.mainVariantIds %}
+{% capture eligible_main_vids_csv %}{% if allowed_main_vids_attr != blank and allowed_main_vids_attr.size > 0 %}{% for vid in allowed_main_vids_attr %}{{ vid | split: '/' | last }}{% unless forloop.last %},{% endunless %}{% endfor %}{% endif %}{% endcapture %}
 <div
 class="stackup-paired-widget"
 id="stackup-paired-widget-{{ product.id | default: 'preview' }}"
 data-discount-percentage="{{ discount_pct }}"
 data-main-quantity="{{ main_qty }}"
 data-custom-btn-text="{{ custom_settings.content.buttonText }}"
+data-show-atc="{{ show_atc }}"
+data-main-product-id="{{ product.id }}"
+data-main-variant-id="{{ main_variant.id }}"
+data-main-variant-ids="{{ main_variant_ids }}"
+data-eligible-main-variants="{{ eligible_main_vids_csv }}"
 style="
 --stackup-card-bg: {{ card_bg }};
 --stackup-border-color: {{ border_color }};
@@ -166,6 +174,7 @@ data-price="{{ main_price }}"
 data-quantity="{{ main_qty }}"
 data-available="{{ main_available }}"
 data-title="{{ product.title | escape }}"
+data-variant-id="{{ main_variant.id }}"
 >
 <label class="stackup-checkbox-wrap" title="Included in Bundle">
 <input type="checkbox" class="stackup-item-check" data-role="main" checked disabled>
@@ -200,7 +209,32 @@ style="{% if main_available %}display: none;{% endif %}"
 >Out of stock</span
 >
 </div>
-{% if main_variant_title != blank and main_variant_title != 'Default Title' %}
+{% assign allowed_main_vids = bundle.mvids | default: bundle.mainVariantIds %}
+{% assign eligible_main_variants_count = 0 %}
+{% for v in product.variants %}
+{% assign v_id_str = v.id | append: '' %}
+{% if allowed_main_vids == blank or allowed_main_vids.size == 0 or allowed_main_vids contains v_id_str %}
+{% assign eligible_main_variants_count = eligible_main_variants_count | plus: 1 %}
+{% endif %}
+{% endfor %}
+{% if eligible_main_variants_count > 1 %}
+<select class="stackup-variant-select stackup-main-variant-select" aria-label="Select variant">
+{% for v in product.variants %}
+{% assign v_id_str = v.id | append: '' %}
+{% if allowed_main_vids == blank or allowed_main_vids.size == 0 or allowed_main_vids contains v_id_str %}
+<option
+value="{{ v.id }}"
+data-price="{{ v.price }}"
+data-available="{{ v.available }}"
+{% if v.id == main_variant.id %}selected{% endif %}
+>
+{{ v.title -}}
+{%- if v.available == false %} (Out of stock){% endif %}
+</option>
+{% endif %}
+{% endfor %}
+</select>
+{% elsif main_variant_title != blank and main_variant_title != 'Default Title' %}
 <div class="stackup-item-variant">{{ main_variant_title }}</div>
 {% endif %}
 {% if main_qty > 1 %}
@@ -503,5 +537,5 @@ stroke-width="2.5"
 {% endif %}
 {% endif %}
 {% schema %}
-{"name":"StackUp Paired Bundle","target":"section","stylesheet":"stack-up.css","javascript":"stack-up.js","settings":[{"type":"paragraph","content":"StackUp automatically displays paired product bundles on matching product pages."}]}
+{"name":"StackUp Paired Bundle","target":"section","stylesheet":"stack-up.css","javascript":"paired.js","settings":[{"type":"paragraph","content":"StackUp automatically displays paired product bundles on matching product pages."}]}
 {% endschema %}
