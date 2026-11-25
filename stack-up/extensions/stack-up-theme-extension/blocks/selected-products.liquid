@@ -139,6 +139,10 @@ data-main-title="{{ product.title | escape }}"
 data-main-available="{{ main_available }}"
 data-custom-btn-text="{{ button_text }}"
 data-is-editor="{% if is_editor %}true{% else %}false{% endif %}"
+data-show-atc="{{ show_atc }}"
+data-main-product-id="{{ product.id }}"
+{% capture main_variant_ids %}{% for v in product.variants %}{{ v.id }}{% unless forloop.last %},{% endunless %}{% endfor %}{% endcapture %}
+data-main-variant-ids="{{ main_variant_ids }}"
 style="
 --stackup-addon-card-bg: {{ card_bg }};
 --stackup-addon-border-color: {{ border_color }};
@@ -187,7 +191,11 @@ Showing sample add-ons for visual configuration.</span
 {% assign item_img = item.img | default: item.image %}
 {% assign item_handle = item.h | default: item.handle %}
 {% assign item_prod = all_products[item_handle] %}
+{% if item_prod != blank and item_prod.variants.size > 0 %}
+{% assign item_variants = item_prod.variants %}
+{% else %}
 {% assign item_variants = item.variants %}
+{% endif %}
 {% assign item_first_variant_id = item_prod.selected_or_first_available_variant.id
 | default: item.vid
 | default: item.variants[0].id
@@ -521,5 +529,5 @@ stroke-width="2.5"
 {% endif %}
 {% endif %}
 {% schema %}
-{"name":"StackUp Special Add-Ons","target":"section","stylesheet":"stack-up.css","javascript":"stack-up.js","settings":[{"type":"paragraph","content":"StackUp automatically displays recommended add-on items on matching product pages. Customize the colors, texts, and styling inside the StackUp app."}]}
+{"name":"StackUp Special Add-Ons","target":"section","stylesheet":"stack-up.css","javascript":"selected.js","settings":[{"type":"paragraph","content":"StackUp automatically displays recommended add-on items on matching product pages. Customize the colors, texts, and styling inside the StackUp app."}]}
 {% endschema %}

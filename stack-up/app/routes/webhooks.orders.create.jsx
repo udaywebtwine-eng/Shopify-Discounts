@@ -269,18 +269,23 @@ export const action = async ({ request }) => {
         const pid = item.product_id ? String(item.product_id).trim() : "";
         const gid = `gid://shopify/Product/${pid}`;
 
-        if (offerProductIds.has(pid) || offerProductIds.has(gid)) {
-          const itemQty = Number(item.quantity) || 1;
-          const unitPrice = parseFloat(item.price) || 0;
-
-          let lineDiscount = 0;
-          if (Array.isArray(item.discount_allocations)) {
-            for (const alloc of item.discount_allocations) {
-              if (matchedAppIndices.size === 0 || matchedAppIndices.has(alloc.discount_application_index)) {
-                lineDiscount += parseFloat(alloc.amount) || 0;
-              }
+        let lineDiscount = 0;
+        let strictMatchedDiscount = 0;
+        if (Array.isArray(item.discount_allocations)) {
+          for (const alloc of item.discount_allocations) {
+            const amt = parseFloat(alloc.amount) || 0;
+            if (matchedAppIndices.size === 0 || matchedAppIndices.has(alloc.discount_application_index)) {
+              lineDiscount += amt;
+            }
+            if (matchedAppIndices.size > 0 && matchedAppIndices.has(alloc.discount_application_index)) {
+              strictMatchedDiscount += amt;
             }
           }
+        }
+
+        if (offerProductIds.has(pid) || offerProductIds.has(gid) || strictMatchedDiscount > 0) {
+          const itemQty = Number(item.quantity) || 1;
+          const unitPrice = parseFloat(item.price) || 0;
 
           offerAllocatedDiscount += lineDiscount;
 

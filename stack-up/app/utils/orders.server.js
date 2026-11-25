@@ -619,28 +619,29 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
             const linePid = line.product?.id ? String(line.product.id).trim() : "";
             const lineNumId = linePid.split("/").pop();
 
-            if (offerProductIds.has(linePid) || offerProductIds.has(lineNumId)) {
+            let lineDiscount = 0;
+            (line.discountAllocations || []).forEach((alloc) => {
+              const appTitle = (alloc.discountApplication?.title || alloc.discountApplication?.code || "")?.toLowerCase().trim();
+              if (
+                (appTitle && (appTitle === title || appTitle.includes(title))) ||
+                (widgetTitle && appTitle && (appTitle === widgetTitle || appTitle.includes(widgetTitle))) ||
+                (hasMasterVolume && off.type === "VOLUME") ||
+                (hasMasterSelected && off.type === "SELECTED") ||
+                (hasMasterPaired && off.type === "PAIRED") ||
+                (hasMasterBogo && off.type === "BOGO") ||
+                (hasMasterMixMatch && off.type === "MIX_MATCH")
+              ) {
+                lineDiscount += parseFloat(alloc.allocatedAmountSet?.shopMoney?.amount) || 0;
+              }
+            });
+
+            if (offerProductIds.has(linePid) || offerProductIds.has(lineNumId) || lineDiscount > 0) {
               const lineQty = Number(line.quantity) || 1;
               const unitPrice = parseFloat(
-                line.discountedUnitPriceSet?.shopMoney?.amount ||
                 line.originalUnitPriceSet?.shopMoney?.amount ||
+                line.discountedUnitPriceSet?.shopMoney?.amount ||
                 0
               );
-
-              let lineDiscount = 0;
-              (line.discountAllocations || []).forEach((alloc) => {
-                const appTitle = (alloc.discountApplication?.title || alloc.discountApplication?.code || "")?.toLowerCase().trim();
-                if (
-                  (appTitle && (appTitle === title || appTitle.includes(title))) ||
-                  (hasMasterVolume && off.type === "VOLUME") ||
-                  (hasMasterSelected && off.type === "SELECTED") ||
-                  (hasMasterPaired && off.type === "PAIRED") ||
-                  (hasMasterBogo && off.type === "BOGO") ||
-                  (hasMasterMixMatch && off.type === "MIX_MATCH")
-                ) {
-                  lineDiscount += parseFloat(alloc.allocatedAmountSet?.shopMoney?.amount) || 0;
-                }
-              });
 
               lineAllocTotal += lineDiscount;
 
