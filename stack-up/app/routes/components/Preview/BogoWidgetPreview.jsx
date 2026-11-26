@@ -21,7 +21,7 @@ export default function BogoWidgetPreview({
   getProducts = [],
   discountType = "PERCENTAGE", // "PERCENTAGE" | "FIXED_AMOUNT"
   discountValue = 100,
-  maxDiscount = null,
+  sameItem = true,
   widgetTitle = "",
   widgetSettings = null,
   shopDomain = "",
@@ -58,7 +58,6 @@ export default function BogoWidgetPreview({
   const parsedBuyQty = Math.max(1, Number(buyQty) || 1);
   const parsedGetQty = Math.max(1, Number(getQty) || 1);
   const parsedDiscountValue = dealType === "BOGO" ? 100 : Math.max(0, Number(discountValue) || 0);
-  const parsedMaxDiscount = maxDiscount && Number(maxDiscount) > 0 ? Number(maxDiscount) : null;
 
   // Active Buy product
   const activeProductIndex = Math.min(
@@ -75,9 +74,11 @@ export default function BogoWidgetPreview({
     variants: [{ id: "v1", title: "1 v" }],
   };
 
+  const isSameProductReward = dealType === "BUY_X_GET_X" || (dealType === "BOGO" && sameItem !== false);
+
   // Active Get product
   const activeGetProduct = useMemo(() => {
-    if (dealType === "BOGO" || dealType === "BUY_X_GET_X") {
+    if (isSameProductReward) {
       return activeBuyProduct;
     }
     return getProducts[0] || {
@@ -88,9 +89,7 @@ export default function BogoWidgetPreview({
       handle: "",
       variants: [{ id: "v2", title: "1 v" }],
     };
-  }, [dealType, activeBuyProduct, getProducts]);
-
-  const isSameProductReward = dealType === "BOGO" || dealType === "BUY_X_GET_X";
+  }, [isSameProductReward, activeBuyProduct, getProducts]);
 
   const buyVariants = activeBuyProduct?.variants || [];
   const currentBuyVariant = buyVariants.find((v) => String(v.id) === String(selectedBuyVariantId)) || buyVariants[0];
@@ -118,11 +117,7 @@ export default function BogoWidgetPreview({
     rawDiscountAmount = getOriginalTotal * (parsedDiscountValue / 100);
   }
 
-  // Apply optional Max Discount Cap
-  let finalDiscountAmount = Math.min(getOriginalTotal, rawDiscountAmount);
-  if (parsedMaxDiscount !== null && parsedMaxDiscount > 0) {
-    finalDiscountAmount = Math.min(finalDiscountAmount, parsedMaxDiscount);
-  }
+  const finalDiscountAmount = Math.min(getOriginalTotal, rawDiscountAmount);
 
   const discountedGetTotal = Math.max(0, getOriginalTotal - finalDiscountAmount);
   const discountedGetUnitPrice = parsedGetQty > 0 ? discountedGetTotal / parsedGetQty : 0;

@@ -21,7 +21,6 @@ import {
  * getQty   -> quantity of Get product awarded (e.g. 1)
  * dType    -> "P" (percentage %) or "F" (fixed amount $)
  * dVal     -> discount value (e.g. 100 for free, 50 for half price)
- * maxD     -> optional maximum discount cap in currency ($)
  * getY     -> reward product info (null for same item)
  * ----------------------------------------------------------------------------
  * 
@@ -144,7 +143,6 @@ export function cartLinesDiscountsGenerateRun(input) {
     const getQty = Math.max(1, Number(offer.getQty || 1));
     const dType = String(offer.dType || 'P').toUpperCase();
     const dVal = Number(offer.dVal ?? (dealType === 'BOGO' ? 100 : 0));
-    const maxD = offer.maxD ? Number(offer.maxD) : null;
     const offerTitle = offer.t || '';
 
     if (dVal <= 0) continue;
@@ -153,41 +151,74 @@ export function cartLinesDiscountsGenerateRun(input) {
     const currencyRate = (Number.isFinite(rawRate) && rawRate > 0) ? rawRate : 1.0;
     const isFixed = (dType === 'F' || dType === 'FIXED' || dType === 'FIXED_AMOUNT');
     const convertedDVal = isFixed ? (dVal * currencyRate) : dVal;
-    const convertedMaxD = (maxD && Number(maxD) > 0) ? (Number(maxD) * currencyRate) : 0;
 
     const targets = [];
     let totalDiscountEstimate = 0;
 
-    if (dealType === 'BOGO' || dealType === 'BUY_X_GET_X') {
+    const rewardProductGid = offer.getY?.id;
+    const rewardProdNumId = rewardProductGid ? getNumericId(rewardProductGid) : null;
+    const hasDifferentReward = Boolean(
+      rewardProdNumId &&
+      rewardProdNumId !== prodNumId &&
+      (dealType === 'BUY_X_GET_Y' || dealType === 'BOGO')
+    );
+
+    if (!hasDifferentReward) {
+      if (dealType === 'BUY_X_GET_Y') {
+        // BUY_X_GET_Y requires a different reward product; skip if missing or identical
+        continue;
+      }
+
       // Reward is the SAME product
       // Total required units for 1 complete set = buyQty + getQty
       const setRequiredUnits = buyQty + getQty;
-      const sets = Math.floor(group.totalQuantity / setRequiredUnits);
-      if (sets < 1) continue;
+      const totalSets = Math.floor(group.totalQuantity / setRequiredUnits);
+      if (totalSets < 1) continue;
 
-      const totalRewardUnits = sets * getQty;
-      let remainingRewardToTarget = totalRewardUnits;
+      const targetedByLineId = new Map();
+      const leftoverLines = [];
+      let totalLeftoverQty = 0;
 
-      // Allocate target quantity across lines sorted by unit price ascending:
-      // Lowest-priced items get targeted for discount first!
-      // This strictly enforces the "Equal or Lesser Value" rule and prevents cart manipulation.
-      const sortedLines = [...group.lines].sort((a, b) => {
-        const costA = Number(a.cost?.subtotalAmount?.amount) || 0;
-        const qtyA = Number(a.quantity) || 1;
-        const unitA = costA / qtyA;
-
-        const costB = Number(b.cost?.subtotalAmount?.amount) || 0;
-        const qtyB = Number(b.quantity) || 1;
-        const unitB = costB / qtyB;
-
-        return unitA - unitB;
-      });
-
-      for (const line of sortedLines) {
-        if (remainingRewardToTarget <= 0) break;
+      // Pass 1: Allocate exact per-variant sets first (e.g. 2x Waist 28 -> 1 discounted Waist 28)
+      for (const line of group.lines) {
         const lineQty = Number(line.quantity) || 1;
-        const targetedFromLine = Math.min(lineQty, remainingRewardToTarget);
+        const lineSets = Math.floor(lineQty / setRequiredUnits);
+        const lineRewardUnits = lineSets * getQty;
+        if (lineRewardUnits > 0) {
+          targetedByLineId.set(line.id, lineRewardUnits);
+        }
+        const leftoverQty = lineQty - lineSets * setRequiredUnits;
+        if (leftoverQty > 0) {
+          leftoverLines.push({ line, leftoverQty });
+          totalLeftoverQty += leftoverQty;
+        }
+      }
 
+      // Pass 2: Pair any leftover units across different variants using "Equal or Lesser Value" (cheapest first)
+      const leftoverSets = Math.floor(totalLeftoverQty / setRequiredUnits);
+      if (leftoverSets > 0) {
+        let remainingRewardToTarget = leftoverSets * getQty;
+        const sortedLeftovers = [...leftoverLines].sort((a, b) => {
+          const unitA = (Number(a.line.cost?.subtotalAmount?.amount) || 0) / (Number(a.line.quantity) || 1);
+          const unitB = (Number(b.line.cost?.subtotalAmount?.amount) || 0) / (Number(b.line.quantity) || 1);
+          return unitA - unitB;
+        });
+
+        for (const entry of sortedLeftovers) {
+          if (remainingRewardToTarget <= 0) break;
+          const targetedFromLeftover = Math.min(entry.leftoverQty, remainingRewardToTarget);
+          if (targetedFromLeftover > 0) {
+            targetedByLineId.set(entry.line.id, (targetedByLineId.get(entry.line.id) || 0) + targetedFromLeftover);
+            remainingRewardToTarget -= targetedFromLeftover;
+          }
+        }
+      }
+
+      for (const line of group.lines) {
+        const targetedFromLine = targetedByLineId.get(line.id) || 0;
+        if (targetedFromLine <= 0) continue;
+
+        const lineQty = Number(line.quantity) || 1;
         targets.push({
           cartLine: {
             id: line.id,
@@ -203,17 +234,12 @@ export function cartLinesDiscountsGenerateRun(input) {
           : (unitPrice * targetedFromLine * (Math.min(100, Math.max(0, dVal)) / 100));
 
         totalDiscountEstimate += lineDiscount;
-        remainingRewardToTarget -= targetedFromLine;
       }
-    } else if (dealType === 'BUY_X_GET_Y') {
+    } else {
       // Reward is a DIFFERENT product
       const sets = Math.floor(group.totalQuantity / buyQty);
       if (sets < 1) continue;
 
-      const rewardProductGid = offer.getY?.id;
-      if (!rewardProductGid) continue;
-
-      const rewardProdNumId = getNumericId(rewardProductGid);
       const targetGroup = productGroups.get(rewardProdNumId);
       if (!targetGroup || targetGroup.totalQuantity < 1) continue;
 
@@ -267,43 +293,28 @@ export function cartLinesDiscountsGenerateRun(input) {
       `Buy ${buyQty} Get ${getQty} Special Deal`
     );
 
-    // Check if Max Discount Cap is exceeded (evaluated in presentment currency)
-    if (convertedMaxD > 0 && totalDiscountEstimate > convertedMaxD) {
-      // Cap the total discount savings to convertedMaxD via fixedAmount
+    if (isFixed) {
       candidates.push({
         message,
         targets,
         value: {
           fixedAmount: {
-            amount: String(convertedMaxD.toFixed(2)),
-            appliesToEachItem: false,
+            amount: String(convertedDVal.toFixed(2)),
+            appliesToEachItem: true,
           },
         },
       });
     } else {
-      if (isFixed) {
-        candidates.push({
-          message,
-          targets,
-          value: {
-            fixedAmount: {
-              amount: String(convertedDVal.toFixed(2)),
-              appliesToEachItem: true,
-            },
+      const clampedPercentage = Math.min(100, Math.max(0, dVal));
+      candidates.push({
+        message,
+        targets,
+        value: {
+          percentage: {
+            value: clampedPercentage,
           },
-        });
-      } else {
-        const clampedPercentage = Math.min(100, Math.max(0, dVal));
-        candidates.push({
-          message,
-          targets,
-          value: {
-            percentage: {
-              value: clampedPercentage,
-            },
-          },
-        });
-      }
+        },
+      });
     }
   }
 

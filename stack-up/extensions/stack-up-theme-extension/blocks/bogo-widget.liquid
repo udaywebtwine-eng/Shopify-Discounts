@@ -18,7 +18,6 @@
       {% assign get_qty = bogo_offer.getQty | default: 1 %}
       {% assign discount_type = bogo_offer.dType | default: 'P' %}
       {% assign discount_val = bogo_offer.dVal | default: 100 %}
-      {% assign max_discount = bogo_offer.maxD %}
       {% assign offer_title = bogo_offer.t %}
       {% assign offer_widget_title = bogo_offer.wt %}
       {% assign reward_product = bogo_offer.getY %}
@@ -28,7 +27,6 @@
       {% assign get_qty = 1 %}
       {% assign discount_type = 'P' %}
       {% assign discount_val = 100 %}
-      {% assign max_discount = null %}
       {% assign offer_title = 'Buy 1 Get 1 with 100% off' %}
       {% assign offer_widget_title = '' %}
       {% assign reward_product = null %}
@@ -123,12 +121,32 @@
     %}
     {% assign buy_variant = product.selected_or_first_available_variant %}
     {% assign buy_price = buy_variant.price | default: 0 %}
-    {% if deal_type == 'BUY_X_GET_Y' and reward_product != blank %}
+    {% assign is_different_reward = false %}
+    {% if reward_product != blank %}
+      {% if deal_type == 'BUY_X_GET_Y' or deal_type == 'BOGO' %}
+        {% assign is_different_reward = true %}
+      {% endif %}
+    {% endif %}
+    {% if is_different_reward %}
       {% assign get_title = reward_product.title %}
       {% assign get_image = reward_product.image %}
-      {% assign get_price = reward_product.price | times: 100 %}
-      {% assign get_variants = reward_product.variants %}
-      {% assign get_first_variant_id = reward_product.variants[0].id %}
+      {% assign reward_handle = reward_product.handle %}
+      {% assign reward_prod_obj = all_products[reward_handle] %}
+      {% if reward_prod_obj != blank %}
+        {% assign get_price = reward_prod_obj.selected_or_first_available_variant.price
+          | default: reward_prod_obj.price
+          | default: 0
+        %}
+        {% assign get_variants = reward_prod_obj.variants %}
+        {% assign get_first_variant_id = reward_prod_obj.selected_or_first_available_variant.id
+          | default: reward_prod_obj.variants[0].id
+        %}
+      {% else %}
+        {% assign raw_get_price = reward_product.price | default: reward_product.variants[0].price | default: 0 %}
+        {% assign get_price = raw_get_price | times: 100 %}
+        {% assign get_variants = reward_product.variants %}
+        {% assign get_first_variant_id = reward_product.variants[0].id %}
+      {% endif %}
     {% else %}
       {% assign get_title = product.title %}
       {% assign get_image = product.featured_image | image_url: width: 200 %}
@@ -136,15 +154,20 @@
       {% assign get_variants = product.variants %}
       {% assign get_first_variant_id = buy_variant.id %}
     {% endif %}
+    {% capture main_variant_ids %}{% for v in product.variants %}{{ v.id }}{% unless forloop.last %},{% endunless %}{% endfor %}{% endcapture %}
     <div
       id="stackup-bogo-widget"
       class="stackup-bogo-container"
+      data-show-atc="{{ show_add_to_cart }}"
+      data-main-product-id="{{ product.id }}"
+      data-main-variant-id="{{ buy_variant.id }}"
+      data-main-variant-ids="{{ main_variant_ids }}"
       data-deal-type="{{ deal_type }}"
+      data-is-same-item="{% if is_different_reward %}false{% else %}true{% endif %}"
       data-buy-qty="{{ buy_qty }}"
       data-get-qty="{{ get_qty }}"
       data-discount-type="{{ discount_type }}"
       data-discount-val="{{ discount_val }}"
-      data-max-discount="{{ max_discount }}"
       style="
         background: {{ card_surface }};
         border: {{ border_width }}px solid {{ border_color }};
@@ -180,7 +203,7 @@
           <img
             src="{{ product.featured_image | image_url: width: 120 }}"
             alt="{{ product.title | escape }}"
-            style="width: 52px; height: 52px; object-fit: cover; border-radius: 6px; background: #f3f4f6; flex-shrink: 0;"
+            style="width: 52px; height: 52px; object-fit: contain; border-radius: 6px; background: #f3f4f6; flex-shrink: 0;"
           />
           <div style="flex: 1; min-width: 0;">
             <div style="font-size: 11px; color: #6b7280; font-weight: 600; text-transform: uppercase;">
@@ -279,7 +302,7 @@
           <img
             src="{{ get_image }}"
             alt="{{ get_title | escape }}"
-            style="width: 52px; height: 52px; object-fit: cover; border-radius: 6px; background: #f3f4f6; flex-shrink: 0;"
+            style="width: 52px; height: 52px; object-fit: contain; border-radius: 6px; background: #f3f4f6; flex-shrink: 0;"
           />
           <div style="flex: 1; min-width: 0;">
             <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 2px;">
@@ -288,6 +311,7 @@
               </span>
               {% if show_badge %}
                 <span
+                  class="stackup-bogo-badge-text"
                   style="
                     font-size: 10px;
                     font-weight: 600;
@@ -338,7 +362,7 @@
             </div>
           </div>
         </div>
-        {% if deal_type == 'BUY_X_GET_Y' and reward_product != blank %}
+        {% if is_different_reward %}
           {% if get_variants.size > 1 %}
             <select
               id="stackup-bogo-get-variant"
@@ -358,7 +382,11 @@
               "
             >
               {% for v in get_variants %}
-                {% assign vp = v.price | times: 100 %}
+                {% if reward_prod_obj != blank %}
+                  {% assign vp = v.price %}
+                {% else %}
+                  {% assign vp = v.price | times: 100 %}
+                {% endif %}
                 <option
                   value="{{ v.id }}"
                   data-price="{{ vp }}"
@@ -492,7 +520,7 @@
   "name": "StackUp BOGO Deals",
   "target": "section",
   "stylesheet": "stack-up.css",
-  "javascript": "stack-up.js",
+  "javascript": "bogo.js",
   "settings": [
     {
       "type": "paragraph",

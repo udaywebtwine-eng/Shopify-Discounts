@@ -105,8 +105,7 @@ export const action = async ({ request }) => {
   const getQty = Math.max(1, parseInt(formData.get("getQty") || "1", 10));
   const discountType = formData.get("discountType") || "PERCENTAGE";
   const discountValue = dealType === "BOGO" ? 100 : Math.max(0, parseFloat(formData.get("discountValue") || "100"));
-  const maxDiscountRaw = formData.get("maxDiscount");
-  const maxDiscount = maxDiscountRaw && parseFloat(maxDiscountRaw) > 0 ? parseFloat(maxDiscountRaw) : null;
+  const bogoSameItem = formData.get("bogoSameItem") !== "false";
   const status = formData.get("status") || "ACTIVE";
 
   const buyProductsRaw = formData.get("buyProducts") || "[]";
@@ -133,8 +132,9 @@ export const action = async ({ request }) => {
     return { error: "Please select at least one Product for Customer Buy (X)." };
   }
 
+  const needsRewardProduct = dealType === "BUY_X_GET_Y" || (dealType === "BOGO" && !bogoSameItem);
   let getProducts = [];
-  if (dealType === "BUY_X_GET_Y") {
+  if (needsRewardProduct) {
     try {
       getProducts = JSON.parse(getProductsRaw);
     } catch {
@@ -190,8 +190,7 @@ export const action = async ({ request }) => {
     getQty: dealType === "BOGO" ? 1 : getQty,
     discountType: dealType === "BOGO" ? "PERCENTAGE" : discountType,
     discountValue,
-    maxDiscount,
-    sameItem: dealType !== "BUY_X_GET_Y",
+    sameItem: dealType === "BUY_X_GET_Y" ? false : dealType === "BUY_X_GET_X" ? true : bogoSameItem,
   };
 
   try {
@@ -211,7 +210,7 @@ export const action = async ({ request }) => {
         startsAt: effectiveStartsAt ? new Date(effectiveStartsAt) : new Date(),
         endsAt: effectiveEndsAt ? new Date(effectiveEndsAt) : null,
         mainProducts: JSON.stringify(buyProducts),
-        subProducts: dealType === "BUY_X_GET_Y" ? JSON.stringify(getProducts) : null,
+        subProducts: needsRewardProduct ? JSON.stringify(getProducts) : null,
         configuration: JSON.stringify(configuration),
       },
     });
@@ -251,11 +250,11 @@ export default function BogoCreate() {
 
   // Form State
   const [dealType, setDealType] = useState("BUY_X_GET_Y"); // "BUY_X_GET_Y" | "BUY_X_GET_X" | "BOGO"
+  const [bogoSameItem, setBogoSameItem] = useState(true);
   const [buyQty, setBuyQty] = useState(1);
   const [getQty, setGetQty] = useState(1);
   const [discountType, setDiscountType] = useState("PERCENTAGE");
   const [discountValue, setDiscountValue] = useState(50);
-  const [maxDiscount, setMaxDiscount] = useState("");
   const [title, setTitle] = useState(`Automatic BOGO & Buy X Get Y - #${nextOfferNumber}`);
   const [widgetTitle, setWidgetTitle] = useState("");
   const [status, setStatus] = useState("ACTIVE");
@@ -283,7 +282,6 @@ export default function BogoCreate() {
       setGetQty(1);
       setDiscountType("PERCENTAGE");
       setDiscountValue(100);
-      setMaxDiscount("");
     } else if (newType === "BUY_X_GET_X") {
       if (discountValue === 0) setDiscountValue(100);
     }
@@ -413,10 +411,10 @@ export default function BogoCreate() {
       title !== `Automatic BOGO & Buy X Get Y - #${nextOfferNumber}` ||
       widgetTitle !== "" ||
       dealType !== "BUY_X_GET_Y" ||
+      !bogoSameItem ||
       buyQty !== 1 ||
       getQty !== 1 ||
       discountValue !== 50 ||
-      maxDiscount !== "" ||
       startsAtDate !== todayStr ||
       hasEndDate
     );
@@ -427,10 +425,10 @@ export default function BogoCreate() {
     widgetTitle,
     nextOfferNumber,
     dealType,
+    bogoSameItem,
     buyQty,
     getQty,
     discountValue,
-    maxDiscount,
     startsAtDate,
     todayStr,
     hasEndDate,
@@ -441,11 +439,11 @@ export default function BogoCreate() {
     formData.append("title", title);
     formData.append("widgetTitle", widgetTitle);
     formData.append("dealType", dealType);
+    formData.append("bogoSameItem", String(bogoSameItem));
     formData.append("buyQty", String(buyQty));
     formData.append("getQty", String(getQty));
     formData.append("discountType", discountType);
     formData.append("discountValue", String(discountValue));
-    formData.append("maxDiscount", maxDiscount);
     formData.append("status", status);
     formData.append("buyProducts", JSON.stringify(buyProducts));
     formData.append("getProducts", JSON.stringify(getProducts));
@@ -462,11 +460,11 @@ export default function BogoCreate() {
 
   const handleDiscard = () => {
     setDealType("BUY_X_GET_Y");
+    setBogoSameItem(true);
     setBuyQty(1);
     setGetQty(1);
     setDiscountType("PERCENTAGE");
     setDiscountValue(50);
-    setMaxDiscount("");
     setTitle(`Automatic BOGO & Buy X Get Y - #${nextOfferNumber}`);
     setWidgetTitle("");
     setStatus("ACTIVE");
@@ -658,7 +656,7 @@ export default function BogoCreate() {
                     Buy One Get One (BOGO)
                   </div>
                   <div style={{ fontSize: "12px", color: "#6b7280", marginTop: "2px" }}>
-                    Customer buys 1 item and gets another of the same item 100% free.
+                    Customer buys 1 item and gets 1 item 100% free (same or another product).
                   </div>
                 </div>
               </label>
@@ -779,7 +777,101 @@ export default function BogoCreate() {
                       onInput={(e) => setGetQty(Math.max(1, parseInt(e.target.value || "1", 10)))}
                     />
                   </div>
+                </>
+              ) : dealType === "BUY_X_GET_X" ? (
+                <div>
+                  <s-paragraph tone="subdued">
+                    Get items automatically match the same product as the Buy items.
+                  </s-paragraph>
+                  <div style={{ width: "130px", marginTop: "12px" }}>
+                    <s-number-field
+                      label="Get quantity"
+                      value={String(getQty)}
+                      min="1"
+                      onInput={(e) => setGetQty(Math.max(1, parseInt(e.target.value || "1", 10)))}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <s-paragraph tone="subdued">
+                    Choose whether the free item is the same product or a different product (Buy 1, Get 1 Free).
+                  </s-paragraph>
 
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                    <label
+                      onClick={() => setBogoSameItem(true)}
+                      style={{
+                        display: "flex",
+                        alignItems: "flex-start",
+                        gap: "8px",
+                        padding: "10px 12px",
+                        borderRadius: "8px",
+                        border: `1.5px solid ${bogoSameItem ? "#111827" : "#e5e7eb"}`,
+                        background: bogoSameItem ? "#f9fafb" : "#ffffff",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name="bogoRewardMode"
+                        checked={bogoSameItem}
+                        onChange={() => setBogoSameItem(true)}
+                        style={{ marginTop: "3px", accentColor: "#111827" }}
+                      />
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: "13px", color: "#111827" }}>
+                          Same product
+                        </div>
+                        <div style={{ fontSize: "12px", color: "#6b7280", marginTop: "2px" }}>
+                          Free item matches the purchased product.
+                        </div>
+                      </div>
+                    </label>
+
+                    <label
+                      onClick={() => setBogoSameItem(false)}
+                      style={{
+                        display: "flex",
+                        alignItems: "flex-start",
+                        gap: "8px",
+                        padding: "10px 12px",
+                        borderRadius: "8px",
+                        border: `1.5px solid ${!bogoSameItem ? "#111827" : "#e5e7eb"}`,
+                        background: !bogoSameItem ? "#f9fafb" : "#ffffff",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name="bogoRewardMode"
+                        checked={!bogoSameItem}
+                        onChange={() => setBogoSameItem(false)}
+                        style={{ marginTop: "3px", accentColor: "#111827" }}
+                      />
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: "13px", color: "#111827" }}>
+                          Another product
+                        </div>
+                        <div style={{ fontSize: "12px", color: "#6b7280", marginTop: "2px" }}>
+                          Pick a different product to give 100% free.
+                        </div>
+                      </div>
+                    </label>
+                  </div>
+
+                  <div style={{ width: "130px" }}>
+                    <s-number-field
+                      label="Get quantity"
+                      value="1"
+                      disabled="true"
+                    />
+                  </div>
+                </>
+              )}
+
+              {(dealType === "BUY_X_GET_Y" || (dealType === "BOGO" && !bogoSameItem)) && (
+                <>
                   <s-stack
                     background="subdued"
                     padding="small"
@@ -827,33 +919,6 @@ export default function BogoCreate() {
                     </s-box>
                   )}
                 </>
-              ) : dealType === "BUY_X_GET_X" ? (
-                <div>
-                  <s-paragraph tone="subdued">
-                    Get items automatically match the same product as the Buy items.
-                  </s-paragraph>
-                  <div style={{ width: "130px", marginTop: "12px" }}>
-                    <s-number-field
-                      label="Get quantity"
-                      value={String(getQty)}
-                      min="1"
-                      onInput={(e) => setGetQty(Math.max(1, parseInt(e.target.value || "1", 10)))}
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <s-paragraph tone="subdued">
-                    The free item is the same as the purchased item (Buy 1, Get 1 Free).
-                  </s-paragraph>
-                  <div style={{ width: "130px", marginTop: "12px" }}>
-                    <s-number-field
-                      label="Get quantity"
-                      value="1"
-                      disabled="true"
-                    />
-                  </div>
-                </div>
               )}
             </s-stack>
           </s-section>
@@ -879,16 +944,6 @@ export default function BogoCreate() {
                   disabled={dealType === "BOGO" ? "true" : undefined}
                   suffix={discountType === "PERCENTAGE" ? "%" : (currencySymbol || "Fixed")}
                   onInput={(e) => setDiscountValue(Math.max(0, parseFloat(e.target.value || "0")))}
-                />
-              </div>
-              <div>
-                <s-number-field
-                  label="Max discount"
-                  value={maxDiscount}
-                  disabled={dealType === "BOGO" ? "true" : undefined}
-                  prefix={currencySymbol}
-                  placeholder="Optional cap"
-                  onInput={(e) => setMaxDiscount(e.target.value)}
                 />
               </div>
             </s-grid>
@@ -1024,7 +1079,6 @@ export default function BogoCreate() {
             <s-text weight="bold">Reward discount</s-text>
             <s-paragraph tone="subdued">
               • {dealType === "BOGO" ? "100% Free" : discountType === "PERCENTAGE" ? `${discountValue}% off` : `${currencySymbol}${discountValue} off per item`}
-              {maxDiscount ? ` (Capped at ${currencySymbol}${maxDiscount})` : ""}
             </s-paragraph>
           </s-stack>
 
@@ -1044,7 +1098,7 @@ export default function BogoCreate() {
           <s-stack gap="tight">
             <s-text weight="bold">Customer Get Product</s-text>
             <s-paragraph tone="subdued">
-              {dealType === "BUY_X_GET_Y" ? (getProducts[0]?.title ? `• ${getProducts[0].title}` : "• No reward product selected") : "• Matches purchased product"}
+              {dealType === "BUY_X_GET_Y" || (dealType === "BOGO" && !bogoSameItem) ? (getProducts[0]?.title ? `• ${getProducts[0].title}` : "• No reward product selected") : "• Matches purchased product"}
             </s-paragraph>
           </s-stack>
 
@@ -1074,7 +1128,7 @@ export default function BogoCreate() {
         getProducts={getProducts}
         discountType={discountType}
         discountValue={discountValue}
-        maxDiscount={maxDiscount}
+        sameItem={dealType === "BUY_X_GET_Y" ? false : dealType === "BUY_X_GET_X" ? true : bogoSameItem}
         widgetTitle={widgetTitle}
         shopDomain={shop}
         widgetSettings={widgetSettings}

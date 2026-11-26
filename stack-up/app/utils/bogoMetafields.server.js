@@ -223,11 +223,11 @@ export async function syncAllActiveBogoOffersToShopMetafield(admin, shopDomain =
       const getQty = Math.max(1, Number(cfg.getQty || 1));
       const discountType = cfg.discountType === "FIXED_AMOUNT" ? "F" : "P";
       const discountValue = dealType === "BOGO" ? 100 : Number(cfg.discountValue ?? 100);
-      const maxDiscount = cfg.maxDiscount ? Number(cfg.maxDiscount) : null;
 
-      // Extract single reward product if BUY_X_GET_Y
+      // Extract single reward product if BUY_X_GET_Y or BOGO with different product
+      const hasDifferentReward = dealType === "BUY_X_GET_Y" || (dealType === "BOGO" && cfg.sameItem === false);
       let rewardProductPayload = null;
-      if (dealType === "BUY_X_GET_Y" && getProducts.length > 0) {
+      if (hasDifferentReward && getProducts.length > 0) {
         const rp = getProducts[0];
         rewardProductPayload = {
           id: toProductGid(rp.id),
@@ -253,7 +253,6 @@ export async function syncAllActiveBogoOffersToShopMetafield(admin, shopDomain =
         getQty,
         dType: discountType,
         dVal: discountValue,
-        maxD: maxDiscount,
         getY: rewardProductPayload,
       };
 
