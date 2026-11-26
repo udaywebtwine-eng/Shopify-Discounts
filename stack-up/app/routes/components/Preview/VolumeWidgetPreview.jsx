@@ -142,8 +142,8 @@ export default function VolumeWidgetPreview({
 
   if (hasDiscount) {
     if (isFixed) {
-      discountedUnitPrice = Math.max(0, basePrice - activeTier.value);
-      discountedTotal = discountedUnitPrice * activeQty;
+      discountedTotal = Math.max(0, originalTotal - activeTier.value);
+      discountedUnitPrice = activeQty > 0 ? discountedTotal / activeQty : 0;
     } else {
       discountedUnitPrice = basePrice * (1 - activeTier.value / 100);
       discountedTotal = originalTotal * (1 - activeTier.value / 100);
@@ -257,7 +257,7 @@ export default function VolumeWidgetPreview({
           let tierTotal = basePrice * qty;
           if (tierHasDiscount) {
             if (tierIsFixed) {
-              tierTotal = Math.max(0, basePrice - tier.value) * qty;
+              tierTotal = Math.max(0, basePrice * qty - tier.value);
             } else {
               tierTotal = basePrice * qty * (1 - tier.value / 100);
             }
@@ -440,7 +440,9 @@ export default function VolumeWidgetPreview({
             >
               <span>🎉 Total Savings:</span>
               <span>{formatMoney(savedAmount)}</span>
-              <span>({activeTier.value}% OFF)</span>
+              <span>
+                ({isFixed && originalTotal > 0 ? Math.min(100, Math.round((savedAmount / originalTotal) * 100)) : activeTier.value}% OFF)
+              </span>
             </div>
           )}
         </div>

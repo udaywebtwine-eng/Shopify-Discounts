@@ -66,7 +66,7 @@ describe("Volume Discount Function - Multi-Currency Precision Tests", () => {
       expect(candidates.length).toBe(1);
       expect(candidates[0].value.fixedAmount).toBeDefined();
       expect(candidates[0].value.fixedAmount.amount).toBe("835.00");
-      expect(candidates[0].value.fixedAmount.appliesToEachItem).toBe(true);
+      expect(candidates[0].value.fixedAmount.appliesToEachItem).toBe(false);
     });
 
     it("converts $10.00 fixed discount per item to EUR (rate: 0.92) -> €9.20", () => {
@@ -96,7 +96,7 @@ describe("Volume Discount Function - Multi-Currency Precision Tests", () => {
       expect(candidates.length).toBe(1);
       expect(candidates[0].value.fixedAmount).toBeDefined();
       expect(candidates[0].value.fixedAmount.amount).toBe("9.20");
-      expect(candidates[0].value.fixedAmount.appliesToEachItem).toBe(true);
+      expect(candidates[0].value.fixedAmount.appliesToEachItem).toBe(false);
     });
 
     it("applies exact USD $10.00 when rate is 1.0", () => {
@@ -124,6 +124,58 @@ describe("Volume Discount Function - Multi-Currency Precision Tests", () => {
       expect(result.operations.length).toBe(1);
       const candidates = result.operations[0].productDiscountsAdd.candidates;
       expect(candidates[0].value.fixedAmount.amount).toBe("10.00");
+      expect(candidates[0].value.fixedAmount.appliesToEachItem).toBe(false);
+    });
+
+    it("applies flat $200.00 off total when buying 6 items (not $200 per item)", () => {
+      const tiers = [{ mq: 6, d: 200, t: "F" }];
+      const input = buildInput({
+        rate: "1.0",
+        volumeTiers: tiers,
+        lines: [{ productId: "610", quantity: 6, costAmount: "600.00" }],
+      });
+
+      const result = cartLinesDiscountsGenerateRun(input);
+      expect(result.operations.length).toBe(1);
+      const candidates = result.operations[0].productDiscountsAdd.candidates;
+      expect(candidates.length).toBe(1);
+      expect(candidates[0].value.fixedAmount.amount).toBe("200.00");
+      expect(candidates[0].value.fixedAmount.appliesToEachItem).toBe(false);
+    });
+
+    it("applies flat $200.00 off total across multiple variants of the same product", () => {
+      const tiers = [{ mq: 6, d: 200, t: "F" }];
+      const input = buildInput({
+        rate: "1.0",
+        volumeTiers: tiers,
+        lines: [
+          {
+            id: "gid://shopify/CartLine/1",
+            productId: "611",
+            variantId: "gid://shopify/ProductVariant/1001",
+            quantity: 3,
+            costAmount: "300.00",
+          },
+          {
+            id: "gid://shopify/CartLine/2",
+            productId: "611",
+            variantId: "gid://shopify/ProductVariant/1002",
+            quantity: 3,
+            costAmount: "300.00",
+          },
+        ],
+      });
+
+      const result = cartLinesDiscountsGenerateRun(input);
+      expect(result.operations.length).toBe(1);
+      const candidates = result.operations[0].productDiscountsAdd.candidates;
+      expect(candidates.length).toBe(1);
+      expect(candidates[0].targets).toEqual([
+        { cartLine: { id: "gid://shopify/CartLine/1" } },
+        { cartLine: { id: "gid://shopify/CartLine/2" } },
+      ]);
+      expect(candidates[0].value.fixedAmount.amount).toBe("200.00");
+      expect(candidates[0].value.fixedAmount.appliesToEachItem).toBe(false);
     });
   });
 

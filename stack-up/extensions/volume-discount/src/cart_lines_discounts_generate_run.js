@@ -188,7 +188,7 @@ export function cartLinesDiscountsGenerateRun(input) {
       },
     }));
 
-    // Fixed amount off per item vs Percentage off (%)
+    // Flat total discount for the qualifying product group vs Percentage off (%)
     if (isFixed) {
       candidates.push({
         message,
@@ -196,7 +196,7 @@ export function cartLinesDiscountsGenerateRun(input) {
         value: {
           fixedAmount: {
             amount: String(convertedDiscountVal.toFixed(2)),
-            appliesToEachItem: true,
+            appliesToEachItem: false,
           },
         },
       });

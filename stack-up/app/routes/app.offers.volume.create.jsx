@@ -20,7 +20,7 @@ import {
   setShopTimezoneCache,
 } from "../utils/timezone";
 import { ensureMasterDiscounts } from "../utils/masterDiscount.server";
-import { syncAllActiveVolumeOffersToShopMetafield, normalizeTierToCompact } from "../utils/volumeMetafields.server";
+import { syncAllActiveVolumeOffersToShopMetafield, normalizeTierToCompact, getDefaultTierIndex } from "../utils/volumeMetafields.server";
 import { getActiveMainProductsMap, checkMainProductConflicts } from "../utils/productConflicts.server";
 import VolumeWidgetPreview from "./components/Preview/VolumeWidgetPreview";
 
@@ -124,11 +124,9 @@ export const action = async ({ request }) => {
     rawTiers = [];
   }
 
-  const hasExplicitDefault = rawTiers.some(
-    (t) => t.isDefault === true || t.isDefault === "true" || t.df === true || t.df === "true"
-  );
+  const defaultIdx = getDefaultTierIndex(rawTiers);
   const compactTiers = rawTiers
-    .map((t, i) => normalizeTierToCompact(t, i, hasExplicitDefault))
+    .map((t, i) => normalizeTierToCompact({ ...t, isDefault: i === defaultIdx, df: i === defaultIdx ? true : undefined }, i, true))
     .filter((t) => t.mq > 0);
 
   if (compactTiers.length === 0) {
@@ -196,7 +194,10 @@ export const action = async ({ request }) => {
 
   const numericId = Date.now().toString();
   const discountId = `gid://shopify/VolumeOffer/${numericId}`;
-  const maxDiscountPct = compactTiers.reduce((max, t) => Math.max(max, t.d), 0);
+  const maxDiscountPct = compactTiers.reduce(
+    (max, t) => (t.t === "P" ? Math.max(max, Math.min(100, t.d)) : max),
+    0
+  );
 
   try {
     try {
@@ -441,7 +442,14 @@ export default function VolumeCreate() {
 
   const handleRemoveTier = (index) => {
     if (tiers.length <= 1) return;
-    setTiers((prev) => prev.filter((_, i) => i !== index));
+    setTiers((prev) => {
+      const wasDefault = Boolean(prev[index]?.isDefault || prev[index]?.df);
+      const filtered = prev.filter((_, i) => i !== index);
+      if (wasDefault && filtered.length > 0 && !filtered.some((t) => t.isDefault || t.df)) {
+        filtered[0] = { ...filtered[0], isDefault: true, df: true };
+      }
+      return filtered;
+    });
     setExpandedIndices((prev) => {
       const next = {};
       Object.keys(prev).forEach((k) => {
@@ -458,6 +466,7 @@ export default function VolumeCreate() {
       prev.map((t, i) => ({
         ...t,
         isDefault: checked ? i === index : false,
+        df: checked && i === index ? true : undefined,
       }))
     );
   };
@@ -465,6 +474,17 @@ export default function VolumeCreate() {
   // Max discount for display
   const maxDiscountPct = useMemo(() => {
     return tiers.reduce((max, t) => {
+      const type = t.discountType || (t.t === "F" ? "fixed" : t.t === "N" ? "none" : "percent");
+      if (type !== "percent") return max;
+      const val = Number(t.value ?? t.d ?? 0);
+      return Math.max(max, Math.min(100, val));
+    }, 0);
+  }, [tiers]);
+
+  const maxFixedDiscount = useMemo(() => {
+    return tiers.reduce((max, t) => {
+      const type = t.discountType || (t.t === "F" ? "fixed" : t.t === "N" ? "none" : "percent");
+      if (type !== "fixed") return max;
       const val = Number(t.value ?? t.d ?? 0);
       return Math.max(max, val);
     }, 0);
@@ -901,7 +921,7 @@ export default function VolumeCreate() {
                               <s-checkbox
                                 label="Selected by default"
                                 checked={Boolean(tier.isDefault)}
-                                onChange={(e) => handleSetDefaultTier(idx, e.target.checked)}
+                                onChange={(e) => handleSetDefaultTier(idx, e.currentTarget.checked)}
                                 details="When customers view the product page, this tier option will be pre-selected."
                               />
                             </s-stack>
@@ -1045,7 +1065,13 @@ export default function VolumeCreate() {
           <s-stack gap="tight">
             <s-text weight="bold">Max discount</s-text>
             <s-paragraph tone="subdued">
-              • {maxDiscountPct > 0 ? `${maxDiscountPct}% off (highest tier)` : "No discount configured"}
+              • {maxDiscountPct > 0 && maxFixedDiscount > 0
+                ? `Up to ${maxDiscountPct}% or ${currencySymbol}${maxFixedDiscount} off (highest tier)`
+                : maxDiscountPct > 0
+                ? `${maxDiscountPct}% off (highest tier)`
+                : maxFixedDiscount > 0
+                ? `${currencySymbol}${maxFixedDiscount} off total (highest tier)`
+                : "No discount configured"}
             </s-paragraph>
           </s-stack>
 

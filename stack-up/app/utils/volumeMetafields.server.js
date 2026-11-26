@@ -24,6 +24,16 @@ import { computeOfferStatus } from "./timezone.js";
  * @param {number} idx
  * @returns {object}
  */
+export function getDefaultTierIndex(rawTiers = []) {
+  let defaultIdx = -1;
+  rawTiers.forEach((t, idx) => {
+    if (t?.isDefault === true || t?.isDefault === "true" || t?.df === true || t?.df === "true") {
+      defaultIdx = idx;
+    }
+  });
+  return defaultIdx >= 0 ? defaultIdx : 0;
+}
+
 export function normalizeTierToCompact(tier, idx = 0, hasExplicitDefault = false) {
   const minQty = Number(tier.mq ?? tier.quantity ?? (idx + 1));
   const discountType = String(tier.discountType ?? tier.t ?? "percent").toLowerCase();
@@ -245,13 +255,14 @@ export async function syncAllActiveVolumeOffersToShopMetafield(admin, shopDomain
       const products = getVolumeProductsFromOffer(offer);
       const rawTiers = getVolumeTiersFromOffer(offer);
 
-      const hasExplicitDefault = rawTiers.some(
-        (t) => t.isDefault === true || t.isDefault === "true" || t.df === true || t.df === "true"
-      );
+      const defaultIdx = getDefaultTierIndex(rawTiers);
 
-      // Convert tiers to ultra-compact dictionary format
+      // Convert tiers to ultra-compact dictionary format (guaranteeing single default)
       const compactTiers = rawTiers
-        .map((t, i) => normalizeTierToCompact(t, i, hasExplicitDefault))
+        .map((t, i) => {
+          const cleanTier = { ...t, isDefault: i === defaultIdx, df: i === defaultIdx ? true : undefined };
+          return normalizeTierToCompact(cleanTier, i, true);
+        })
         .filter((t) => t.mq > 0)
         .sort((a, b) => a.mq - b.mq);
 

@@ -84,6 +84,7 @@
 {% assign default_total_price = base_unit_price %}
 {% assign default_orig_price = base_unit_price %}
 {% assign default_discount_val = 0 %}
+{% assign default_is_fixed = false %}
 {% if is_active %}
 {% for tier in tiers_list %}
 {% assign is_def = false %}
@@ -98,9 +99,9 @@
 {% assign default_orig_price = base_unit_price | times: default_qty %}
 {% if default_discount_val > 0 %}
 {% if tier.t == 'F' or tier.discountType == 'fixed' %}
+{% assign default_is_fixed = true %}
 {% assign fixed_c = default_discount_val | times: 100 %}
-{% assign d_unit = base_unit_price | minus: fixed_c %}
-{% assign default_total_price = d_unit | times: default_qty %}
+{% assign default_total_price = default_orig_price | minus: fixed_c | at_least: 0 %}
 {% else %}
 {% assign d_factor = 100 | minus: default_discount_val %}
 {% assign default_total_price = base_unit_price
@@ -122,8 +123,12 @@
 {% assign default_discount_val = 0 %}
 {% endif %}
 {% assign initial_btn_text = btn_template | replace: '{quantity}', default_qty %}
+{% capture main_variant_ids %}{% for v in product.variants %}{{ v.id }}{% unless forloop.last %},{% endunless %}{% endfor %}{% endcapture %}
 <div
 class="stackup-volume-widget"
+data-show-atc="{{ show_atc }}"
+data-main-product-id="{{ product.id }}"
+data-main-variant-ids="{{ main_variant_ids }}"
 id="stackup-volume-widget-{{ product.id }}"
 data-product-id="{{ product.id }}"
 data-base-price="{{ base_unit_price }}"
@@ -172,9 +177,10 @@ style="margin: 20px 0; border: {{ border_width }}px solid {{ border_color }}; bo
 {% assign tier_total_price = base_unit_price | times: qty %}
 {% if discount_val > 0 %}
 {% if is_fixed %}
+{% assign orig_total_tier = base_unit_price | times: qty %}
 {% assign fixed_cents = discount_val | times: 100 %}
-{% assign tier_unit_price = base_unit_price | minus: fixed_cents %}
-{% assign tier_total_price = tier_unit_price | times: qty %}
+{% assign tier_total_price = orig_total_tier | minus: fixed_cents | at_least: 0 %}
+{% assign tier_unit_price = tier_total_price | divided_by: qty %}
 {% else %}
 {% assign discount_factor = 100 | minus: discount_val %}
 {% assign tier_unit_price = base_unit_price | times: discount_factor | divided_by: 100 %}
@@ -427,7 +433,12 @@ style="{% if default_savings > 0 and default_discount_val > 0 %}display: flex;{%
 {%- if default_savings > 0 %}{{ default_savings | money }}{% endif -%}
 </span>
 <span class="stackup-volume-savings-pct">
-{%- if default_discount_val > 0 %}({{ default_discount_val }}% OFF){% endif -%}
+{%- if default_is_fixed and default_orig_price > 0 and default_savings > 0 -%}
+  {%- assign default_saved_pct = default_savings | times: 100 | divided_by: default_orig_price | at_most: 100 -%}
+  ({{ default_saved_pct }}% OFF)
+{%- elsif default_discount_val > 0 and default_is_fixed == false -%}
+  ({{ default_discount_val }}% OFF)
+{%- endif -%}
 </span>
 </div>
 {% endif %}
@@ -435,5 +446,5 @@ style="{% if default_savings > 0 and default_discount_val > 0 %}display: flex;{%
 {% endif %}
 {% endif %}
 {% schema %}
-{"name":"StackUp Volume Discounts","target":"section","stylesheet":"stack-up.css","javascript":"stack-up.js","settings":[{"type":"paragraph","content":"Displays tiered quantity discount cards (Buy More, Save More / Quantity Breaks) on your product pages. Manage products and discount tiers in the StackUp admin app."}]}
+{"name":"StackUp Volume Discounts","target":"section","stylesheet":"stack-up.css","javascript":"volume.js","settings":[{"type":"paragraph","content":"Displays tiered quantity discount cards (Buy More, Save More / Quantity Breaks) on your product pages. Manage products and discount tiers in the StackUp admin app."}]}
 {% endschema %}
