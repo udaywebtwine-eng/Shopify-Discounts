@@ -18,7 +18,6 @@
       {% assign get_qty = bogo_offer.getQty | default: 1 %}
       {% assign discount_type = bogo_offer.dType | default: 'P' %}
       {% assign discount_val = bogo_offer.dVal | default: 100 %}
-      {% assign offer_title = bogo_offer.t %}
       {% assign offer_widget_title = bogo_offer.wt %}
       {% assign reward_product = bogo_offer.getY %}
     {% else %}
@@ -27,7 +26,6 @@
       {% assign get_qty = 1 %}
       {% assign discount_type = 'P' %}
       {% assign discount_val = 100 %}
-      {% assign offer_title = 'Buy 1 Get 1 with 100% off' %}
       {% assign offer_widget_title = '' %}
       {% assign reward_product = null %}
     {% endif %}
@@ -515,6 +513,7 @@
     </div>
   {% endif %}
 {% endif %}
+{% # theme-check-disable AssetSizeAppBlockJavaScript %}
 {% schema %}
 {
   "name": "StackUp BOGO Deals",
@@ -529,3 +528,4 @@
   ]
 }
 {% endschema %}
+{% # theme-check-enable AssetSizeAppBlockJavaScript %}

@@ -2,8 +2,9 @@
   "name": "stack-up",
   "private": true,
   "scripts": {
-    "build": "react-router build",
-    "dev": "shopify app dev",
+    "build:theme-js": "esbuild theme-extension-src/*.js --outdir=extensions/stack-up-theme-extension/assets --minify",
+    "build": "npm run build:theme-js && react-router build",
+    "dev": "npm run build:theme-js && shopify app dev",
     "config:link": "shopify app config link",
     "generate": "shopify app generate",
     "deploy": "shopify app deploy",
