@@ -98,12 +98,12 @@ export function cartLinesDiscountsGenerateRun(input) {
     let offerRules = prodMeta;
 
     if (bundleAttr && bundleAttr.startsWith('mix_match_')) {
-      // Explicit bundle created by storefront Mix & Match widget
-      bundleGroupKey = `bundle:${bundleAttr}`;
+      // Group all items from the same Mix & Match offer together so adding 3 + 3 unlocks the 6-item tier
       const offerNumericId = bundleAttr.replace('mix_match_', '').split('_')[0];
       if (!offerRules && shopOffersMap[offerNumericId]) {
         offerRules = shopOffersMap[offerNumericId];
       }
+      bundleGroupKey = `offer:${offerRules?.bid || offerNumericId}`;
     } else if (prodMeta && prodMeta.bid) {
       // Product participates in an active Mix & Match offer
       bundleGroupKey = `offer:${prodMeta.bid}`;

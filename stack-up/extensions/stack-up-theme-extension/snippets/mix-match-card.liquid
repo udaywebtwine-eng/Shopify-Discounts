@@ -5,7 +5,7 @@
 {% if p_avail == null %}{% assign p_avail = true %}{% endif %}
 {% assign p_img = '' %}
 {% if prod.featured_image %}{% assign p_img = prod.featured_image | image_url: width: 120 %}{% endif %}
-<div class="stackup-mm-prod-card" data-product-id="{{ prod.id }}" data-variant-id="{{ p_variant.id }}" data-price="{{ p_price }}" data-title="{{ prod.title | escape }}" data-image="{{ p_img }}">
+<div class="stackup-mm-prod-card" data-product-id="{{ prod.id }}" data-variant-id="{{ p_variant.id }}" data-available="{{ p_avail }}" data-price="{{ p_price }}" data-title="{{ prod.title | escape }}" data-image="{{ p_img }}">
 <div class="stackup-mm-prod-img-wrap">
 {% if p_img != blank %}<img src="{{ p_img }}" alt="{{ prod.title | escape }}" loading="lazy" width="50" height="50">{% else %}<div style="width: 50px; height: 50px; background: #e5e7eb; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 20px;">📦</div>{% endif %}
 </div>

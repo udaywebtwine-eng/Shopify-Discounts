@@ -559,8 +559,8 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
             const lineNumId = linePid.split("/").pop();
             const lineQty = Number(line.quantity) || 1;
             const unitPrice = parseFloat(
-              line.discountedUnitPriceSet?.shopMoney?.amount ||
               line.originalUnitPriceSet?.shopMoney?.amount ||
+              line.discountedUnitPriceSet?.shopMoney?.amount ||
               0
             );
 
@@ -585,8 +585,8 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
             const lineNumId = linePid.split("/").pop();
             const lineQty = Number(line.quantity) || 1;
             const unitPrice = parseFloat(
-              line.discountedUnitPriceSet?.shopMoney?.amount ||
               line.originalUnitPriceSet?.shopMoney?.amount ||
+              line.discountedUnitPriceSet?.shopMoney?.amount ||
               0
             );
 

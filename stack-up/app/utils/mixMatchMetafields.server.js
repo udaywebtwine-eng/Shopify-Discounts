@@ -261,7 +261,7 @@ export async function syncAllActiveMixMatchOffersToShopMetafield(admin, shopDoma
     for (const { offer, cfg } of activeOffers) {
       const minItems = Math.max(1, parseInt(cfg.minItems || 3, 10));
       const maxItems = Math.max(minItems, parseInt(cfg.maxItems || minItems, 10));
-      const allowDuplicates = cfg.allowDuplicates !== false;
+      const allowDuplicates = true;
       const maxQuantityPerProduct = cfg.maxQuantityPerProduct ? parseInt(cfg.maxQuantityPerProduct, 10) : null;
       const displayMode = cfg.displayMode || "SPECIFIC_PRODUCTS";
       const normalizedTiers = normalizeMixMatchTiers(cfg.tiers || []);
@@ -476,7 +476,7 @@ export async function syncAllActiveMixMatchOffersToShopMetafield(admin, shopDoma
         wt: String(cfg.widgetTitle || offer.widgetTitle || "Build Your Custom Box"),
         min: Math.max(1, parseInt(cfg.minItems || 3, 10)),
         max: Math.max(1, parseInt(cfg.maxItems || 6, 10)),
-        dup: cfg.allowDuplicates !== false,
+        dup: true,
         maxPerProd: cfg.maxQuantityPerProduct ? parseInt(cfg.maxQuantityPerProduct, 10) : null,
         mode: cfg.displayMode || "SPECIFIC_PRODUCTS",
         tiers: normalizeMixMatchTiers(cfg.tiers || []),

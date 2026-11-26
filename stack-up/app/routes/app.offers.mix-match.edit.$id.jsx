@@ -348,7 +348,7 @@ export const action = async ({ request, params }) => {
 
   const minItems = parseInt(formData.get("minItems") || "3", 10);
   const maxItems = parseInt(formData.get("maxItems") || "6", 10);
-  const allowDuplicates = formData.get("allowDuplicates") === "true";
+  const allowDuplicates = true;
   const rawMaxQty = formData.get("maxQuantityPerProduct");
   const maxQuantityPerProduct = rawMaxQty ? parseInt(rawMaxQty, 10) : null;
 
@@ -747,7 +747,6 @@ export default function MixMatchEdit() {
 
   const [minItems, setMinItems] = useState(offer.minItems || 3);
   const [maxItems, setMaxItems] = useState(offer.maxItems || 6);
-  const [allowDuplicates, setAllowDuplicates] = useState(offer.allowDuplicates !== false);
   const [maxQuantityPerProduct, setMaxQuantityPerProduct] = useState(offer.maxQuantityPerProduct ? String(offer.maxQuantityPerProduct) : "");
 
   const [tiers, setTiers] = useState(initialTiers);
@@ -775,7 +774,6 @@ export default function MixMatchEdit() {
     setTargetProducts(offer.targetProducts || []);
     setMinItems(offer.minItems || 3);
     setMaxItems(offer.maxItems || 6);
-    setAllowDuplicates(offer.allowDuplicates !== false);
     setMaxQuantityPerProduct(offer.maxQuantityPerProduct ? String(offer.maxQuantityPerProduct) : "");
     setTiers(initialTiers);
     setCombinesWithProduct(Boolean(offer.combinesWithProduct));
@@ -1192,7 +1190,6 @@ export default function MixMatchEdit() {
     JSON.stringify(targetProducts) !== JSON.stringify(offer.targetProducts || []) ||
     minItems !== (offer.minItems || 3) ||
     maxItems !== (offer.maxItems || 6) ||
-    allowDuplicates !== (offer.allowDuplicates !== false) ||
     maxQuantityPerProduct !== (offer.maxQuantityPerProduct ? String(offer.maxQuantityPerProduct) : "") ||
     JSON.stringify(tiers) !== JSON.stringify(initialTiers) ||
     combinesWithProduct !== Boolean(offer.combinesWithProduct) ||
@@ -1239,7 +1236,6 @@ export default function MixMatchEdit() {
     setTargetProducts(offer.targetProducts || []);
     setMinItems(offer.minItems || 3);
     setMaxItems(offer.maxItems || 6);
-    setAllowDuplicates(offer.allowDuplicates !== false);
     setMaxQuantityPerProduct(offer.maxQuantityPerProduct ? String(offer.maxQuantityPerProduct) : "");
     setTiers(initialTiers);
     setCombinesWithProduct(Boolean(offer.combinesWithProduct));
@@ -1315,7 +1311,6 @@ export default function MixMatchEdit() {
     formData.append("displayMode", displayMode);
     formData.append("minItems", String(minItems));
     formData.append("maxItems", String(maxItems));
-    formData.append("allowDuplicates", String(allowDuplicates));
     if (maxQuantityPerProduct) {
       formData.append("maxQuantityPerProduct", String(maxQuantityPerProduct));
     }
@@ -1738,29 +1733,17 @@ export default function MixMatchEdit() {
                   ></s-number-field>
                 </s-grid-item>
 
-                <s-grid-item gridColumn="span 2">
-                  <s-checkbox
-                    label="Allow duplicate products in box"
-                    checked={allowDuplicates}
-                    onChange={(e) => setAllowDuplicates(Boolean(e.target?.checked ?? e.currentTarget?.checked ?? e.detail?.checked))}
-                    onInput={(e) => setAllowDuplicates(Boolean(e.target?.checked ?? e.currentTarget?.checked ?? e.detail?.checked))}
-                    details="Allow shoppers to pick multiple units of the same product or variant."
-                  />
+                <s-grid-item gridColumn="span 1">
+                  <s-number-field
+                    label="Max quantity per product"
+                    min="1"
+                    step="1"
+                    placeholder="e.g. 2 (leave blank for unlimited)"
+                    value={maxQuantityPerProduct}
+                    onInput={(e) => setMaxQuantityPerProduct(e.target.value)}
+                    details="Limit how many times any single product can be added into the box."
+                  ></s-number-field>
                 </s-grid-item>
-
-                {allowDuplicates && (
-                  <s-grid-item gridColumn="span 1">
-                    <s-number-field
-                      label="Max quantity per product"
-                      min="1"
-                      step="1"
-                      placeholder="e.g. 2 (leave blank for unlimited)"
-                      value={maxQuantityPerProduct}
-                      onInput={(e) => setMaxQuantityPerProduct(e.target.value)}
-                      details="Limit how many times any single product can be added into the box."
-                    ></s-number-field>
-                  </s-grid-item>
-                )}
               </s-grid>
             </s-stack>
           </s-section>
@@ -2165,7 +2148,7 @@ export default function MixMatchEdit() {
           <s-stack gap="tight">
             <s-text weight="bold">Box capacity</s-text>
             <s-paragraph tone="subdued">
-              • Min {minItems} - Max {maxItems} items {allowDuplicates ? "(Duplicates allowed)" : "(No duplicates)"}
+              • Min {minItems} - Max {maxItems} items
             </s-paragraph>
           </s-stack>
 
@@ -2261,7 +2244,7 @@ export default function MixMatchEdit() {
         widgetSubtitle={widgetSubtitle}
         minItems={minItems}
         maxItems={maxItems}
-        allowDuplicates={allowDuplicates}
+        allowDuplicates={true}
         tiers={tiers}
         eligibleProducts={eligibleProducts}
         eligibleCollections={eligibleCollections}

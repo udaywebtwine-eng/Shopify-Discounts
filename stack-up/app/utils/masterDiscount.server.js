@@ -1067,7 +1067,9 @@ export async function cleanupLegacyDiscounts(admin) {
         title === MASTER_PAIRED_TITLE ||
         title === MASTER_VOLUME_TITLE ||
         title === MASTER_BOGO_TITLE ||
-        title === MASTER_CART_GOAL_TITLE;
+        title === MASTER_CART_GOAL_TITLE ||
+        title === MASTER_CART_GOAL_SHIPPING_TITLE ||
+        title === MASTER_MIX_MATCH_TITLE;
 
       if (isMaster) continue; // Keep Master discounts safe!
 

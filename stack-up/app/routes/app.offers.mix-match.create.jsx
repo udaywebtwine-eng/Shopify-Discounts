@@ -127,7 +127,7 @@ export const action = async ({ request }) => {
 
   const minItems = parseInt(formData.get("minItems") || "3", 10);
   const maxItems = parseInt(formData.get("maxItems") || "6", 10);
-  const allowDuplicates = formData.get("allowDuplicates") === "true";
+  const allowDuplicates = true;
   const rawMaxQty = formData.get("maxQuantityPerProduct");
   const maxQuantityPerProduct = rawMaxQty ? parseInt(rawMaxQty, 10) : null;
 
@@ -485,7 +485,6 @@ export default function MixMatchCreate() {
   // Box rules
   const [minItems, setMinItems] = useState(3);
   const [maxItems, setMaxItems] = useState(6);
-  const [allowDuplicates, setAllowDuplicates] = useState(true);
   const [maxQuantityPerProduct, setMaxQuantityPerProduct] = useState("");
 
   // Discount options (tiers)
@@ -905,7 +904,6 @@ export default function MixMatchCreate() {
     targetProducts.length > 0 ||
     minItems !== 3 ||
     maxItems !== 6 ||
-    allowDuplicates !== true ||
     maxQuantityPerProduct !== "" ||
     tiers.length !== 3 ||
     combinesWithOrder ||
@@ -1029,7 +1027,6 @@ export default function MixMatchCreate() {
     formData.append("displayMode", displayMode);
     formData.append("minItems", String(minItems));
     formData.append("maxItems", String(maxItems));
-    formData.append("allowDuplicates", String(allowDuplicates));
     if (maxQuantityPerProduct) {
       formData.append("maxQuantityPerProduct", String(maxQuantityPerProduct));
     }
@@ -1320,29 +1317,17 @@ export default function MixMatchCreate() {
                   ></s-number-field>
                 </s-grid-item>
 
-                <s-grid-item gridColumn="span 2">
-                  <s-checkbox
-                    label="Allow duplicate products in box"
-                    checked={allowDuplicates}
-                    onChange={(e) => setAllowDuplicates(Boolean(e.target?.checked ?? e.currentTarget?.checked ?? e.detail?.checked))}
-                    onInput={(e) => setAllowDuplicates(Boolean(e.target?.checked ?? e.currentTarget?.checked ?? e.detail?.checked))}
-                    details="Allow shoppers to pick multiple units of the same product or variant."
-                  />
+                <s-grid-item gridColumn="span 1">
+                  <s-number-field
+                    label="Max quantity per product"
+                    min="1"
+                    step="1"
+                    placeholder="e.g. 2 (leave blank for unlimited)"
+                    value={maxQuantityPerProduct}
+                    onInput={(e) => setMaxQuantityPerProduct(e.target.value)}
+                    details="Limit how many times any single product can be added into the box."
+                  ></s-number-field>
                 </s-grid-item>
-
-                {allowDuplicates && (
-                  <s-grid-item gridColumn="span 1">
-                    <s-number-field
-                      label="Max quantity per product"
-                      min="1"
-                      step="1"
-                      placeholder="e.g. 2 (leave blank for unlimited)"
-                      value={maxQuantityPerProduct}
-                      onInput={(e) => setMaxQuantityPerProduct(e.target.value)}
-                      details="Limit how many times any single product can be added into the box."
-                    ></s-number-field>
-                  </s-grid-item>
-                )}
               </s-grid>
             </s-stack>
           </s-section>
@@ -1744,7 +1729,7 @@ export default function MixMatchCreate() {
           <s-stack gap="tight">
             <s-text weight="bold">Box capacity</s-text>
             <s-paragraph tone="subdued">
-              • Min {minItems} - Max {maxItems} items {allowDuplicates ? "(Duplicates allowed)" : "(No duplicates)"}
+              • Min {minItems} - Max {maxItems} items
             </s-paragraph>
           </s-stack>
 
@@ -1840,7 +1825,7 @@ export default function MixMatchCreate() {
         widgetSubtitle={widgetSubtitle}
         minItems={minItems}
         maxItems={maxItems}
-        allowDuplicates={allowDuplicates}
+        allowDuplicates={true}
         tiers={tiers}
         eligibleProducts={eligibleProducts}
         eligibleCollections={eligibleCollections}

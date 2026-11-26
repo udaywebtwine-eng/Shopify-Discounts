@@ -313,6 +313,44 @@ describe("Mix & Match / Build a Box Discount Function Tests", () => {
       const result = cartLinesDiscountsGenerateRun(input);
       expect(result.operations).toEqual([]);
     });
+
+    it("combines multiple Add-to-Cart clicks from the same offer (3 + 3 = 6) to unlock the 50% tier", () => {
+      const offer6Tier = {
+        id: "1001",
+        bid: "mix_match_1001",
+        t: "Pick 2/4/6",
+        min: 2,
+        max: 6,
+        dup: true,
+        mode: "SPECIFIC_PRODUCTS",
+        pool: ["101", "102", "103", "104", "105", "106"],
+        tiers: [
+          { items: 2, discountType: "PERCENTAGE", discountValue: 10 },
+          { items: 4, discountType: "PERCENTAGE", discountValue: 20 },
+          { items: 6, discountType: "PERCENTAGE", discountValue: 50 },
+        ],
+      };
+
+      const input = buildInput({
+        lines: [
+          // First click: 3 items
+          { productId: "101", quantity: 1, bundleAttr: "mix_match_1001_111_1", mixMatchOffer: offer6Tier },
+          { productId: "102", quantity: 1, bundleAttr: "mix_match_1001_111_1", mixMatchOffer: offer6Tier },
+          { productId: "103", quantity: 1, bundleAttr: "mix_match_1001_111_1", mixMatchOffer: offer6Tier },
+          // Second click: 3 items
+          { productId: "104", quantity: 1, bundleAttr: "mix_match_1001_222_2", mixMatchOffer: offer6Tier },
+          { productId: "105", quantity: 1, bundleAttr: "mix_match_1001_222_2", mixMatchOffer: offer6Tier },
+          { productId: "106", quantity: 1, bundleAttr: "mix_match_1001_222_2", mixMatchOffer: offer6Tier },
+        ],
+      });
+
+      const result = cartLinesDiscountsGenerateRun(input);
+      expect(result.operations.length).toBe(1);
+      const candidates = result.operations[0].productDiscountsAdd.candidates;
+      expect(candidates.length).toBe(1);
+      expect(candidates[0].value.percentage.value).toBe(50);
+      expect(candidates[0].targets.length).toBe(6);
+    });
   });
 });
 
