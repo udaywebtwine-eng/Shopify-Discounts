@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from "react";
 import { useLoaderData, useActionData, useSubmit, useNavigation } from "react-router";
 import { useAppBridge, SaveBar } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
+import { checkAllThemeBlocksStatus } from "../utils/themeBlockStatus.server";
+import { syncAppStatusMetafield } from "../utils/appStatus.server";
 import { syncAllActiveCartGoalOffersToShopMetafield } from "../utils/cartGoalMetafields.server";
 import CartGoalWidgetPreview from "./components/Preview/CartGoalWidgetPreview";
 
@@ -88,9 +90,23 @@ export const loader = async ({ request }) => {
       }`
     : `https://admin.shopify.com/store/${shopName}/themes/current/editor?context=apps`;
 
+  const [themeBlocksStatus, appStatusResult] = await Promise.all([
+    checkAllThemeBlocksStatus(admin, session.shop).catch(() => null),
+    syncAppStatusMetafield(admin).catch(() => null),
+  ]);
+  const isBlockAdded = Boolean(themeBlocksStatus?.cartGoal?.isBlockAdded);
+  const blockDeepLinkUrl = themeBlocksStatus?.cartGoal?.deepLinkUrl || "";
+  const isAppEmbedEnabled = Boolean(appStatusResult?.isAppEmbedEnabled);
+  const appEmbedUrl = activeThemeId && clientId
+    ? `https://admin.shopify.com/store/${shopName}/themes/${activeThemeId}/editor?context=apps&activateAppId=${encodeURIComponent(`${clientId}/app-embed`)}`
+    : `https://admin.shopify.com/store/${shopName}/themes/current/editor?context=apps`;
+
   return {
     settings: savedSettings || DEFAULT_SETTINGS,
-    themeEditorUrl,
+    themeEditorUrl: blockDeepLinkUrl || themeEditorUrl,
+    isBlockAdded,
+    isAppEmbedEnabled,
+    appEmbedUrl,
     shopName,
     shopCurrency,
   };
@@ -170,44 +186,61 @@ export const action = async ({ request }) => {
   }
 };
 
+function normalizeSettings(raw) {
+  return {
+    content: {
+      heading: raw?.content?.heading || DEFAULT_SETTINGS.content.heading,
+      initialMessage: raw?.content?.initialMessage || DEFAULT_SETTINGS.content.initialMessage,
+      progressMessage: raw?.content?.progressMessage || DEFAULT_SETTINGS.content.progressMessage,
+      completedMessage: raw?.content?.completedMessage || DEFAULT_SETTINGS.content.completedMessage,
+    },
+    styles: {
+      cardSurface: raw?.styles?.cardSurface || DEFAULT_SETTINGS.styles.cardSurface,
+      borderColor: raw?.styles?.borderColor || DEFAULT_SETTINGS.styles.borderColor,
+      borderWidth: Number(raw?.styles?.borderWidth ?? DEFAULT_SETTINGS.styles.borderWidth),
+      borderRadius: Number(raw?.styles?.borderRadius ?? DEFAULT_SETTINGS.styles.borderRadius),
+      barColor: raw?.styles?.barColor || DEFAULT_SETTINGS.styles.barColor,
+      trackColor: raw?.styles?.trackColor || DEFAULT_SETTINGS.styles.trackColor,
+      achievedColor: raw?.styles?.achievedColor || DEFAULT_SETTINGS.styles.achievedColor,
+      barHeight: Number(raw?.styles?.barHeight ?? DEFAULT_SETTINGS.styles.barHeight),
+      textColor: raw?.styles?.textColor || DEFAULT_SETTINGS.styles.textColor,
+      milestoneTextColor: raw?.styles?.milestoneTextColor || DEFAULT_SETTINGS.styles.milestoneTextColor,
+    },
+    display: {
+      showWidgetTitle: Boolean(raw?.display?.showWidgetTitle ?? DEFAULT_SETTINGS.display.showWidgetTitle),
+      showInCartDrawer: Boolean(raw?.display?.showInCartDrawer ?? DEFAULT_SETTINGS.display.showInCartDrawer),
+      showOnCartPage: Boolean(raw?.display?.showOnCartPage ?? DEFAULT_SETTINGS.display.showOnCartPage),
+      showMilestoneIcons: Boolean(raw?.display?.showMilestoneIcons ?? DEFAULT_SETTINGS.display.showMilestoneIcons),
+      showCelebrationEmojis: Boolean(raw?.display?.showCelebrationEmojis ?? DEFAULT_SETTINGS.display.showCelebrationEmojis),
+      customDrawerSelector: raw?.display?.customDrawerSelector || "",
+    },
+  };
+}
+
 export default function CartGoalCustomize() {
-  const { settings: initialSettings, themeEditorUrl, shopCurrency = "" } = useLoaderData();
+  const { settings: initialSettings, themeEditorUrl, isBlockAdded = false, isAppEmbedEnabled = true, appEmbedUrl = "", shopCurrency = "" } = useLoaderData();
   const actionData = useActionData();
   const submit = useSubmit();
   const navigation = useNavigation();
   const shopify = useAppBridge();
 
-  const isSaving = navigation.state === "submitting";
+  const isSaving =
+    navigation.state === "submitting" ||
+    (navigation.state === "loading" && navigation.formMethod?.toLowerCase() === "post");
+
+  const baseline = useMemo(() => normalizeSettings(initialSettings), [initialSettings]);
 
   // Form State
-  const [content, setContent] = useState({
-    heading: initialSettings.content?.heading || DEFAULT_SETTINGS.content.heading,
-    initialMessage: initialSettings.content?.initialMessage || DEFAULT_SETTINGS.content.initialMessage,
-    progressMessage: initialSettings.content?.progressMessage || DEFAULT_SETTINGS.content.progressMessage,
-    completedMessage: initialSettings.content?.completedMessage || DEFAULT_SETTINGS.content.completedMessage,
-  });
+  const [content, setContent] = useState(baseline.content);
+  const [styles, setStyles] = useState(baseline.styles);
+  const [display, setDisplay] = useState(baseline.display);
 
-  const [styles, setStyles] = useState({
-    cardSurface: initialSettings.styles?.cardSurface || DEFAULT_SETTINGS.styles.cardSurface,
-    borderColor: initialSettings.styles?.borderColor || DEFAULT_SETTINGS.styles.borderColor,
-    borderWidth: Number(initialSettings.styles?.borderWidth ?? DEFAULT_SETTINGS.styles.borderWidth),
-    borderRadius: Number(initialSettings.styles?.borderRadius ?? DEFAULT_SETTINGS.styles.borderRadius),
-    barColor: initialSettings.styles?.barColor || DEFAULT_SETTINGS.styles.barColor,
-    trackColor: initialSettings.styles?.trackColor || DEFAULT_SETTINGS.styles.trackColor,
-    achievedColor: initialSettings.styles?.achievedColor || DEFAULT_SETTINGS.styles.achievedColor,
-    barHeight: Number(initialSettings.styles?.barHeight ?? DEFAULT_SETTINGS.styles.barHeight),
-    textColor: initialSettings.styles?.textColor || DEFAULT_SETTINGS.styles.textColor,
-    milestoneTextColor: initialSettings.styles?.milestoneTextColor || DEFAULT_SETTINGS.styles.milestoneTextColor,
-  });
-
-  const [display, setDisplay] = useState({
-    showWidgetTitle: initialSettings.display?.showWidgetTitle ?? DEFAULT_SETTINGS.display.showWidgetTitle,
-    showInCartDrawer: initialSettings.display?.showInCartDrawer ?? DEFAULT_SETTINGS.display.showInCartDrawer,
-    showOnCartPage: initialSettings.display?.showOnCartPage ?? DEFAULT_SETTINGS.display.showOnCartPage,
-    showMilestoneIcons: initialSettings.display?.showMilestoneIcons ?? DEFAULT_SETTINGS.display.showMilestoneIcons,
-    showCelebrationEmojis: initialSettings.display?.showCelebrationEmojis ?? DEFAULT_SETTINGS.display.showCelebrationEmojis,
-    customDrawerSelector: initialSettings.display?.customDrawerSelector || "",
-  });
+  // Sync state when loader revalidates after save
+  useEffect(() => {
+    setContent(baseline.content);
+    setStyles(baseline.styles);
+    setDisplay(baseline.display);
+  }, [baseline]);
 
   // Preview Mode State
   const [previewMode, setPreviewMode] = useState("drawer"); // "drawer" | "page"
@@ -222,17 +255,17 @@ export default function CartGoalCustomize() {
   // Track if changes have been made (Dirty check)
   const isDirty = useMemo(() => {
     return (
-      JSON.stringify(content) !== JSON.stringify(initialSettings.content || DEFAULT_SETTINGS.content) ||
-      JSON.stringify(styles) !== JSON.stringify(initialSettings.styles || DEFAULT_SETTINGS.styles) ||
-      JSON.stringify(display) !== JSON.stringify(initialSettings.display || DEFAULT_SETTINGS.display)
+      JSON.stringify(content) !== JSON.stringify(baseline.content) ||
+      JSON.stringify(styles) !== JSON.stringify(baseline.styles) ||
+      JSON.stringify(display) !== JSON.stringify(baseline.display)
     );
-  }, [content, styles, display, initialSettings]);
+  }, [content, styles, display, baseline]);
 
   // Handle SaveBar discard
   const handleDiscard = () => {
-    setContent(initialSettings.content || DEFAULT_SETTINGS.content);
-    setStyles(initialSettings.styles || DEFAULT_SETTINGS.styles);
-    setDisplay(initialSettings.display || DEFAULT_SETTINGS.display);
+    setContent(baseline.content);
+    setStyles(baseline.styles);
+    setDisplay(baseline.display);
     shopify.saveBar?.hide("customize-cart-goal-widget-savebar");
   };
 
@@ -266,8 +299,13 @@ export default function CartGoalCustomize() {
 
       {/* SaveBar from App Bridge */}
       <SaveBar id="customize-cart-goal-widget-savebar" open={isDirty}>
-        <button variant="primary" onClick={handleSave} disabled={isSaving}>
-          {isSaving ? "Saving..." : "Save"}
+        <button
+          variant="primary"
+          onClick={handleSave}
+          disabled={isSaving}
+          loading={isSaving ? "" : undefined}
+        >
+          Save
         </button>
         <button onClick={handleDiscard} disabled={isSaving}>
           Discard
@@ -285,19 +323,37 @@ export default function CartGoalCustomize() {
       >
         {/* ===================== LEFT COLUMN: CONTROLS ACCORDION ===================== */}
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 }}>
-          {/* Top Banner / Theme Integration Alert */}
-          <s-banner tone="info" heading="Storefront Theme Block">
-            <s-paragraph>
-              Customize how your Cart Goal Progress Bar looks in the Cart Drawer and on the Cart page. These settings automatically apply to all active cart goal offers.
-            </s-paragraph>
-            <s-button
-              slot="secondary-actions"
-              href={themeEditorUrl}
-              target="_blank"
-            >
-              🚀 Open Theme Editor
-            </s-button>
-          </s-banner>
+          {/* App Embed Alert (hidden when embed is enabled) */}
+          {!isAppEmbedEnabled && (
+            <s-banner tone="caution" heading="Theme App Embed Required">
+              <s-paragraph>
+                Activate the StackUp App Embed in your theme so your widgets and discounts work on the storefront.
+              </s-paragraph>
+              <s-button
+                slot="secondary-actions"
+                href={appEmbedUrl || themeEditorUrl}
+                target="_blank"
+              >
+                Activate App Embed
+              </s-button>
+            </s-banner>
+          )}
+
+          {/* Top Banner / Theme Integration Alert (hidden when block is already added) */}
+          {!isBlockAdded && (
+            <s-banner tone="warning" heading="Widget block not added to theme">
+              <s-paragraph>
+                The &ldquo;Cart Goal Progress Bar&rdquo; block has not been added to your theme yet. Add it in the Theme Editor so customers can see your Cart Goal progress bar on the cart page.
+              </s-paragraph>
+              <s-button
+                slot="secondary-actions"
+                href={themeEditorUrl}
+                target="_blank"
+              >
+                Open Theme Editor
+              </s-button>
+            </s-banner>
+          )}
 
           {/* 1. CONTENT ACCORDION */}
           <s-section>
@@ -326,7 +382,7 @@ export default function CartGoalCustomize() {
 
             {expanded.content && (
               <>
-                <s-divider />
+                <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   <s-text-field
                     label="Widget Title / Heading (Use {widgettitle} variable)"
@@ -391,7 +447,7 @@ export default function CartGoalCustomize() {
 
             {expanded.styles && (
               <>
-                <s-divider />
+                <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   {/* Surface & Border Colors */}
                   <s-grid gridTemplateColumns="1fr 1fr" gap="base">
@@ -516,7 +572,7 @@ export default function CartGoalCustomize() {
 
             {expanded.display && (
               <>
-                <s-divider />
+                <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   <s-checkbox
                     label="Show widget title"

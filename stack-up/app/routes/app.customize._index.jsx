@@ -62,7 +62,6 @@ export default function Customization() {
   const navigate = useNavigate();
   const navigation = useNavigation();
 
-  const [activeFilter, setActiveFilter] = useState("all");
   const [navigatingId, setNavigatingId] = useState(null);
 
   const isNavigating = navigation.state === "loading";
@@ -138,17 +137,13 @@ export default function Customization() {
       title: "Mix & Match",
       badgeLabel: "Mix & Match",
       badgeTone: "magic",
-      description: "Customize box slots, tier badge styles, interactive progress bar colors, product card selectors, and 'Add Box to Cart' button styling.",
+      description: "Customize box slots, tier badge, interactive progress bar colors, product card selectors, and 'Add Box to Cart' button styling.",
       image: "/img6.png",
       alt: "Mix & Match Bundle Preview",
       activeOffers: counts.mixMatch,
       customizeUrl: "/app/customize/mix-match",
     },
   ];
-
-  const filteredWidgets = activeFilter === "all"
-    ? widgetItems
-    : widgetItems.filter((item) => item.filterCategory === activeFilter);
 
   const handleCustomizeClick = (item) => {
     setNavigatingId(item.id);
@@ -176,57 +171,19 @@ export default function Customization() {
         </s-box>
       )}
 
-      {/* Category Filter Pills using Polaris Buttons in an Inline Stack */}
+      {/* Title and Description */}
       <s-box paddingBlockEnd="base">
-        <s-stack direction="inline" gap="small" wrap>
-          <s-button
-            variant={activeFilter === "all" ? "primary" : "secondary"}
-            onClick={() => setActiveFilter("all")}
-          >
-            All Widgets
-          </s-button>
-          <s-button
-            variant={activeFilter === "paired" ? "primary" : "secondary"}
-            onClick={() => setActiveFilter("paired")}
-          >
-            Frequently Bought
-          </s-button>
-          <s-button
-            variant={activeFilter === "selected" ? "primary" : "secondary"}
-            onClick={() => setActiveFilter("selected")}
-          >
-            Product Add-ons
-          </s-button>
-          <s-button
-            variant={activeFilter === "volume" ? "primary" : "secondary"}
-            onClick={() => setActiveFilter("volume")}
-          >
-            Volume Discount
-          </s-button>
-          <s-button
-            variant={activeFilter === "bogo" ? "primary" : "secondary"}
-            onClick={() => setActiveFilter("bogo")}
-          >
-            BOGO & Buy X Get Y
-          </s-button>
-          <s-button
-            variant={activeFilter === "cart-goal" ? "primary" : "secondary"}
-            onClick={() => setActiveFilter("cart-goal")}
-          >
-            Cart Goal
-          </s-button>
-          <s-button
-            variant={activeFilter === "mix-match" ? "primary" : "secondary"}
-            onClick={() => setActiveFilter("mix-match")}
-          >
-            Mix & Match
-          </s-button>
+        <s-stack gap="small-500">
+          <s-heading>Customize Storefront Widgets</s-heading>
+          <s-paragraph color="subdued">
+            Personalize the colors, text, badges, and button behavior for each StackUp widget to match your store’s theme.
+          </s-paragraph>
         </s-stack>
       </s-box>
 
       {/* Polaris Web Component Grid for Widget Customization Cards */}
-      <s-grid gridTemplateColumns="repeat(auto-fit, minmax(340px, 1fr))" gap="base">
-        {filteredWidgets.map((item) => {
+      <s-grid gridTemplateColumns="repeat(auto-fit, minmax(250px, 1fr))" gap="base">
+        {widgetItems.map((item) => {
           const isThisLoading = navigatingId === item.id || (isNavigating && navigatingId === item.id);
           const isAnyDisabled = Boolean(navigatingId) || isNavigating;
 
@@ -289,7 +246,9 @@ export default function Customization() {
                 <s-stack gap="small">
                   <s-divider />
                   <s-stack direction="inline" justifyContent="space-between" alignItems="center">
-                    <s-badge tone={item.activeOffers > 0 ? "success" : "neutral"}>
+                    <s-badge tone={item.activeOffers > 0 ? "success" : "neutral"}
+                      icon={item.activeOffers > 0 ? "status-active" : ""}
+                    >
                       {item.activeOffers > 0
                         ? `${item.activeOffers} Active Offer${item.activeOffers === 1 ? "" : "s"}`
                         : "0 Active Offers"}
@@ -299,6 +258,7 @@ export default function Customization() {
                       loading={isThisLoading}
                       disabled={isAnyDisabled}
                       onClick={() => handleCustomizeClick(item)}
+                      icon="image-magic"
                     >
                       Customize Widget
                     </s-button>

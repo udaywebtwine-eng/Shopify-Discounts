@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from "react";
 import { useLoaderData, useActionData, useSubmit, useNavigation } from "react-router";
 import { useAppBridge, SaveBar } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
+import { checkAllThemeBlocksStatus } from "../utils/themeBlockStatus.server";
+import { syncAppStatusMetafield } from "../utils/appStatus.server";
 
 // Default settings used as fallback if merchant hasn't saved customizations yet
 const DEFAULT_SETTINGS = {
@@ -85,9 +87,23 @@ export const loader = async ({ request }) => {
     }`
     : `https://admin.shopify.com/store/${shopName}/themes/current/editor?context=apps`;
 
+  const [themeBlocksStatus, appStatusResult] = await Promise.all([
+    checkAllThemeBlocksStatus(admin, session.shop).catch(() => null),
+    syncAppStatusMetafield(admin).catch(() => null),
+  ]);
+  const isBlockAdded = Boolean(themeBlocksStatus?.paired?.isBlockAdded);
+  const blockDeepLinkUrl = themeBlocksStatus?.paired?.deepLinkUrl || "";
+  const isAppEmbedEnabled = Boolean(appStatusResult?.isAppEmbedEnabled);
+  const appEmbedUrl = activeThemeId && clientId
+    ? `https://admin.shopify.com/store/${shopName}/themes/${activeThemeId}/editor?context=apps&activateAppId=${encodeURIComponent(`${clientId}/app-embed`)}`
+    : `https://admin.shopify.com/store/${shopName}/themes/current/editor?context=apps`;
+
   return {
     settings: savedSettings || DEFAULT_SETTINGS,
-    themeEditorUrl,
+    themeEditorUrl: blockDeepLinkUrl || themeEditorUrl,
+    isBlockAdded,
+    isAppEmbedEnabled,
+    appEmbedUrl,
     shopName,
   };
 };
@@ -160,13 +176,15 @@ export const action = async ({ request }) => {
 };
 
 export default function PairedProductsCustomize() {
-  const { settings: initialSettings, themeEditorUrl } = useLoaderData();
+  const { settings: initialSettings, themeEditorUrl, isBlockAdded = false, isAppEmbedEnabled = true, appEmbedUrl = "" } = useLoaderData();
   const actionData = useActionData();
   const submit = useSubmit();
   const navigation = useNavigation();
   const shopify = useAppBridge();
 
-  const isSaving = navigation.state === "submitting";
+  const isSaving =
+    navigation.state === "submitting" ||
+    (navigation.state === "loading" && navigation.formMethod?.toLowerCase() === "post");
 
   // Form State
   const [content, setContent] = useState(initialSettings.content || DEFAULT_SETTINGS.content);
@@ -227,8 +245,13 @@ export default function PairedProductsCustomize() {
 
       {/* SaveBar from App Bridge */}
       <SaveBar id="customize-paired-widget-savebar" open={isDirty}>
-        <button variant="primary" onClick={handleSave} disabled={isSaving}>
-          {isSaving ? "Saving..." : "Save"}
+        <button
+          variant="primary"
+          onClick={handleSave}
+          disabled={isSaving}
+          loading={isSaving ? "" : undefined}
+        >
+          Save
         </button>
         <button onClick={handleDiscard} disabled={isSaving}>
           Discard
@@ -246,19 +269,37 @@ export default function PairedProductsCustomize() {
       >
         {/* ===================== LEFT COLUMN: CONTROLS ACCORDION ===================== */}
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 }}>
-          {/* Top Banner / Theme Integration Alert */}
-          <s-banner tone="info" heading="Storefront Theme Block">
-            <s-paragraph>
-              Customize how your Paired Product bundle looks on product pages. Changes apply to all active paired offers.
-            </s-paragraph>
-            <s-button
-              slot="secondary-actions"
-              href={themeEditorUrl}
-              target="_blank"
-            >
-              🚀 Open Theme Editor
-            </s-button>
-          </s-banner>
+          {/* App Embed Alert (hidden when embed is enabled) */}
+          {!isAppEmbedEnabled && (
+            <s-banner tone="caution" heading="Theme App Embed Required">
+              <s-paragraph>
+                Activate the StackUp App Embed in your theme so your widgets and discounts work on the storefront.
+              </s-paragraph>
+              <s-button
+                slot="secondary-actions"
+                href={appEmbedUrl || themeEditorUrl}
+                target="_blank"
+              >
+                Activate App Embed
+              </s-button>
+            </s-banner>
+          )}
+
+          {/* Top Banner / Theme Integration Alert (hidden when block is already added) */}
+          {!isBlockAdded && (
+            <s-banner tone="warning" heading="Widget block not added to theme">
+              <s-paragraph>
+                The &ldquo;StackUp Paired Bundle&rdquo; block has not been added to your theme yet. Add it in the Theme Editor so customers can see your paired bundles on product pages.
+              </s-paragraph>
+              <s-button
+                slot="secondary-actions"
+                href={themeEditorUrl}
+                target="_blank"
+              >
+                Open Theme Editor
+              </s-button>
+            </s-banner>
+          )}
 
           {/* 1. CONTENT ACCORDION */}
           <s-section>
@@ -287,7 +328,7 @@ export default function PairedProductsCustomize() {
 
             {expanded.content && (
               <>
-                <s-divider />
+                <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   <s-text-field
                     label="Widget Title / Heading (Use {widgettitle} variable)"
@@ -346,7 +387,7 @@ export default function PairedProductsCustomize() {
 
             {expanded.styles && (
               <>
-                <s-divider />
+                <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   {/* Surface & Border Colors */}
                   <s-grid gridTemplateColumns="1fr 1fr" gap="base">
@@ -461,7 +502,7 @@ export default function PairedProductsCustomize() {
 
             {expanded.display && (
               <>
-                <s-divider />
+                <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   <s-checkbox
                     label="Show widget title"

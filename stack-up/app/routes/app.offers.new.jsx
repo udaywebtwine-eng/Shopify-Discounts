@@ -121,33 +121,83 @@ export default function NewOfferSelect() {
         All Discounts
       </s-link>
 
-      <s-box paddingBlockEnd="large">
-        <s-heading tone="subdued">
-          Choose the type of discount campaign you want to create for your store.
-        </s-heading>
+      {/* Title and Description */}
+      <s-box paddingBlockEnd="base">
+        <s-stack gap="small-400">
+          <s-heading>Choose a Discount Campaign</s-heading>
+          <s-paragraph color="subdued">
+            Select the discount format you want to create. All StackUp offers apply automatically at checkout - no coupon codes required.
+          </s-paragraph>
+        </s-stack>
       </s-box>
 
-      <s-section padding="none">
-        <s-box padding="base">
-          <s-grid
-            gridTemplateColumns="repeat(auto-fit, minmax(280px, 1fr))"
-            gap="base"
-          >
-            {OFFER_TYPES.map((item) => {
-              const isCartGoalItem = item.type === "CART_GOAL";
-              const isCartGoalDisabled = isCartGoalItem && hasCartGoal;
-              const isLoading = selectedType === item.type;
 
-              return (
-                <s-box
-                  key={item.type}
-                  border="base"
-                  borderRadius="base"
-                  overflow="hidden"
-                  background="surface"
+      <s-box>
+        <s-grid
+          gridTemplateColumns="repeat(auto-fit, minmax(280px, 1fr))"
+          gap="base"
+        >
+          {OFFER_TYPES.map((item) => {
+            const isCartGoalItem = item.type === "CART_GOAL";
+            const isCartGoalDisabled = isCartGoalItem && hasCartGoal;
+            const isLoading = selectedType === item.type;
+
+            return (
+              <s-box
+                key={item.type}
+                border="base"
+                borderRadius="base"
+                overflow="hidden"
+                background="surface"
+              >
+                {/* Clickable Image Banner matching /app Recommended for you */}
+                <s-clickable
+                  onClick={() => {
+                    if (isCartGoalDisabled) {
+                      shopify.modal.show("cart-goal-limit-modal");
+                      return;
+                    }
+                    handleSelect(item.type, item.path);
+                  }}
+                  accessibilityLabel={`${item.title} offer`}
                 >
-                  {/* Clickable Image Banner matching /app Recommended for you */}
-                  <s-clickable
+                  <s-image
+                    aspectRatio="16/9"
+                    objectFit="contain"
+                    alt={item.title}
+                    src={item.image}
+                  />
+                </s-clickable>
+
+                <s-divider />
+
+                {/* Card Content & Action Button */}
+                <s-stack gap="base" padding="base" justifyContent="space-between">
+                  <s-stack gap="small-200">
+                    <div style={{ height: "28px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                      <s-heading size="small">{item.title}</s-heading>
+                      {isCartGoalItem && hasCartGoal && (
+                        <s-button
+                          variant="tertiary"
+                          tone="warning"
+                          size="small"
+                          onClick={() => shopify.modal.show("cart-goal-limit-modal")}
+                          accessibilityLabel="Active campaign limit reached"
+                          icon="alert-circle"
+                        />
+                      )}
+                    </div>
+                    <div style={{ minHeight: "56px" }}>
+                      <s-paragraph color="subdued">
+                        {item.description}
+                      </s-paragraph>
+                    </div>
+                  </s-stack>
+
+                  {/* Action Button */}
+                  <s-button
+                    variant={isCartGoalDisabled ? "secondary" : "primary"}
+                    inlineSize="fill"
                     onClick={() => {
                       if (isCartGoalDisabled) {
                         shopify.modal.show("cart-goal-limit-modal");
@@ -155,64 +205,19 @@ export default function NewOfferSelect() {
                       }
                       handleSelect(item.type, item.path);
                     }}
-                    accessibilityLabel={`${item.title} offer`}
+                    loading={isLoading ? true : undefined}
+                    disabled={isBusy ? true : undefined}
+                    icon="discount-add"
                   >
-                    <s-image
-                      aspectRatio="16/9"
-                      objectFit="contain"
-                      alt={item.title}
-                      src={item.image}
-                    />
-                  </s-clickable>
+                    {isCartGoalDisabled ? "Cart Goal Already Created" : item.buttonLabel}
+                  </s-button>
+                </s-stack>
+              </s-box>
+            );
+          })}
+        </s-grid>
+      </s-box>
 
-                  <s-divider />
-
-                  {/* Card Content & Action Button */}
-                  <s-stack gap="base" padding="base" justifyContent="space-between">
-                    <s-stack gap="small-200">
-                      <div style={{ height: "28px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                        <s-heading size="small">{item.title}</s-heading>
-                        {isCartGoalItem && hasCartGoal && (
-                          <s-button
-                            variant="tertiary"
-                            tone="warning"
-                            size="small"
-                            onClick={() => shopify.modal.show("cart-goal-limit-modal")}
-                            accessibilityLabel="Active campaign limit reached"
-                            icon="alert-circle"
-                          />
-                        )}
-                      </div>
-                      <div style={{ minHeight: "56px" }}>
-                        <s-paragraph color="subdued">
-                          {item.description}
-                        </s-paragraph>
-                      </div>
-                    </s-stack>
-
-                    {/* Action Button */}
-                    <s-button
-                      variant={isCartGoalDisabled ? "secondary" : "primary"}
-                      inlineSize="fill"
-                      onClick={() => {
-                        if (isCartGoalDisabled) {
-                          shopify.modal.show("cart-goal-limit-modal");
-                          return;
-                        }
-                        handleSelect(item.type, item.path);
-                      }}
-                      loading={isLoading ? true : undefined}
-                      disabled={isBusy ? true : undefined}
-                    >
-                      {isCartGoalDisabled ? "Cart Goal Already Created" : item.buttonLabel}
-                    </s-button>
-                  </s-stack>
-                </s-box>
-              );
-            })}
-          </s-grid>
-        </s-box>
-      </s-section>
 
       {/* Cart Goal Active Limit Modal */}
       {hasCartGoal && (

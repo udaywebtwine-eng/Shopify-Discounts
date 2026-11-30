@@ -57,6 +57,7 @@ export const DEFAULT_CART_GOAL_WIDGET_SETTINGS = {
     milestoneTextColor: "#6b7280",
   },
   display: {
+    showWidgetTitle: true,
     showInCartDrawer: true,
     showOnCartPage: true,
     showMilestoneIcons: true,

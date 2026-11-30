@@ -331,7 +331,7 @@ export default function Index() {
 
   return (
     <s-page heading="StackUp Bundles & Discounts">
-      <s-button
+      {/* <s-button
         slot="primary-action"
         variant="primary"
         onClick={() => navigate("/app/offers/new")}
@@ -349,7 +349,7 @@ export default function Index() {
         onClick={() => navigate("/app/analytics")}
       >
         View Analytics
-      </s-button>
+      </s-button> */}
 
 
 

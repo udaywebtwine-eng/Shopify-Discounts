@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from "react";
 import { useLoaderData, useActionData, useSubmit, useNavigation } from "react-router";
 import { useAppBridge, SaveBar } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
+import { checkAllThemeBlocksStatus } from "../utils/themeBlockStatus.server";
+import { syncAppStatusMetafield } from "../utils/appStatus.server";
 import SelectedWidgetPreview from "./components/Preview/SelectedWidgetPreview";
 
 // Default settings used as fallback if merchant hasn't saved customizations yet
@@ -84,9 +86,23 @@ export const loader = async ({ request }) => {
       }`
     : `https://admin.shopify.com/store/${shopName}/themes/current/editor?context=apps`;
 
+  const [themeBlocksStatus, appStatusResult] = await Promise.all([
+    checkAllThemeBlocksStatus(admin, session.shop).catch(() => null),
+    syncAppStatusMetafield(admin).catch(() => null),
+  ]);
+  const isBlockAdded = Boolean(themeBlocksStatus?.selected?.isBlockAdded);
+  const blockDeepLinkUrl = themeBlocksStatus?.selected?.deepLinkUrl || "";
+  const isAppEmbedEnabled = Boolean(appStatusResult?.isAppEmbedEnabled);
+  const appEmbedUrl = activeThemeId && clientId
+    ? `https://admin.shopify.com/store/${shopName}/themes/${activeThemeId}/editor?context=apps&activateAppId=${encodeURIComponent(`${clientId}/app-embed`)}`
+    : `https://admin.shopify.com/store/${shopName}/themes/current/editor?context=apps`;
+
   return {
     settings: savedSettings || DEFAULT_SETTINGS,
-    themeEditorUrl,
+    themeEditorUrl: blockDeepLinkUrl || themeEditorUrl,
+    isBlockAdded,
+    isAppEmbedEnabled,
+    appEmbedUrl,
     shopName,
   };
 };
@@ -159,13 +175,15 @@ export const action = async ({ request }) => {
 };
 
 export default function SelectedProductsCustomize() {
-  const { settings: initialSettings, themeEditorUrl } = useLoaderData();
+  const { settings: initialSettings, themeEditorUrl, isBlockAdded = false, isAppEmbedEnabled = true, appEmbedUrl = "" } = useLoaderData();
   const actionData = useActionData();
   const submit = useSubmit();
   const navigation = useNavigation();
   const shopify = useAppBridge();
 
-  const isSaving = navigation.state === "submitting";
+  const isSaving =
+    navigation.state === "submitting" ||
+    (navigation.state === "loading" && navigation.formMethod?.toLowerCase() === "post");
 
   // Form State
   const [content, setContent] = useState(initialSettings.content || DEFAULT_SETTINGS.content);
@@ -226,8 +244,13 @@ export default function SelectedProductsCustomize() {
 
       {/* SaveBar from App Bridge */}
       <SaveBar id="customize-selected-widget-savebar" open={isDirty}>
-        <button variant="primary" onClick={handleSave} disabled={isSaving}>
-          {isSaving ? "Saving..." : "Save"}
+        <button
+          variant="primary"
+          onClick={handleSave}
+          disabled={isSaving}
+          loading={isSaving ? "" : undefined}
+        >
+          Save
         </button>
         <button onClick={handleDiscard} disabled={isSaving}>
           Discard
@@ -245,48 +268,57 @@ export default function SelectedProductsCustomize() {
       >
         {/* ===================== LEFT COLUMN: CONTROLS ACCORDION ===================== */}
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 }}>
-          {/* Top Banner / Theme Integration Alert */}
-          <s-banner tone="info" heading="Storefront Theme Block">
-            <s-paragraph>
-              Customize how your Special Add-Ons widget appears on product pages. These settings automatically apply to all active Selected Product offers.
-            </s-paragraph>
-            <s-button
-              slot="secondary-actions"
-              href={themeEditorUrl}
-              target="_blank"
-            >
-              🚀 Open Theme Editor
-            </s-button>
-          </s-banner>
+          {/* App Embed Alert (hidden when embed is enabled) */}
+          {!isAppEmbedEnabled && (
+            <s-banner tone="caution" heading="Theme App Embed Required">
+              <s-paragraph>
+                Activate the StackUp App Embed in your theme so your widgets and discounts work on the storefront.
+              </s-paragraph>
+              <s-button
+                slot="secondary-actions"
+                href={appEmbedUrl || themeEditorUrl}
+                target="_blank"
+              >
+                Activate App Embed
+              </s-button>
+            </s-banner>
+          )}
+
+          {/* Top Banner / Theme Integration Alert (hidden when block is already added) */}
+          {!isBlockAdded && (
+            <s-banner tone="warning" heading="Widget block not added to theme">
+              <s-paragraph>
+                The &ldquo;StackUp Special Add-Ons&rdquo; block has not been added to your theme yet. Add it in the Theme Editor so customers can see your add-on offers on product pages.
+              </s-paragraph>
+              <s-button
+                slot="secondary-actions"
+                href={themeEditorUrl}
+                target="_blank"
+              >
+                Open Theme Editor
+              </s-button>
+            </s-banner>
+          )}
 
           {/* 1. CONTENT ACCORDION */}
           <s-section>
-            <s-grid
-              gridTemplateColumns="1fr auto"
-              gap="base"
-              alignItems="center"
+            <s-clickable
+              inlineSize="fill"
+              accessibilityLabel="Toggle Content section"
               onClick={() => setExpanded((prev) => ({ ...prev, content: !prev.content }))}
-              style={{ cursor: "pointer", userSelect: "none" }}
             >
-              <s-stack direction="inline" gap="small-200" alignItems="center">
-                <s-icon type="note" size="small" />
-                <s-heading size="small">Content</s-heading>
+              <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
+                <s-stack direction="inline" gap="small-200" alignItems="center">
+                  <s-icon type="note" size="small" />
+                  <s-heading size="small">Content</s-heading>
+                </s-stack>
+                <s-icon type={expanded.content ? "chevron-up" : "chevron-down"} size="small" />
               </s-stack>
-              <s-button
-                accessibilityLabel="Toggle Content section"
-                variant="tertiary"
-                tone="neutral"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setExpanded((prev) => ({ ...prev, content: !prev.content }));
-                }}
-                icon={expanded.content ? "chevron-up" : "chevron-down"}
-              />
-            </s-grid>
+            </s-clickable>
 
             {expanded.content && (
               <>
-                <s-divider />
+                <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   <s-text-field
                     label="Widget Title / Heading (Use {widgettitle} variable)"
@@ -320,32 +352,23 @@ export default function SelectedProductsCustomize() {
 
           {/* 2. STYLES ACCORDION */}
           <s-section>
-            <s-grid
-              gridTemplateColumns="1fr auto"
-              gap="base"
-              alignItems="center"
+            <s-clickable
+              inlineSize="fill"
+              accessibilityLabel="Toggle Styles section"
               onClick={() => setExpanded((prev) => ({ ...prev, styles: !prev.styles }))}
-              style={{ cursor: "pointer", userSelect: "none" }}
             >
-              <s-stack direction="inline" gap="small-200" alignItems="center">
-                <s-icon type="color" size="small" />
-                <s-heading size="small">Styles & Colors</s-heading>
+              <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
+                <s-stack direction="inline" gap="small-200" alignItems="center">
+                  <s-icon type="color" size="small" />
+                  <s-heading size="small">Styles &amp; Colors</s-heading>
+                </s-stack>
+                <s-icon type={expanded.styles ? "chevron-up" : "chevron-down"} size="small" />
               </s-stack>
-              <s-button
-                accessibilityLabel="Toggle Styles section"
-                variant="tertiary"
-                tone="neutral"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setExpanded((prev) => ({ ...prev, styles: !prev.styles }));
-                }}
-                icon={expanded.styles ? "chevron-up" : "chevron-down"}
-              />
-            </s-grid>
+            </s-clickable>
 
             {expanded.styles && (
               <>
-                <s-divider />
+                <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   {/* Surface & Border Colors */}
                   <s-grid gridTemplateColumns="1fr 1fr" gap="base">
@@ -435,32 +458,23 @@ export default function SelectedProductsCustomize() {
 
           {/* 3. DISPLAY SETTINGS (VISIBILITY TOGGLES) */}
           <s-section>
-            <s-grid
-              gridTemplateColumns="1fr auto"
-              gap="base"
-              alignItems="center"
+            <s-clickable
+              inlineSize="fill"
+              accessibilityLabel="Toggle Display section"
               onClick={() => setExpanded((prev) => ({ ...prev, display: !prev.display }))}
-              style={{ cursor: "pointer", userSelect: "none" }}
             >
-              <s-stack direction="inline" gap="small-200" alignItems="center">
-                <s-icon type="dns-settings" size="small" />
-                <s-heading size="small">Display Settings</s-heading>
+              <s-stack direction="inline" justifyContent="space-between" alignItems="center" gap="base">
+                <s-stack direction="inline" gap="small-200" alignItems="center">
+                  <s-icon type="dns-settings" size="small" />
+                  <s-heading size="small">Display Settings</s-heading>
+                </s-stack>
+                <s-icon type={expanded.display ? "chevron-up" : "chevron-down"} size="small" />
               </s-stack>
-              <s-button
-                accessibilityLabel="Toggle Display section"
-                variant="tertiary"
-                tone="neutral"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setExpanded((prev) => ({ ...prev, display: !prev.display }));
-                }}
-                icon={expanded.display ? "chevron-up" : "chevron-down"}
-              />
-            </s-grid>
+            </s-clickable>
 
             {expanded.display && (
               <>
-                <s-divider />
+                <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   <s-checkbox
                     label="Show widget title"
