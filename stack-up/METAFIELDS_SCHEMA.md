@@ -40,10 +40,13 @@ All product-specific promotional rules are saved directly on the participating P
 | **Selected Products / Add-ons** | Product | `stack_up` | `selected_offers` | `json` | ~280 B | `selected-products-discount` function & `selected-products.liquid` |
 | **Paired Bundles** | Product | `stack_up` | `paired_bundle` | `json` | ~260 B | `paired-products-discount` function & `paired-products.liquid` |
 | **BOGO & Buy X Get Y** | Product | `stack_up` | `bogo_offer` | `json` | ~220 B | `bogo-discount` function & `bogo-widget.liquid` |
+| **Product / Flash Sale Discount (Shard)** | Product | `stack_up` | `product_discount` | `json` | ~180 B | `product-discount` function & `app-embed.liquid` / `product-discount.js` |
+| **Product / Flash Sale Offers (Storewide / Bar)** | Shop | `stack_up` | `product_discount_offers` | `json` | ~150 B/offer | `product-discount` function & `app-embed.liquid` / `product-discount.js` |
 | **Volume Widget Settings** | Shop | `stack_up` | `volume_widget_settings` | `json` | ~450 B | `volume-discount.liquid` & Admin Customize |
 | **Selected Widget Settings** | Shop | `stack_up` | `selected_widget_settings` | `json` | ~450 B | `selected-products.liquid` & Admin Customize |
 | **Paired Widget Settings** | Shop | `stack_up` | `paired_widget_settings` | `json` | ~450 B | `paired-products.liquid` & Admin Customize |
 | **BOGO Widget Settings** | Shop | `stack_up` | `bogo_widget_settings` | `json` | ~450 B | `bogo-widget.liquid` & Admin Customize |
+| **Product Discount Widget Settings** | Shop | `stack_up` | `product_discount_widget_settings` | `json` | ~450 B | `app-embed.liquid`, `product-discount.js` & Admin Customize |
 | **Global App Status** | Shop | `stack_up` | `stack_up_app_enabled` | `boolean` / `single_line_text_field` | ~5 B | All 4 functions & Theme App Embed |
 | **Master Discount Node** | Discount | `$app:discount` | `function_configuration` | `json` | ~30 B | Shopify Functions (Node Filter) |
 
@@ -667,7 +670,34 @@ To ensure consistency across the entire codebase and prevent confusion for futur
 
 ---
 
-## 8. Summary Checklist for Developers & QA
+## 8. Product / Flash Sale Discount
+
+* **Product Shard**: `product.metafields.stack_up.product_discount` (`json`, ~180 bytes per targeted product for `PRODUCTS` / `COLLECTIONS` offers)
+* **Shop Storewide / Announcement Bar**: `shop.metafields.stack_up.product_discount_offers` (`json`, compact `ALL` offers and `barOnly: true` announcement-bar entries — no product ID lists or `productHandles`)
+* **Widget Design Settings**: `shop.metafields.stack_up.product_discount_widget_settings` (`json`, announcement bar & sale badge styling)
+* **Read by**: `product-discount` Shopify Function (`cart_lines_discounts_generate_run.js`), `app-embed.liquid`, and `product-discount.js`
+
+### Compact Keys (`product_discount` & `product_discount_offers`)
+
+| Short Key | Full Property Name | Type | Purpose / Description |
+| :--- | :--- | :--- | :--- |
+| **`id`** | `numericId` | `String` | Offer numeric ID (`/app/offers/product-discount/edit/:id`). |
+| **`t`** | `title` | `String` | Checkout discount title (omitted on `barOnly` entries). |
+| **`dt`** | `discountType` | `"P"` \| `"F"` | `"P"` = Percentage, `"F"` = Fixed amount. |
+| **`dv`** | `discountValue` | `Number` | Discount percentage (`1-100`) or fixed amount. |
+| **`mc`** | `maxCap` | `Number` | Optional maximum discount cap (store currency). |
+| **`apTo`** | `applyTo` | `"ALL"` | Present on storewide shop entries (`ALL`). |
+| **`ex`** | `excludedProductIds` | `String[]` | Numeric product IDs excluded from an `ALL` offer. |
+| **`ab`** | `showAnnouncementBar` | `Boolean` | Whether the storefront announcement bar is enabled. |
+| **`ap`** | `announcementPages` | `"ALL"` \| `"TARGET"` | Announcement bar visibility scope. |
+| **`at`** | `announcementText` | `String` | Announcement bar message (supports `{discount}`). |
+| **`ch`** | `collectionHandles` | `String[]` | Collection handles for `COLLECTIONS` + `TARGET` bar entries. |
+| **`s` / `e`** | `startsAt` / `endsAt` | `ISO String` | Optional schedule start/end timestamps. |
+| **`barOnly`** | `barOnly` | `Boolean` | When `true`, used only for storefront announcement bar (ignored at checkout & product badges). |
+
+---
+
+## 9. Summary Checklist for Developers & QA
 
 1. **When testing in Shopify GraphiQL**:
    - Replace `YOUR_PRODUCT_ID` with a real product numeric GID (e.g. `gid://shopify/Product/8923482348`).

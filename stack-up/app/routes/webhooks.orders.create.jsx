@@ -94,6 +94,9 @@ export const action = async ({ request }) => {
     t.includes("box") ||
     t.includes("bundle")
   );
+  const hasMasterProductDiscount = appliedTitles.some((t) =>
+    (t.includes("stackup") || t.includes("stack-up")) && t.includes("product discount")
+  );
 
   const matchedOffers = [];
 
@@ -111,6 +114,23 @@ export const action = async ({ request }) => {
     if (off.type === "CART_GOAL") {
       // Cart Goal is a cart-level storewide spend threshold offer. All products are eligible.
       hasMatchingProduct = true;
+    } else if (off.type === "PRODUCT_DISCOUNT") {
+      try {
+        const cfg = typeof off.configuration === "string" ? JSON.parse(off.configuration) : (off.configuration || {});
+        const applyTo = String(cfg.applyTo || "ALL").toUpperCase();
+        if (applyTo === "ALL" || applyTo === "COLLECTIONS") {
+          hasMatchingProduct = true;
+        } else if (offerProductIds.size > 0) {
+          for (const pid of offerProductIds) {
+            if (orderProductIds.has(pid)) {
+              hasMatchingProduct = true;
+              break;
+            }
+          }
+        }
+      } catch {
+        hasMatchingProduct = true;
+      }
     } else if (off.type === "MIX_MATCH") {
       // For Mix & Match, check bundle line item property, applied discount, or matching products
       const hasBundleProp = orderLines.some((item) =>
@@ -151,7 +171,9 @@ export const action = async ({ request }) => {
     try {
       const cfg = typeof off.configuration === "string" ? JSON.parse(off.configuration) : off.configuration;
       widgetTitle = (cfg?.widgetTitle || "").toLowerCase().trim();
-    } catch {}
+    } catch {
+      widgetTitle = "";
+    }
 
     const titleMatches = Boolean(
       (title && (appliedTitles.some((t) => t === title || t.includes(title)) || appliedCodes.includes(title))) ||
@@ -172,6 +194,8 @@ export const action = async ({ request }) => {
     } else if (off.type === "MIX_MATCH" && (hasMasterMixMatch || titleMatches)) {
       isMatched = true;
     } else if (off.type === "CART_GOAL" && (hasMasterCartGoal || titleMatches)) {
+      isMatched = true;
+    } else if (off.type === "PRODUCT_DISCOUNT" && (hasMasterProductDiscount || titleMatches)) {
       isMatched = true;
     }
 
@@ -257,9 +281,11 @@ export const action = async ({ request }) => {
             matchedAppIndices.add(idx);
           } else if (off.type === "VOLUME" && (t.includes("volume") || t.includes("quantity") || t.includes("buy more"))) {
             matchedAppIndices.add(idx);
-          } else if (off.type === "BOGO" && (t.includes("bogo") || t.includes("buy x") || t.includes("buy 1"))) {
+          } else if (off.type === "BOGO" && (t.includes("bogo") || t.includes("buy x") || t.includes("buy 1") || (t.includes("buy") && t.includes("get")))) {
             matchedAppIndices.add(idx);
           } else if (off.type === "MIX_MATCH" && (t.includes("mix") || t.includes("box"))) {
+            matchedAppIndices.add(idx);
+          } else if (off.type === "PRODUCT_DISCOUNT" && t.includes("product discount")) {
             matchedAppIndices.add(idx);
           }
         });

@@ -283,6 +283,8 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                         paginatedOffers.map((offer, index) => {
                             const isMixMatch =
                                 offer.discountType === "Mix & Match" || offer.type === "MIX_MATCH";
+                            const isProductDiscount =
+                                offer.discountType === "Product Discount" || offer.type === "PRODUCT_DISCOUNT";
                             const isBogo =
                                 offer.discountType === "BOGO & Buy X Get Y" ||
                                 offer.discountType === "BOGO" ||
@@ -298,6 +300,8 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                             const editUrl =
                                 isMixMatch
                                     ? `/app/offers/mix-match/edit/${offer.numericId}`
+                                    : isProductDiscount
+                                    ? `/app/offers/product-discount/edit/${offer.numericId}`
                                     : isSelected
                                     ? `/app/offers/selected/edit/${offer.numericId}`
                                     : isVolume

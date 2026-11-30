@@ -9,6 +9,7 @@ import { syncAllActiveSelectedOffersToShopMetafield } from "../utils/selectedOff
 import { syncAllActiveVolumeOffersToShopMetafield } from "../utils/volumeMetafields.server";
 import { syncAllActiveBogoOffersToShopMetafield } from "../utils/bogoMetafields.server";
 import { syncAllActiveCartGoalOffersToShopMetafield } from "../utils/cartGoalMetafields.server";
+import { syncAllActiveProductDiscountOffersToShopMetafield } from "../utils/productDiscountMetafields.server";
 import {
   ensureMasterDiscounts,
   cleanupLegacyDiscounts,
@@ -85,14 +86,16 @@ export const loader = async ({ request }) => {
       db.offer.count({ where: { shop: session.shop, type: "BOGO", status: "ACTIVE" } }),
       db.offer.count({ where: { shop: session.shop, type: "CART_GOAL", status: "ACTIVE" } }),
       db.offer.count({ where: { shop: session.shop, type: "MIX_MATCH", status: "ACTIVE" } }),
-    ]).then(([paired, selected, volume, bogo, cartGoal, mixMatch]) => ({
+      db.offer.count({ where: { shop: session.shop, type: "PRODUCT_DISCOUNT", status: "ACTIVE" } }),
+    ]).then(([paired, selected, volume, bogo, cartGoal, mixMatch, productDiscount]) => ({
       paired,
       selected,
       volume,
       bogo,
       cartGoal,
       mixMatch,
-      total: paired + selected + volume + bogo + cartGoal + mixMatch,
+      productDiscount,
+      total: paired + selected + volume + bogo + cartGoal + mixMatch + productDiscount,
     })).catch((e) => {
       console.warn("Could not load counts:", e);
       return { paired: 0, selected: 0, volume: 0, bogo: 0, cartGoal: 0, total: 0 };
@@ -136,6 +139,7 @@ export const loader = async ({ request }) => {
     syncAllActiveVolumeOffersToShopMetafield(admin).catch((e) => console.warn("Failed to sync volume offers:", e)),
     syncAllActiveBogoOffersToShopMetafield(admin).catch((e) => console.warn("Failed to sync bogo offers:", e)),
     syncAllActiveCartGoalOffersToShopMetafield(admin).catch((e) => console.warn("Failed to sync cart goal offers:", e)),
+    syncAllActiveProductDiscountOffersToShopMetafield(admin).catch((e) => console.warn("Failed to sync product discount offers:", e)),
     cleanupLegacyDiscounts(admin).catch((e) => console.warn("Failed to cleanup legacy discounts:", e)),
   ]).catch(() => { });
 
@@ -266,6 +270,7 @@ export default function Index() {
       BOGO: "bogo",
       CART_GOAL: "cart-goal",
       MIX_MATCH: "mix-match",
+      PRODUCT_DISCOUNT: "product-discount",
     };
     const route = typeRouteMap[offer.type] || "paired";
     return `/app/offers/${route}/edit/${offer.id}`;
@@ -285,6 +290,8 @@ export default function Index() {
         return { label: "Cart Goal", tone: "success" };
       case "MIX_MATCH":
         return { label: "Mix & Match", tone: "warning" };
+      case "PRODUCT_DISCOUNT":
+        return { label: "Product Discount", tone: "info" };
       default:
         return { label: type, tone: "neutral" };
     }

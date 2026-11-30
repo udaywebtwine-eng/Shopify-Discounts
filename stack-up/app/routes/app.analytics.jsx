@@ -203,6 +203,11 @@ export const loader = async ({ request }) => {
                 const targets = cfg.targetProducts || [];
                 return { p1: eligible, p2: targets, all: [...eligible, ...targets] };
             }
+            if (off.type === "PRODUCT_DISCOUNT") {
+                const cfg = typeof off.configuration === "string" ? JSON.parse(off.configuration) : (off.configuration || {});
+                const prods = Array.isArray(cfg.products) ? cfg.products : [];
+                return { p1: prods, p2: [], all: prods };
+            }
             if (off.type === "PAIRED" || off.type === "BOGO") {
                 const p1 = JSON.parse(off.mainProducts || "[]");
                 const p2 = JSON.parse(off.subProducts || "[]");
@@ -268,6 +273,7 @@ export const loader = async ({ request }) => {
         else if (off.type === "BOGO") discountType = "BOGO & Buy X Get Y";
         else if (off.type === "CART_GOAL") discountType = "Cart Goal";
         else if (off.type === "MIX_MATCH") discountType = "Mix & Match";
+        else if (off.type === "PRODUCT_DISCOUNT") discountType = "Product Discount";
 
         const prods = getOfferProductsList(off);
 

@@ -24,15 +24,16 @@ export const loader = async ({ request }) => {
   }
 
   // 2. Count active offers per type
-  let counts = { paired: 0, selected: 0, volume: 0, bogo: 0, cartGoal: 0, mixMatch: 0, total: 0 };
+  let counts = { paired: 0, selected: 0, volume: 0, bogo: 0, cartGoal: 0, mixMatch: 0, productDiscount: 0, total: 0 };
   try {
-    const [pairedCount, selectedCount, volumeCount, bogoCount, cartGoalCount, mixMatchCount] = await Promise.all([
+    const [pairedCount, selectedCount, volumeCount, bogoCount, cartGoalCount, mixMatchCount, productDiscountCount] = await Promise.all([
       db.offer.count({ where: { shop: session.shop, type: "PAIRED", status: "ACTIVE" } }),
       db.offer.count({ where: { shop: session.shop, type: "SELECTED", status: "ACTIVE" } }),
       db.offer.count({ where: { shop: session.shop, type: "VOLUME", status: "ACTIVE" } }),
       db.offer.count({ where: { shop: session.shop, type: "BOGO", status: "ACTIVE" } }),
       db.offer.count({ where: { shop: session.shop, type: "CART_GOAL", status: "ACTIVE" } }),
       db.offer.count({ where: { shop: session.shop, type: "MIX_MATCH", status: "ACTIVE" } }),
+      db.offer.count({ where: { shop: session.shop, type: "PRODUCT_DISCOUNT", status: "ACTIVE" } }),
     ]);
 
     counts = {
@@ -42,7 +43,8 @@ export const loader = async ({ request }) => {
       bogo: bogoCount,
       cartGoal: cartGoalCount,
       mixMatch: mixMatchCount,
-      total: pairedCount + selectedCount + volumeCount + bogoCount + cartGoalCount + mixMatchCount,
+      productDiscount: productDiscountCount,
+      total: pairedCount + selectedCount + volumeCount + bogoCount + cartGoalCount + mixMatchCount + productDiscountCount,
     };
   } catch (dbErr) {
     console.error("[Customization] DB count error:", dbErr);
@@ -142,6 +144,18 @@ export default function Customization() {
       alt: "Mix & Match Bundle Preview",
       activeOffers: counts.mixMatch,
       customizeUrl: "/app/customize/mix-match",
+    },
+    {
+      id: "product-discount",
+      filterCategory: "product-discount",
+      title: "Product / Flash Sale Discount",
+      badgeLabel: "Product Discount",
+      badgeTone: "info",
+      description: "Customize the storefront flash sale announcement bar, countdown timer, and product page sale badge & strikethrough pricing.",
+      image: "/img3.png",
+      alt: "Product Discount Preview",
+      activeOffers: counts.productDiscount,
+      customizeUrl: "/app/customize/product-discount",
     },
   ];
 

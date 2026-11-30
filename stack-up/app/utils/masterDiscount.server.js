@@ -17,6 +17,7 @@ export const MASTER_BOGO_TITLE = "StackUp BOGO & Buy X Get Y (Do Not Delete)";
 export const MASTER_CART_GOAL_TITLE = "StackUp Cart Goal (Do Not Delete)";
 export const MASTER_CART_GOAL_SHIPPING_TITLE = "StackUp Cart Goal Free Shipping (Do Not Delete)";
 export const MASTER_MIX_MATCH_TITLE = "StackUp Mix & Match (Do Not Delete)";
+export const MASTER_PRODUCT_DISCOUNT_TITLE = "StackUp Product Discount (Do Not Delete)";
 
 /**
  * Queries all Shopify Functions installed in the store to find function IDs.
@@ -76,6 +77,14 @@ export async function getInstalledFunctionIds(admin) {
         fn.id?.toLowerCase().includes("mix-match") ||
         fn.id?.toLowerCase().includes("mix_match")
     );
+    const productDiscountFn = functions.find(
+      (fn) =>
+        fn.title?.toLowerCase().includes("product-discount") ||
+        fn.title?.toLowerCase().includes("product_discount") ||
+        fn.title?.toLowerCase().includes("product discount") ||
+        fn.id?.toLowerCase().includes("product-discount") ||
+        fn.id?.toLowerCase().includes("product_discount")
+    );
 
     return {
       selectedFunctionId: selectedFn?.id || null,
@@ -84,10 +93,11 @@ export async function getInstalledFunctionIds(admin) {
       bogoFunctionId: bogoFn?.id || null,
       cartGoalFunctionId: cartGoalFn?.id || null,
       mixMatchFunctionId: mixMatchFn?.id || null,
+      productDiscountFunctionId: productDiscountFn?.id || null,
     };
   } catch (err) {
     console.error("[MasterDiscount] Error querying shopifyFunctions:", err);
-    return { selectedFunctionId: null, pairedFunctionId: null, volumeFunctionId: null, bogoFunctionId: null, cartGoalFunctionId: null, mixMatchFunctionId: null };
+    return { selectedFunctionId: null, pairedFunctionId: null, volumeFunctionId: null, bogoFunctionId: null, cartGoalFunctionId: null, mixMatchFunctionId: null, productDiscountFunctionId: null };
   }
 }
 
@@ -132,6 +142,7 @@ export async function getMasterDiscountsStatus(admin) {
     let cartGoalMaster = null;
     let cartGoalShippingMaster = null;
     let mixMatchMaster = null;
+    let productDiscountMaster = null;
 
     for (const node of nodes) {
       const disc = node.discount;
@@ -231,13 +242,26 @@ export async function getMasterDiscountsStatus(admin) {
             shippingDiscounts: true,
           },
         };
+      } else if (titleLower.includes("stackup product discount") || disc.title === MASTER_PRODUCT_DISCOUNT_TITLE) {
+        productDiscountMaster = {
+          nodeId: node.id,
+          numericId: node.id.split("/").pop(),
+          title: disc.title,
+          status: disc.status,
+          discountClasses: classes,
+          combinesWith: disc.combinesWith || {
+            orderDiscounts: true,
+            productDiscounts: false,
+            shippingDiscounts: true,
+          },
+        };
       }
     }
 
-    return { selectedMaster, pairedMaster, volumeMaster, bogoMaster, cartGoalMaster, cartGoalShippingMaster, mixMatchMaster };
+    return { selectedMaster, pairedMaster, volumeMaster, bogoMaster, cartGoalMaster, cartGoalShippingMaster, mixMatchMaster, productDiscountMaster };
   } catch (err) {
     console.error("[MasterDiscount] Error querying master discount nodes:", err);
-    return { selectedMaster: null, pairedMaster: null, volumeMaster: null, bogoMaster: null, cartGoalMaster: null, cartGoalShippingMaster: null, mixMatchMaster: null };
+    return { selectedMaster: null, pairedMaster: null, volumeMaster: null, bogoMaster: null, cartGoalMaster: null, cartGoalShippingMaster: null, mixMatchMaster: null, productDiscountMaster: null };
   }
 }
 
@@ -576,12 +600,67 @@ export async function createMasterMixMatchDiscount(admin, functionId, combinatio
 }
 
 /**
+ * Creates the Master Automatic Discount in Shopify for Product / Flash Sale Discounts.
+ */
+export async function createMasterProductDiscount(admin, functionId, combinations = {}) {
+  const mutation = `#graphql
+    mutation CreateMasterProductDiscount($automaticAppDiscount: DiscountAutomaticAppInput!) {
+      discountAutomaticAppCreate(automaticAppDiscount: $automaticAppDiscount) {
+        automaticAppDiscount {
+          discountId
+          title
+          status
+        }
+        userErrors {
+          field
+          message
+        }
+      }
+    }
+  `;
+
+  const variables = {
+    automaticAppDiscount: {
+      title: MASTER_PRODUCT_DISCOUNT_TITLE,
+      functionId,
+      startsAt: new Date().toISOString(),
+      discountClasses: ["PRODUCT"],
+      combinesWith: {
+        orderDiscounts: combinations.orderDiscounts !== false,
+        productDiscounts: Boolean(combinations.productDiscounts),
+        shippingDiscounts: combinations.shippingDiscounts !== false,
+      },
+      metafields: [
+        {
+          namespace: "$app:discount",
+          key: "function_configuration",
+          type: "json",
+          value: JSON.stringify({ isMaster: true }),
+        },
+      ],
+    },
+  };
+
+  const res = await admin.graphql(mutation, { variables });
+  const json = await res.json();
+  const userErrors = json.data?.discountAutomaticAppCreate?.userErrors || [];
+  if (userErrors.length > 0) {
+    console.error("[MasterDiscount] Error creating Product Discount master discount:", userErrors);
+    throw new Error(userErrors.map((e) => e.message).join(", "));
+  }
+
+  const created = json.data?.discountAutomaticAppCreate?.automaticAppDiscount;
+  console.log("[MasterDiscount] Successfully created Product Discount Master Discount:", created?.discountId);
+  return created;
+}
+
+/**
  * Ensures all Master Discounts exist in Shopify Admin.
  * Recreates them automatically if missing.
  */
 export async function ensureMasterDiscounts(admin, options = {}) {
-  let { selectedMaster, pairedMaster, volumeMaster, bogoMaster, cartGoalMaster, cartGoalShippingMaster, mixMatchMaster } = await getMasterDiscountsStatus(admin);
-  const { selectedFunctionId, pairedFunctionId, volumeFunctionId, bogoFunctionId, cartGoalFunctionId, mixMatchFunctionId } = await getInstalledFunctionIds(admin);
+  let { selectedMaster, pairedMaster, volumeMaster, bogoMaster, cartGoalMaster, cartGoalShippingMaster, mixMatchMaster, productDiscountMaster } = await getMasterDiscountsStatus(admin);
+  const { selectedFunctionId, pairedFunctionId, volumeFunctionId, bogoFunctionId, cartGoalFunctionId, mixMatchFunctionId, productDiscountFunctionId } = await getInstalledFunctionIds(admin);
 
   let updatedSelected = selectedMaster;
   let updatedPaired = pairedMaster;
@@ -589,6 +668,7 @@ export async function ensureMasterDiscounts(admin, options = {}) {
   let updatedBogo = bogoMaster;
   let updatedCartGoal = cartGoalMaster;
   let updatedMixMatch = mixMatchMaster;
+  let updatedProductDiscount = productDiscountMaster;
 
   if (!selectedMaster && selectedFunctionId) {
     console.log("[MasterDiscount] Selected master discount missing in Shopify. Creating now...");
@@ -899,6 +979,50 @@ export async function ensureMasterDiscounts(admin, options = {}) {
     }
   }
 
+  if (!updatedProductDiscount && productDiscountFunctionId) {
+    console.log("[MasterDiscount] Product Discount master discount missing in Shopify. Creating now...");
+    try {
+      const created = await createMasterProductDiscount(admin, productDiscountFunctionId, options.productDiscountCombinations);
+      if (created) {
+        updatedProductDiscount = {
+          nodeId: created.discountId,
+          numericId: created.discountId.split("/").pop(),
+          title: created.title,
+          status: created.status,
+          discountClasses: ["PRODUCT"],
+          combinesWith: {
+            orderDiscounts: true,
+            productDiscounts: false,
+            shippingDiscounts: true,
+          },
+        };
+      }
+    } catch (e) {
+      console.warn("[MasterDiscount] Could not auto-create Product Discount master discount:", e.message);
+    }
+  } else if (updatedProductDiscount && updatedProductDiscount.status !== "ACTIVE" && updatedProductDiscount.nodeId) {
+    try {
+      await admin.graphql(
+        `#graphql
+        mutation ReactivateProductDiscountMaster($id: ID!) {
+          discountAutomaticActivate(id: $id) {
+            automaticDiscountNode {
+              id
+            }
+            userErrors {
+              message
+            }
+          }
+        }`,
+        { variables: { id: updatedProductDiscount.nodeId } }
+      );
+      if (updatedProductDiscount) updatedProductDiscount.status = "ACTIVE";
+      console.log("[MasterDiscount] Automatically reactivated Product Discount Master Discount:", updatedProductDiscount.nodeId);
+    } catch (actErr) {
+      console.warn("[MasterDiscount] Could not auto-reactivate Product Discount master discount:", actErr);
+    }
+  }
+
   return {
     selectedMaster: updatedSelected,
     pairedMaster: updatedPaired,
@@ -906,6 +1030,7 @@ export async function ensureMasterDiscounts(admin, options = {}) {
     bogoMaster: updatedBogo,
     cartGoalMaster: updatedCartGoal,
     mixMatchMaster: updatedMixMatch,
+    productDiscountMaster: updatedProductDiscount,
   };
 }
 
@@ -1027,9 +1152,9 @@ export async function updateAllMasterDiscountCombinations(admin, combinations) {
  */
 export async function cleanupLegacyDiscounts(admin) {
   try {
-    const { selectedFunctionId, pairedFunctionId, volumeFunctionId, bogoFunctionId, cartGoalFunctionId } = await getInstalledFunctionIds(admin);
+    const { selectedFunctionId, pairedFunctionId, volumeFunctionId, bogoFunctionId, cartGoalFunctionId, mixMatchFunctionId, productDiscountFunctionId } = await getInstalledFunctionIds(admin);
     const targetFunctionIds = new Set();
-    [selectedFunctionId, pairedFunctionId, volumeFunctionId, bogoFunctionId, cartGoalFunctionId].filter(Boolean).forEach((id) => {
+    [selectedFunctionId, pairedFunctionId, volumeFunctionId, bogoFunctionId, cartGoalFunctionId, mixMatchFunctionId, productDiscountFunctionId].filter(Boolean).forEach((id) => {
       targetFunctionIds.add(id);
       targetFunctionIds.add(String(id).replace("gid://shopify/ShopifyFunction/", "").trim());
     });
@@ -1069,7 +1194,8 @@ export async function cleanupLegacyDiscounts(admin) {
         title === MASTER_BOGO_TITLE ||
         title === MASTER_CART_GOAL_TITLE ||
         title === MASTER_CART_GOAL_SHIPPING_TITLE ||
-        title === MASTER_MIX_MATCH_TITLE;
+        title === MASTER_MIX_MATCH_TITLE ||
+        title === MASTER_PRODUCT_DISCOUNT_TITLE;
 
       if (isMaster) continue; // Keep Master discounts safe!
 

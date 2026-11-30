@@ -737,3 +737,241 @@ export async function checkCollectionAnchorProductOverlaps({
   };
 }
 
+function getOfferEditUrl(offerType, numericId) {
+  switch (offerType) {
+    case "PAIRED":
+      return `/app/offers/paired/edit/${numericId}`;
+    case "SELECTED":
+      return `/app/offers/selected/edit/${numericId}`;
+    case "VOLUME":
+      return `/app/offers/volume/edit/${numericId}`;
+    case "BOGO":
+      return `/app/offers/bogo/edit/${numericId}`;
+    case "MIX_MATCH":
+      return `/app/offers/mix-match/edit/${numericId}`;
+    case "PRODUCT_DISCOUNT":
+      return `/app/offers/product-discount/edit/${numericId}`;
+    default:
+      return `/app/offers`;
+  }
+}
+
+/**
+ * Returns active/scheduled product & collection conflicts for Product Discount offers,
+ * scoped to other active/scheduled PRODUCT_DISCOUNT offers.
+ */
+export async function getActiveProductDiscountConflicts({
+  shop,
+  excludeNumericId = null,
+}) {
+  const canonicalShop = (shop || "").trim();
+  if (!canonicalShop) {
+    return { usedProducts: [], usedCollections: [], allProductsOffer: null, anyProductDiscountOffer: null };
+  }
+  const cleanShop = canonicalShop.replace(".myshopify.com", "");
+  const shopCondition = {
+    OR: [
+      { shop: canonicalShop },
+      { shop: cleanShop },
+      { shop: `${cleanShop}.myshopify.com` },
+    ],
+  };
+
+  const usedProductsMap = new Map();
+  const usedCollectionsMap = new Map();
+  let allProductsOffer = null;
+  let anyProductDiscountOffer = null;
+
+  // Existing active/scheduled PRODUCT_DISCOUNT offers
+  const pdOffers = await prisma.offer.findMany({
+    where: {
+      ...shopCondition,
+      type: "PRODUCT_DISCOUNT",
+      status: { not: "EXPIRED" },
+    },
+    select: {
+      numericId: true,
+      title: true,
+      status: true,
+      startsAt: true,
+      endsAt: true,
+      configuration: true,
+    },
+  }).catch(() => []);
+
+  for (const offer of pdOffers) {
+    if (excludeNumericId && String(offer.numericId) === String(excludeNumericId)) continue;
+    const realStatus = computeOfferStatus({
+      startsAt: offer.startsAt,
+      endsAt: offer.endsAt,
+      status: offer.status,
+    });
+    if (realStatus !== "ACTIVE" && realStatus !== "SCHEDULED") continue;
+
+    const editUrl = getOfferEditUrl("PRODUCT_DISCOUNT", offer.numericId);
+    if (!anyProductDiscountOffer) {
+      anyProductDiscountOffer = { offerTitle: offer.title, editUrl };
+    }
+
+    let cfg = {};
+    try {
+      cfg = typeof offer.configuration === "string"
+        ? JSON.parse(offer.configuration)
+        : (offer.configuration || {});
+    } catch {
+      cfg = {};
+    }
+
+    const applyTo = String(cfg.applyTo || "ALL").toUpperCase();
+    const excludedSet = new Set(
+      (Array.isArray(cfg.excludedProductIds) ? cfg.excludedProductIds : [])
+        .map((x) => normalizeProductId(x?.id || x))
+        .filter(Boolean)
+    );
+
+    if (applyTo === "ALL" && !allProductsOffer) {
+      allProductsOffer = { offerTitle: offer.title, editUrl };
+    } else if (applyTo === "PRODUCTS" && Array.isArray(cfg.products)) {
+      for (const p of cfg.products) {
+        const pid = normalizeProductId(p?.id || p);
+        if (pid && !excludedSet.has(pid)) {
+          usedProductsMap.set(pid, {
+            numericId: pid,
+            offerTitle: offer.title,
+            offerType: "PRODUCT_DISCOUNT",
+            editUrl,
+          });
+        }
+      }
+    } else if (applyTo === "COLLECTIONS" && Array.isArray(cfg.collections)) {
+      for (const c of cfg.collections) {
+        const cid = normalizeCollectionId(c?.id || c);
+        if (cid) {
+          usedCollectionsMap.set(cid, {
+            numericId: cid,
+            title: c?.title || "",
+            offerTitle: offer.title,
+            offerType: "PRODUCT_DISCOUNT",
+            editUrl,
+          });
+        }
+      }
+    }
+  }
+
+  return {
+    usedProducts: Array.from(usedProductsMap.values()),
+    usedCollections: Array.from(usedCollectionsMap.values()),
+    allProductsOffer,
+    anyProductDiscountOffer,
+  };
+}
+
+/**
+ * Server-side conflict validation for Product Discount create/edit actions.
+ * Blocks duplicate or overlapping products, collections, and storewide ALL offers.
+ */
+export async function checkProductDiscountConflicts({
+  shop,
+  admin = null,
+  applyTo = "ALL",
+  products = [],
+  collections = [],
+  excludedProductIds = [],
+  excludeNumericId = null,
+}) {
+  const {
+    usedProducts,
+    usedCollections,
+    allProductsOffer,
+    anyProductDiscountOffer,
+  } = await getActiveProductDiscountConflicts({ shop, excludeNumericId });
+
+  if (allProductsOffer) {
+    return {
+      hasConflict: true,
+      error: `An active "All Products" offer ("${allProductsOffer.offerTitle}") already covers all products. Please deactivate or adjust it first.`,
+    };
+  }
+
+  if (applyTo === "ALL" && anyProductDiscountOffer) {
+    return {
+      hasConflict: true,
+      error: `Offer "${anyProductDiscountOffer.offerTitle}" is already active. Please deactivate it before creating an "All Products" offer.`,
+    };
+  }
+
+  const usedProductMap = new Map(usedProducts.map((p) => [p.numericId, p]));
+  const usedCollectionMap = new Map(usedCollections.map((c) => [c.numericId, c]));
+  const excludedSet = new Set(
+    (Array.isArray(excludedProductIds) ? excludedProductIds : [])
+      .map((x) => normalizeProductId(x?.id || x))
+      .filter(Boolean)
+  );
+
+  if (applyTo === "PRODUCTS") {
+    for (const p of products) {
+      const pid = normalizeProductId(p?.id || p);
+      if (pid && !excludedSet.has(pid) && usedProductMap.has(pid)) {
+        const conflict = usedProductMap.get(pid);
+        const label = p?.title ? `"${p.title}"` : `Product #${pid}`;
+        return {
+          hasConflict: true,
+          error: `${label} already has an active offer ("${conflict.offerTitle}"). A product can only have one active offer at a time.`,
+        };
+      }
+    }
+  }
+
+  if (applyTo === "COLLECTIONS") {
+    for (const c of collections) {
+      const cid = normalizeCollectionId(c?.id || c);
+      if (cid && usedCollectionMap.has(cid)) {
+        const conflict = usedCollectionMap.get(cid);
+        const label = c?.title ? `"${c.title}"` : `Collection #${cid}`;
+        return {
+          hasConflict: true,
+          error: `Collection ${label} already has an active offer ("${conflict.offerTitle}"). Please choose another collection or deactivate the existing offer.`,
+        };
+      }
+
+      if (admin && cid) {
+        try {
+          const gid = String(c?.id || cid).startsWith("gid://")
+            ? String(c?.id || cid)
+            : `gid://shopify/Collection/${cid}`;
+          const res = await admin.graphql(
+            `#graphql
+            query CheckPdCollectionProducts($id: ID!) {
+              collection(id: $id) {
+                title
+                products(first: 100) {
+                  nodes { id title }
+                }
+              }
+            }`,
+            { variables: { id: gid } }
+          );
+          const json = await res.json();
+          const colTitle = json.data?.collection?.title || c?.title || `Collection #${cid}`;
+          const nodes = json.data?.collection?.products?.nodes || [];
+          for (const node of nodes) {
+            const pid = normalizeProductId(node?.id);
+            if (pid && !excludedSet.has(pid) && usedProductMap.has(pid)) {
+              const conflict = usedProductMap.get(pid);
+              return {
+                hasConflict: true,
+                error: `Collection "${colTitle}" includes "${node.title}", which already has an active offer ("${conflict.offerTitle}").`,
+              };
+            }
+          }
+        } catch (err) {
+          console.warn("[ProductConflicts] Collection check failed:", err.message);
+        }
+      }
+    }
+  }
+
+  return { hasConflict: false, error: null };
+}
+

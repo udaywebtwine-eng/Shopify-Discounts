@@ -50,6 +50,13 @@ export function getOfferProducts(offer) {
       } catch {}
       return [];
     }
+    if (offer.type === "PRODUCT_DISCOUNT") {
+      try {
+        const cfg = typeof offer.configuration === "string" ? JSON.parse(offer.configuration) : offer.configuration;
+        return Array.isArray(cfg?.products) ? cfg.products : [];
+      } catch {}
+      return [];
+    }
     // SELECTED
     const p1 = JSON.parse(offer.targetProducts || "[]");
     const p2 = JSON.parse(offer.offeredProducts || offer.products || "[]");
@@ -233,7 +240,7 @@ export async function cleanupMismatchedOrders(shop) {
 
         // 2. If purchasedProducts is populated, verify at least one product belongs to this offer (for product-specific offers)
         const prodData = usage.purchasedProducts ?? rawProductMap.get(usage.id);
-        if (prodData && offer.type !== "CART_GOAL" && offer.type !== "MIX_MATCH" && offerProductIds.size > 0) {
+        if (prodData && offer.type !== "CART_GOAL" && offer.type !== "MIX_MATCH" && offer.type !== "PRODUCT_DISCOUNT" && offerProductIds.size > 0) {
           try {
             const items = JSON.parse(prodData || "[]");
             if (Array.isArray(items) && items.length > 0) {

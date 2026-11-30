@@ -1,66 +1,40 @@
 <span data-stackup-embed-active id="stackup-embed-marker" hidden style="display:none !important;"></span>
 {% assign app_status = shop.metafields.stack_up.stack_up_app_enabled.value %}
 {% assign is_app_enabled = true %}
-{% if app_status == 'false' or app_status == false %}
-  {% assign is_app_enabled = false %}
-{% endif %}
+{% if app_status == 'false' or app_status == false %}{% assign is_app_enabled = false %}{% endif %}
 {% if is_app_enabled %}
-  {% assign cart_goal_data = shop.metafields.stack_up.cart_goal_offers.value %}
-  {% assign cart_goal_widget_settings = shop.metafields.stack_up.cart_goal_widget_settings.value %}
-  {% if cart_goal_data != blank %}
-    <script id="stackup-cart-goal-config" type="application/json">
-      {% if cart_goal_data.first %}
-      {{ cart_goal_data | json }}
-      {% else %}
-      {{ cart_goal_data | replace: '</script>', '<\/script>' }}
-      {% endif %}
-    </script>
-  {% endif %}
-  {% if cart_goal_widget_settings != blank %}
-    <script id="stackup-cart-goal-widget-settings" type="application/json">
-      {% if cart_goal_widget_settings.first %}
-      {{ cart_goal_widget_settings | json }}
-      {% else %}
-      {{ cart_goal_widget_settings | replace: '</script>', '<\/script>' }}
-      {% endif %}
-    </script>
-  {% endif %}
-  <script id="stackup-cart-collection-map" type="application/json">
-    {
-    {% for item in cart.items %}
-    "{{ item.product_id }}": [
-    {% for c in item.product.collections %}
-    "{{ c.id }}", "{{ c.handle }}"{% unless forloop.last %},{% endunless %}
-    {% endfor %}
-    ]{% unless forloop.last %},{% endunless %}
-    {% endfor %}
-    }
-  </script>
-  <script src="{{ 'cart-goal.js' | asset_url }}" defer></script>
+{% assign cart_goal_data = shop.metafields.stack_up.cart_goal_offers.value %}
+{% assign cart_goal_widget_settings = shop.metafields.stack_up.cart_goal_widget_settings.value %}
+{% if cart_goal_data != blank %}
+<script id="stackup-cart-goal-config" type="application/json">{% if cart_goal_data.first %}{{ cart_goal_data | json }}{% else %}{{ cart_goal_data | replace: '</script>', '<\/script>' }}{% endif %}</script>
 {% endif %}
-<script>
-  (function () {
-    function markActive() {
-      if (document.documentElement) {
-        document.documentElement.classList.add('stackup-active');
-      }
-      if (document.body) {
-        document.body.classList.add('stackup-active');
-      }
-      window.StackUpAppEmbedActive = true;
-    }
-    markActive();
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', markActive);
-    }
-  })();
-</script>
+{% if cart_goal_widget_settings != blank %}
+<script id="stackup-cart-goal-widget-settings" type="application/json">{% if cart_goal_widget_settings.first %}{{ cart_goal_widget_settings | json }}{% else %}{{ cart_goal_widget_settings | replace: '</script>', '<\/script>' }}{% endif %}</script>
+{% endif %}
+<script id="stackup-cart-collection-map" type="application/json">{% raw %}{{% endraw %}{% for item in cart.items %}"{{ item.product_id }}":[{% for c in item.product.collections %}"{{ c.id }}","{{ c.handle }}"{% unless forloop.last %},{% endunless %}{% endfor %}]{% unless forloop.last %},{% endunless %}{% endfor %}{% raw %}}{% endraw %}</script>
+<script src="{{ 'cart-goal.js' | asset_url }}" defer></script>
+{% assign pd_offers = shop.metafields.stack_up.product_discount_offers.value %}
+{% assign pd_product_offer = product.metafields.stack_up.product_discount.value %}
+{% assign pd_widget_settings = shop.metafields.stack_up.product_discount_widget_settings.value %}
+{% assign has_shop_pd = false %}
+{% if pd_offers != blank and pd_offers.size > 0 %}{% assign has_shop_pd = true %}{% endif %}
+{% assign has_prod_pd = false %}
+{% if pd_product_offer != blank %}{% assign has_prod_pd = true %}{% endif %}
+{% if has_shop_pd or has_prod_pd %}
+{% if has_shop_pd %}
+<script id="stackup-product-discount-config" type="application/json">{% if pd_offers.first %}{{ pd_offers | json | replace: '</script>', '<\/script>' }}{% else %}{{ pd_offers | replace: '</script>', '<\/script>' }}{% endif %}</script>
+{% endif %}
+{% if has_prod_pd %}
+<script id="stackup-pd-product-offer" type="application/json">{{ pd_product_offer | json | replace: '</script>', '<\/script>' }}</script>
+{% endif %}
+{% if pd_widget_settings != blank %}
+<script id="stackup-product-discount-widget-settings" type="application/json">{% if pd_widget_settings.first %}{{ pd_widget_settings | json | replace: '</script>', '<\/script>' }}{% else %}{{ pd_widget_settings | replace: '</script>', '<\/script>' }}{% endif %}</script>
+{% endif %}
+<script id="stackup-pd-page-context" type="application/json">{"productId":{{ product.id | default: 'null' }},"productPriceCents":{{ product.selected_or_first_available_variant.price | default: product.price | default: 0 }},"collectionHandle":{{ collection.handle | json }}}</script>
+<script src="{{ 'product-discount.js' | asset_url }}" defer></script>
+{% endif %}
+{% endif %}
+<script>(function(){function m(){document.documentElement&&document.documentElement.classList.add('stackup-active');document.body&&document.body.classList.add('stackup-active');window.StackUpAppEmbedActive=true;}m();document.readyState==='loading'&&document.addEventListener('DOMContentLoaded',m);})();</script>
 {% schema %}
-{
-  "name": "StackUp Bundles",
-  "target": "body",
-  "stylesheet": "stack-up.css",
-  "javascript": "stack-up.js",
-  "settings": []
-}
+{"name":"StackUp Bundles","target":"body","stylesheet":"stack-up.css","javascript":"stack-up.js","settings":[]}
 {% endschema %}

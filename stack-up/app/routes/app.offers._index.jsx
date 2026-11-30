@@ -25,6 +25,7 @@ import {
     getBogoBuyProducts,
 } from "../utils/bogoMetafields.server";
 import { syncAllActiveCartGoalOffersToShopMetafield } from "../utils/cartGoalMetafields.server";
+import { syncAllActiveProductDiscountOffersToShopMetafield } from "../utils/productDiscountMetafields.server";
 import {
     syncAllActiveMixMatchOffersToShopMetafield,
     removeMixMatchMetafieldFromProducts,
@@ -86,6 +87,7 @@ export const loader = async ({ request }) => {
     const formattedOffers = dbOffers.map((dbo) => {
         let mainCount = 0;
         let subCount = 0;
+        let pdSummary = "";
         try {
             if (dbo.type === "PAIRED") {
                 mainCount = JSON.parse(dbo.mainProducts || "[]").length;
@@ -129,6 +131,28 @@ export const loader = async ({ request }) => {
                 } catch { }
                 mainCount = poolProds.length;
                 subCount = tiers.length;
+            } else if (dbo.type === "PRODUCT_DISCOUNT") {
+                try {
+                    const cfg = typeof dbo.configuration === "string" ? JSON.parse(dbo.configuration) : dbo.configuration;
+                    const applyTo = String(cfg?.applyTo || "ALL").toUpperCase();
+                    const exclCount = Array.isArray(cfg?.excludedProductIds) ? cfg.excludedProductIds.length : 0;
+                    const exclSuffix = exclCount > 0 ? ` (${exclCount} Excluded)` : "";
+                    if (applyTo === "PRODUCTS") {
+                        const prodCount = Array.isArray(cfg?.products) ? cfg.products.length : 0;
+                        mainCount = prodCount;
+                        pdSummary = `${prodCount} Product${prodCount === 1 ? "" : "s"}${exclSuffix}`;
+                    } else if (applyTo === "COLLECTIONS") {
+                        const colCount = Array.isArray(cfg?.collections) ? cfg.collections.length : 0;
+                        mainCount = colCount;
+                        pdSummary = `${colCount} Collection${colCount === 1 ? "" : "s"}${exclSuffix}`;
+                    } else {
+                        mainCount = 1;
+                        pdSummary = `All Products${exclSuffix}`;
+                    }
+                    subCount = exclCount;
+                } catch {
+                    pdSummary = "All Products";
+                }
             }
         } catch {
             mainCount = 0;
@@ -155,8 +179,11 @@ export const loader = async ({ request }) => {
         const isBogo = dbo.type === "BOGO";
         const isCartGoal = dbo.type === "CART_GOAL";
         const isMixMatch = dbo.type === "MIX_MATCH";
+        const isProductDiscount = dbo.type === "PRODUCT_DISCOUNT";
 
-        const typeLabel = isMixMatch
+        const typeLabel = isProductDiscount
+            ? "Product Discount"
+            : isMixMatch
             ? "Mix & Match"
             : isCartGoal
                 ? "Cart Goal"
@@ -168,7 +195,9 @@ export const loader = async ({ request }) => {
                             ? "Product Add-ons"
                             : "Frequently Bought";
 
-        const typeBadgeTone = isMixMatch
+        const typeBadgeTone = isProductDiscount
+            ? "critical"
+            : isMixMatch
             ? "magic"
             : isCartGoal
                 ? "success"
@@ -180,7 +209,9 @@ export const loader = async ({ request }) => {
                             ? "caution"
                             : "info";
 
-        const productSummary = isMixMatch
+        const productSummary = isProductDiscount
+            ? (pdSummary || "All Products")
+            : isMixMatch
             ? `${mainCount} Product${mainCount === 1 ? "" : "s"} (${subCount} Tier${subCount === 1 ? "" : "s"})`
             : isCartGoal
                 ? `${mainCount} Tier${mainCount === 1 ? "" : "s"}${subCount > 0 ? ` (${subCount} Gift)` : ""}`
@@ -314,6 +345,7 @@ export const action = async ({ request }) => {
                 syncAllActiveBogoOffersToShopMetafield(admin),
                 syncAllActiveCartGoalOffersToShopMetafield(admin),
                 syncAllActiveMixMatchOffersToShopMetafield(admin),
+                syncAllActiveProductDiscountOffersToShopMetafield(admin),
             ]);
 
             return { success: true };
@@ -392,7 +424,9 @@ export default function AllOffersIndex() {
         try {
             shopify.loading(true);
         } catch { }
-        if (offer.type === "MIX_MATCH") {
+        if (offer.type === "PRODUCT_DISCOUNT") {
+            navigate(`/app/offers/product-discount/edit/${offer.numericId}`);
+        } else if (offer.type === "MIX_MATCH") {
             navigate(`/app/offers/mix-match/edit/${offer.numericId}`);
         } else if (offer.type === "SELECTED") {
             navigate(`/app/offers/selected/edit/${offer.numericId}`);
@@ -735,6 +769,7 @@ export default function AllOffersIndex() {
                             >
                                 <s-option value="ALL">All Discount Types</s-option>
                                 <s-option value="MIX_MATCH">Mix & Match</s-option>
+                                <s-option value="PRODUCT_DISCOUNT">Product Discount</s-option>
                                 <s-option value="PAIRED">Frequently Bought</s-option>
                                 <s-option value="SELECTED">Product Add-ons</s-option>
                                 <s-option value="VOLUME">Volume Discount</s-option>
@@ -872,7 +907,9 @@ export default function AllOffersIndex() {
                                 </s-empty-state>
                             ) : (
                                 paginatedOffers.map((offer) => {
-                                    const editUrl = offer.type === "MIX_MATCH"
+                                    const editUrl = offer.type === "PRODUCT_DISCOUNT"
+                                        ? `/app/offers/product-discount/edit/${offer.numericId}`
+                                        : offer.type === "MIX_MATCH"
                                         ? `/app/offers/mix-match/edit/${offer.numericId}`
                                         : offer.type === "SELECTED"
                                             ? `/app/offers/selected/edit/${offer.numericId}`
@@ -894,7 +931,7 @@ export default function AllOffersIndex() {
 
                                             {/* Type */}
                                             <s-table-cell>
-                                                {offer.type === "MIX_MATCH" || offer.type === "BOGO" ? (
+                                                {offer.type === "MIX_MATCH" || offer.type === "BOGO" || offer.type === "PRODUCT_DISCOUNT" ? (
                                                     <span
                                                         style={{
                                                             display: "inline-flex",
@@ -905,8 +942,18 @@ export default function AllOffersIndex() {
                                                             fontWeight: 500,
                                                             lineHeight: "16px",
                                                             whiteSpace: "nowrap",
-                                                            backgroundColor: offer.type === "MIX_MATCH" ? "#a7f3d0" : "#e4c7ff",
-                                                            color: offer.type === "MIX_MATCH" ? "#065f46" : "#3b0764",
+                                                            backgroundColor:
+                                                                offer.type === "MIX_MATCH"
+                                                                    ? "#a7f3d0"
+                                                                    : offer.type === "PRODUCT_DISCOUNT"
+                                                                        ? "#e0e7ff"
+                                                                        : "#e4c7ff",
+                                                            color:
+                                                                offer.type === "MIX_MATCH"
+                                                                    ? "#065f46"
+                                                                    : offer.type === "PRODUCT_DISCOUNT"
+                                                                        ? "#3730a3"
+                                                                        : "#3b0764",
                                                         }}
                                                     >
                                                         {offer.typeLabel}

@@ -81,6 +81,15 @@ const OFFER_TYPES = [
     path: "/app/offers/mix-match/create",
     buttonLabel: "Create Mix & Match Offer",
   },
+  {
+    type: "PRODUCT_DISCOUNT",
+    title: "Product / Flash Sale Discount",
+    image: "/img3.png",
+    description:
+      "Run storewide, collection, or product-specific percentage and fixed-amount sales with a live countdown announcement bar and sale badges.",
+    path: "/app/offers/product-discount/create",
+    buttonLabel: "Create Product Discount",
+  },
 ];
 
 export default function NewOfferSelect() {
