@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+/* eslint-disable react/prop-types */
+import { useState } from "react";
 
 /**
  * Helper to clean and parse price from various Shopify string/number formats
@@ -11,9 +12,21 @@ function parsePrice(raw) {
   return isNaN(val) ? 0 : val;
 }
 
-function formatMoney(amount) {
+function formatMoney(amount, shopCurrency) {
   const num = typeof amount === "number" ? amount : parseFloat(amount) || 0;
-  return `$${num.toFixed(2)}`;
+  if (shopCurrency) {
+    try {
+      return new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency: shopCurrency,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(num);
+    } catch {
+      // Fall back to the existing display when an unsupported code is returned.
+    }
+  }
+  return num.toFixed(2);
 }
 
 /**
@@ -26,6 +39,7 @@ export default function SelectedWidgetPreview({
   targetProducts = [],
   offeredProducts = [],
   shopDomain = "",
+  shopCurrency = "",
   widgetSettings = null,
   asSection = false,
 }) {
@@ -72,7 +86,7 @@ export default function SelectedWidgetPreview({
 
   const currentTarget = targetProducts[selectedTargetIndex] || targetProducts[0] || {
     title: "Everyday Cotton Tee",
-    price: "$30.00",
+    price: "30.00",
     image: "",
   };
 
@@ -83,21 +97,21 @@ export default function SelectedWidgetPreview({
   const [checkedAddons, setCheckedAddons] = useState({});
 
   const sampleAddons = [
-    { id: "sample-1", title: "Organic Canvas Tote", price: "$20.00", image: "" },
-    { id: "sample-2", title: "Sport Wristband 2-Pack", price: "$15.00", image: "" },
+    { id: "sample-1", title: "Organic Canvas Tote", price: "20.00", image: "" },
+    { id: "sample-2", title: "Sport Wristband 2-Pack", price: "15.00", image: "" },
   ];
 
   const effectiveAddons = offeredProducts.length > 0 ? offeredProducts : sampleAddons;
 
-  const isChecked = (id, idx) => {
+  const isChecked = (id) => {
     if (checkedAddons[id] !== undefined) return checkedAddons[id];
     return display.checkByDefault;
   };
 
-  const toggleCheck = (id, idx) => {
+  const toggleCheck = (id) => {
     setCheckedAddons((prev) => ({
       ...prev,
-      [id]: !isChecked(id, idx),
+      [id]: !isChecked(id),
     }));
   };
 
@@ -107,7 +121,7 @@ export default function SelectedWidgetPreview({
   let checkedCount = 0;
 
   effectiveAddons.forEach((item, idx) => {
-    if (isChecked(item.id || idx, idx)) {
+    if (isChecked(item.id || idx)) {
       checkedCount++;
       const p = parsePrice(item.price) || 20.0;
       const qty = item.quantity || 1;
@@ -213,14 +227,19 @@ export default function SelectedWidgetPreview({
       {/* Add-ons list */}
       <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
         {effectiveAddons.map((item, idx) => {
-          const checked = isChecked(item.id || idx, idx);
+          const checked = isChecked(item.id || idx);
           const origPrice = parsePrice(item.price) || 20.0;
           const discPrice = origPrice * (1 - discPct / 100);
 
           return (
             <div
               key={item.id || idx}
-              onClick={() => toggleCheck(item.id || idx, idx)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") toggleCheck(item.id || idx);
+              }}
+              onClick={() => toggleCheck(item.id || idx)}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -317,11 +336,11 @@ export default function SelectedWidgetPreview({
               {/* Price */}
               <div style={{ textAlign: "right", flexShrink: 0 }}>
                 <div style={{ fontSize: "11px", fontWeight: 700, color: discPct > 0 ? "#059669" : "#0f172a" }}>
-                  {formatMoney(discPrice)}
+                  {formatMoney(discPrice, shopCurrency)}
                 </div>
                 {discPct > 0 && (
                   <div style={{ fontSize: "9px", color: "#94a3b8", textDecoration: "line-through", marginTop: "1px" }}>
-                    {formatMoney(origPrice)}
+                    {formatMoney(origPrice, shopCurrency)}
                   </div>
                 )}
               </div>
@@ -359,7 +378,7 @@ export default function SelectedWidgetPreview({
             </div>
             <div style={{ display: "flex", alignItems: "baseline", gap: "5px", marginTop: "1px" }}>
               <span style={{ fontSize: "14px", fontWeight: 800, color: "#0f172a" }}>
-                {formatMoney(finalTotal)}
+                {formatMoney(finalTotal, shopCurrency)}
               </span>
               {totalSavings > 0 && (
                 <span
@@ -369,7 +388,7 @@ export default function SelectedWidgetPreview({
                     textDecoration: "line-through",
                   }}
                 >
-                  {formatMoney(mainPrice + addonsOriginal)}
+                  {formatMoney(mainPrice + addonsOriginal, shopCurrency)}
                 </span>
               )}
             </div>
@@ -392,7 +411,7 @@ export default function SelectedWidgetPreview({
               }}
             >
               <span>⚡</span>
-              <span>Save {formatMoney(totalSavings)}</span>
+              <span>Save {formatMoney(totalSavings, shopCurrency)}</span>
             </span>
           )}
         </div>
