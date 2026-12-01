@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+/* eslint-disable react/prop-types */
+import { useState } from "react";
 
 /**
  * Helper to clean and parse price from various Shopify string/number formats
@@ -11,9 +12,17 @@ function parsePrice(raw) {
   return isNaN(val) ? 0 : val;
 }
 
-function formatMoney(amount) {
+function formatMoney(amount, shopCurrency) {
   const num = typeof amount === "number" ? amount : parseFloat(amount) || 0;
-  return `$${num.toFixed(2)}`;
+  if (!shopCurrency) return num.toFixed(2);
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: shopCurrency,
+    }).format(num);
+  } catch {
+    return num.toFixed(2);
+  }
 }
 
 /**
@@ -27,6 +36,7 @@ export default function WidgetPreview({
   mainProducts = [],
   subProducts = [],
   shopDomain = "",
+  shopCurrency = "",
   widgetSettings = null,
 }) {
   const [selectedMainIndex, setSelectedMainIndex] = useState(0);
@@ -81,7 +91,7 @@ export default function WidgetPreview({
     : {
       id: "sample-main",
       title: "Black Blazer Jacket",
-      price: "$69.00",
+      price: 69,
       quantity: 2,
       image: "",
       isSample: true,
@@ -94,7 +104,7 @@ export default function WidgetPreview({
       {
         id: "sample-sub-1",
         title: "Split-Front Denim Skirt",
-        price: "$113.24",
+        price: 113.24,
         quantity: 1,
         image: "",
         isSample: true,
@@ -102,7 +112,7 @@ export default function WidgetPreview({
       {
         id: "sample-sub-2",
         title: "Wool Shirt Jacket",
-        price: "$169.00",
+        price: 169,
         quantity: 2,
         image: "",
         isSample: true,
@@ -311,11 +321,11 @@ export default function WidgetPreview({
               {/* Price */}
               <div style={{ textAlign: "right", flexShrink: 0 }}>
                 <div style={{ fontSize: "11px", fontWeight: 700, color: "#0f172a" }}>
-                  {formatMoney(mainLinePrice)}
+                  {formatMoney(mainLinePrice, shopCurrency)}
                 </div>
                 {mainQty > 1 && (
                   <div style={{ fontSize: "9px", color: "#64748b" }}>
-                    ({formatMoney(mainUnitPrice)} each)
+                    ({formatMoney(mainUnitPrice, shopCurrency)} each)
                   </div>
                 )}
               </div>
@@ -455,11 +465,11 @@ export default function WidgetPreview({
                   {/* Price */}
                   <div style={{ textAlign: "right", flexShrink: 0 }}>
                     <div style={{ fontSize: "11px", fontWeight: 700, color: "#0f172a" }}>
-                      {formatMoney(subLinePrice)}
+                      {formatMoney(subLinePrice, shopCurrency)}
                     </div>
                     {subQty > 1 && (
                       <div style={{ fontSize: "9px", color: "#64748b" }}>
-                        ({formatMoney(subUnitPrice)} each)
+                        ({formatMoney(subUnitPrice, shopCurrency)} each)
                       </div>
                     )}
                   </div>
@@ -497,7 +507,7 @@ export default function WidgetPreview({
                 </div>
                 <div style={{ display: "flex", alignItems: "baseline", gap: "5px", marginTop: "1px" }}>
                   <span style={{ fontSize: "14px", fontWeight: 800, color: "#0f172a" }}>
-                    {formatMoney(finalTotal)}
+                    {formatMoney(finalTotal, shopCurrency)}
                   </span>
                   {discountVal > 0 && (
                     <span
@@ -507,7 +517,7 @@ export default function WidgetPreview({
                         textDecoration: "line-through",
                       }}
                     >
-                      {formatMoney(originalTotal)}
+                      {formatMoney(originalTotal, shopCurrency)}
                     </span>
                   )}
                 </div>
@@ -530,7 +540,7 @@ export default function WidgetPreview({
                 >
                   <span>⚡</span>
                   <span>
-                    Save {formatMoney(savings)} ({discountVal}% OFF)
+                    Save {formatMoney(savings, shopCurrency)} ({discountVal}% OFF)
                   </span>
                 </span>
               )}
