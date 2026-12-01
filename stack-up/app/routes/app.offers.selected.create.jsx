@@ -213,7 +213,6 @@ export const action = async ({ request }) => {
         offeredProducts: JSON.stringify(sanitizedOfferedProducts),
       },
     });
-    console.log("-------------------> 💾 [SelectedProducts: CreateAction] Saved to DB with ID:", numericId);
 
     // Sync to Shop Metafield for instant storefront rendering & checkout evaluation
     await syncAllActiveSelectedOffersToShopMetafield(admin);

@@ -204,7 +204,6 @@ export const action = async ({ request }) => {
       },
     });
 
-    console.log("[Bogo:CreateAction] Successfully saved BOGO offer with ID:", numericId);
 
     // Sync to Shopify Product Metafields
     await syncAllActiveBogoOffersToShopMetafield(admin);

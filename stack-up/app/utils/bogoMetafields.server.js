@@ -342,7 +342,6 @@ export async function syncAllActiveBogoOffersToShopMetafield(admin, shopDomain =
       }
     );
 
-    console.log(`[BogoMetafields] Successfully synced ${productMetafieldsToSet.length} product(s) to product.metafields.stack_up.bogo_offer across ${activeOffers.length} offer(s).`);
   } catch (err) {
     console.error("[BogoMetafields] Error syncing BOGO offers to product metafields:", err);
   }

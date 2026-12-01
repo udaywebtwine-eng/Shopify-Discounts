@@ -8,8 +8,6 @@
  * 3. Only writes to metafieldsSet if the value actually changed (0 overhead).
  */
 export async function syncAppStatusMetafield(admin) {
-  // eslint-disable-next-line no-undef
-  const clientId = process.env.SHOPIFY_API_KEY;
   let isAppEmbedEnabled = false;
   let numericThemeId = null;
 
@@ -64,9 +62,6 @@ export async function syncAppStatusMetafield(admin) {
         });
         const restJson = await restRes.json();
         content = restJson?.asset?.value;
-        if (content) {
-          console.log("[StackUp] Successfully fetched settings_data.json via REST fallback");
-        }
       } catch (restErr) {
         console.warn("[StackUp] REST fallback for settings_data.json also failed:", restErr.message || restErr);
       }
@@ -82,9 +77,8 @@ export async function syncAppStatusMetafield(admin) {
       const blocks = settings?.current?.blocks || {};
 
       const clientId = process.env.SHOPIFY_API_KEY || "380f85696f0880b3c3cac458c82aefe6";
-      console.log(`[StackUp] Checking ${Object.keys(blocks).length} theme blocks against Client ID: ${clientId}`);
 
-      for (const [blockId, block] of Object.entries(blocks)) {
+      for (const [, block] of Object.entries(blocks)) {
         const type = block?.type || "";
         const isStackUp =
           (clientId && type.includes(clientId)) ||
@@ -94,7 +88,6 @@ export async function syncAppStatusMetafield(admin) {
 
         if (isStackUp && isEmbed) {
           isAppEmbedEnabled = block.disabled !== true;
-          console.log(`[StackUp] Matched embed block [${blockId}]: type="${type}", disabled=${block.disabled} => isAppEmbedEnabled=${isAppEmbedEnabled}`);
           break;
         }
       }
@@ -106,7 +99,6 @@ export async function syncAppStatusMetafield(admin) {
 
     // Only update if the value has changed to avoid unnecessary API mutations
     if (shopId && currentMetafieldValue !== desiredValue) {
-      console.log(`[StackUp] Syncing app status metafield: "${currentMetafieldValue}" -> "${desiredValue}"`);
       await admin.graphql(
         `#graphql
         mutation SyncAppStatus($metafields: [MetafieldsSetInput!]!) {

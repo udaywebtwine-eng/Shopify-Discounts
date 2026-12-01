@@ -36,7 +36,6 @@ import { ensureMasterDiscounts, cleanupLegacyDiscounts } from "../utils/masterDi
 import { checkAllThemeBlocksStatus } from "../utils/themeBlockStatus.server";
 
 export const loader = async ({ request }) => {
-    const t0 = performance.now();
     const { admin, session } = await authenticate.admin(request);
     const shopName = session.shop.replace(".myshopify.com", "");
 
@@ -267,8 +266,6 @@ export const loader = async ({ request }) => {
         };
     });
 
-    const tEnd = performance.now();
-    console.log(`⏱️ [AllOffers: Table] Loaded ${formattedOffers.length} offers in ${(tEnd - t0).toFixed(0)}ms`);
     return { shopName, offers: formattedOffers };
 };
 
@@ -282,7 +279,6 @@ export const action = async ({ request }) => {
     const numericId = formData.get("numericId");
 
     if (intent === "delete" && (id || numericId)) {
-        console.log("-------------------> [Unified Offers: Delete] Deleting offer ID:", numericId || id);
 
         try {
             const whereClause = {

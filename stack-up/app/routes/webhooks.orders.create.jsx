@@ -3,25 +3,17 @@ import db from "../db.server";
 import { getOfferProductIds, safeSaveOrderUsage, cleanupMismatchedOrders } from "../utils/orders.server";
 
 export const action = async ({ request }) => {
-  console.log("-------------------> 🔔 [Webhook: orders/create] Incoming POST request received!");
-  let payload, topic, shop;
+  let payload, shop;
   try {
     const auth = await authenticate.webhook(request);
     payload = auth.payload;
-    topic = auth.topic;
     shop = auth.shop;
   } catch (authErr) {
     console.error("-------------------> ❌ [Webhook: orders/create] Authenticate webhook failed:", authErr);
     return new Response();
   }
 
-  console.log("-------------------> ====================================================");
-  console.log(`-------------------> 🔔 [Webhook: ${topic}] Received order for shop: ${shop}`);
-  console.log(`------------------->   Order ID: ${payload?.id}, Name: ${payload?.name}`);
-  console.log(`------------------->   Total Price: ${payload?.total_price}, Total Discounts: ${payload?.total_discounts}`);
-
   if (!payload || !payload.id) {
-    console.log("-------------------> [Webhook: orders/create] No valid payload received.");
     return new Response();
   }
 
@@ -69,7 +61,6 @@ export const action = async ({ request }) => {
   }
 
   if (allOffers.length === 0) {
-    console.log("-------------------> [Webhook: orders/create] No Offers found in DB for shop:", shop);
     return new Response();
   }
 
@@ -347,11 +338,8 @@ export const action = async ({ request }) => {
   }
 
   if (matchedOffers.length === 0) {
-    console.log("-------------------> [Webhook: orders/create] No matching Offer found for this order's discounts.");
     return new Response();
   }
-
-  console.log(`-------------------> 🎯 [Webhook: orders/create] Matched ${matchedOffers.length} offers for ${payload.name}:`, matchedOffers.map((m) => m.offer.title).join(", "));
 
   const totalPrice = parseFloat(payload.total_price) || 0;
   const totalDiscounts = parseFloat(payload.total_discounts) || 0;
@@ -380,8 +368,6 @@ export const action = async ({ request }) => {
     // Audit to guarantee numbers match perfectly
     await cleanupMismatchedOrders(shop);
 
-    console.log(`-------------------> 💾 [Webhook: orders/create] Successfully recorded order for ${matchedOffers.length} offers!`);
-    console.log("-------------------> ====================================================");
   } catch (dbErr) {
     console.error("-------------------> [Webhook: orders/create] Failed to record order in DB:", dbErr);
   }

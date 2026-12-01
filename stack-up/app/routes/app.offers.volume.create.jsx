@@ -243,7 +243,6 @@ export const action = async ({ request }) => {
       }
     }
 
-    console.log("[Volume:CreateAction] Successfully saved offer to DB with ID:", numericId);
 
     // Sync to Shopify Metafields
     await syncAllActiveVolumeOffersToShopMetafield(admin);

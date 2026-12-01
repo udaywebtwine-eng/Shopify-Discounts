@@ -316,7 +316,6 @@ export async function createMasterSelectedDiscount(admin, functionId, combinatio
   }
 
   const created = json.data?.discountAutomaticAppCreate?.automaticAppDiscount;
-  console.log("[MasterDiscount] Successfully created Selected Master Discount:", created?.discountId);
   return created;
 }
 
@@ -371,7 +370,6 @@ export async function createMasterPairedDiscount(admin, functionId, combinations
   }
 
   const created = json.data?.discountAutomaticAppCreate?.automaticAppDiscount;
-  console.log("[MasterDiscount] Successfully created Paired Master Discount:", created?.discountId);
   return created;
 }
 
@@ -426,7 +424,6 @@ export async function createMasterVolumeDiscount(admin, functionId, combinations
   }
 
   const created = json.data?.discountAutomaticAppCreate?.automaticAppDiscount;
-  console.log("[MasterDiscount] Successfully created Volume Master Discount:", created?.discountId);
   return created;
 }
 
@@ -481,7 +478,6 @@ export async function createMasterBogoDiscount(admin, functionId, combinations =
   }
 
   const created = json.data?.discountAutomaticAppCreate?.automaticAppDiscount;
-  console.log("[MasterDiscount] Successfully created BOGO Master Discount:", created?.discountId);
   return created;
 }
 
@@ -540,7 +536,6 @@ export async function createMasterCartGoalDiscount(admin, functionId, combinatio
   }
 
   const created = json.data?.discountAutomaticAppCreate?.automaticAppDiscount;
-  console.log("[MasterDiscount] Successfully created Cart Goal Master Discount:", created?.discountId);
   return created;
 }
 
@@ -595,7 +590,6 @@ export async function createMasterMixMatchDiscount(admin, functionId, combinatio
   }
 
   const created = json.data?.discountAutomaticAppCreate?.automaticAppDiscount;
-  console.log("[MasterDiscount] Successfully created Mix & Match Master Discount:", created?.discountId);
   return created;
 }
 
@@ -650,7 +644,6 @@ export async function createMasterProductDiscount(admin, functionId, combination
   }
 
   const created = json.data?.discountAutomaticAppCreate?.automaticAppDiscount;
-  console.log("[MasterDiscount] Successfully created Product Discount Master Discount:", created?.discountId);
   return created;
 }
 
@@ -671,7 +664,6 @@ export async function ensureMasterDiscounts(admin, options = {}) {
   let updatedProductDiscount = productDiscountMaster;
 
   if (!selectedMaster && selectedFunctionId) {
-    console.log("[MasterDiscount] Selected master discount missing in Shopify. Creating now...");
     try {
       const created = await createMasterSelectedDiscount(admin, selectedFunctionId, options.selectedCombinations);
       if (created) {
@@ -708,14 +700,12 @@ export async function ensureMasterDiscounts(admin, options = {}) {
         { variables: { id: selectedMaster.nodeId } }
       );
       if (updatedSelected) updatedSelected.status = "ACTIVE";
-      console.log("[MasterDiscount] Automatically reactivated Selected Master Discount:", selectedMaster.nodeId);
     } catch (actErr) {
       console.warn("[MasterDiscount] Could not auto-reactivate Selected master discount:", actErr);
     }
   }
 
   if (!pairedMaster && pairedFunctionId) {
-    console.log("[MasterDiscount] Paired master discount missing in Shopify. Creating now...");
     try {
       const created = await createMasterPairedDiscount(admin, pairedFunctionId, options.pairedCombinations);
       if (created) {
@@ -752,14 +742,12 @@ export async function ensureMasterDiscounts(admin, options = {}) {
         { variables: { id: pairedMaster.nodeId } }
       );
       if (updatedPaired) updatedPaired.status = "ACTIVE";
-      console.log("[MasterDiscount] Automatically reactivated Paired Master Discount:", pairedMaster.nodeId);
     } catch (actErr) {
       console.warn("[MasterDiscount] Could not auto-reactivate Paired master discount:", actErr);
     }
   }
 
   if (!volumeMaster && volumeFunctionId) {
-    console.log("[MasterDiscount] Volume master discount missing in Shopify. Creating now...");
     try {
       const created = await createMasterVolumeDiscount(admin, volumeFunctionId, options.volumeCombinations);
       if (created) {
@@ -796,14 +784,12 @@ export async function ensureMasterDiscounts(admin, options = {}) {
         { variables: { id: volumeMaster.nodeId } }
       );
       if (updatedVolume) updatedVolume.status = "ACTIVE";
-      console.log("[MasterDiscount] Automatically reactivated Volume Master Discount:", volumeMaster.nodeId);
     } catch (actErr) {
       console.warn("[MasterDiscount] Could not auto-reactivate Volume master discount:", actErr);
     }
   }
 
   if (!bogoMaster && bogoFunctionId) {
-    console.log("[MasterDiscount] BOGO master discount missing in Shopify. Creating now...");
     try {
       const created = await createMasterBogoDiscount(admin, bogoFunctionId, options.bogoCombinations);
       if (created) {
@@ -840,7 +826,6 @@ export async function ensureMasterDiscounts(admin, options = {}) {
         { variables: { id: bogoMaster.nodeId } }
       );
       if (updatedBogo) updatedBogo.status = "ACTIVE";
-      console.log("[MasterDiscount] Automatically reactivated BOGO Master Discount:", bogoMaster.nodeId);
     } catch (actErr) {
       console.warn("[MasterDiscount] Could not auto-reactivate BOGO master discount:", actErr);
     }
@@ -848,7 +833,6 @@ export async function ensureMasterDiscounts(admin, options = {}) {
 
   // Clean up any separate Cart Goal Free Shipping master discount (consolidated into unified Cart Goal node)
   if (cartGoalShippingMaster?.nodeId) {
-    console.log("[MasterDiscount] Removing obsolete separate Cart Goal shipping master discount:", cartGoalShippingMaster.nodeId);
     try {
       await admin.graphql(
         `#graphql
@@ -874,7 +858,6 @@ export async function ensureMasterDiscounts(admin, options = {}) {
   );
 
   if (cartGoalNeedsRecreation && cartGoalMaster?.nodeId) {
-    console.log("[MasterDiscount] Recreating Cart Goal master with dual [PRODUCT, SHIPPING] classes...");
     try {
       await admin.graphql(
         `#graphql
@@ -892,7 +875,6 @@ export async function ensureMasterDiscounts(admin, options = {}) {
   }
 
   if (!updatedCartGoal && cartGoalFunctionId) {
-    console.log("[MasterDiscount] Cart Goal master discount missing in Shopify. Creating now...");
     try {
       const created = await createMasterCartGoalDiscount(admin, cartGoalFunctionId, options.cartGoalCombinations);
       if (created) {
@@ -929,14 +911,12 @@ export async function ensureMasterDiscounts(admin, options = {}) {
         { variables: { id: updatedCartGoal.nodeId } }
       );
       if (updatedCartGoal) updatedCartGoal.status = "ACTIVE";
-      console.log("[MasterDiscount] Automatically reactivated Cart Goal Master Discount:", updatedCartGoal.nodeId);
     } catch (actErr) {
       console.warn("[MasterDiscount] Could not auto-reactivate Cart Goal master discount:", actErr);
     }
   }
 
   if (!updatedMixMatch && mixMatchFunctionId) {
-    console.log("[MasterDiscount] Mix & Match master discount missing in Shopify. Creating now...");
     try {
       const created = await createMasterMixMatchDiscount(admin, mixMatchFunctionId, options.mixMatchCombinations);
       if (created) {
@@ -973,14 +953,12 @@ export async function ensureMasterDiscounts(admin, options = {}) {
         { variables: { id: updatedMixMatch.nodeId } }
       );
       if (updatedMixMatch) updatedMixMatch.status = "ACTIVE";
-      console.log("[MasterDiscount] Automatically reactivated Mix & Match Master Discount:", updatedMixMatch.nodeId);
     } catch (actErr) {
       console.warn("[MasterDiscount] Could not auto-reactivate Mix & Match master discount:", actErr);
     }
   }
 
   if (!updatedProductDiscount && productDiscountFunctionId) {
-    console.log("[MasterDiscount] Product Discount master discount missing in Shopify. Creating now...");
     try {
       const created = await createMasterProductDiscount(admin, productDiscountFunctionId, options.productDiscountCombinations);
       if (created) {
@@ -1017,7 +995,6 @@ export async function ensureMasterDiscounts(admin, options = {}) {
         { variables: { id: updatedProductDiscount.nodeId } }
       );
       if (updatedProductDiscount) updatedProductDiscount.status = "ACTIVE";
-      console.log("[MasterDiscount] Automatically reactivated Product Discount Master Discount:", updatedProductDiscount.nodeId);
     } catch (actErr) {
       console.warn("[MasterDiscount] Could not auto-reactivate Product Discount master discount:", actErr);
     }
@@ -1210,7 +1187,6 @@ export async function cleanupLegacyDiscounts(admin) {
         title.toLowerCase().includes("stack-up");
 
       if (isOurAppFunction || isStackUpTitle) {
-        console.log(`[MasterDiscount] Deleting legacy discount: "${title}" (${node.id})`);
         try {
           await admin.graphql(
             `#graphql

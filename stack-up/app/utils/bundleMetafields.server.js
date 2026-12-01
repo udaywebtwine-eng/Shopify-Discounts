@@ -400,7 +400,6 @@ export async function syncAllActiveOffersToShopMetafield(admin, shopDomain = nul
       }
     );
 
-    console.log(`[BundleMetafields] Successfully synced ${productMetafieldsToSet.length} main product(s) to product.metafields.stack_up.paired_bundle across ${activeOffers.length} offer(s).`);
   } catch (err) {
     console.error("[BundleMetafields] Error syncing paired offers to product metafields:", err);
   }

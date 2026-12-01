@@ -393,9 +393,6 @@ export async function syncAllActiveProductDiscountOffersToShopMetafield(admin) {
     // 3. Clean up stale product metafields for products no longer in any targeted offer
     await cleanupStaleProductDiscountMetafields(admin, new Set(productShards.keys()));
 
-    console.log(
-      `[ProductDiscountMetafields] Synced ${shopOffersPayload.length} shop entries & ${productMetafields.length} sharded product metafields.`
-    );
     return {
       success: true,
       activeOffersCount: shopOffersPayload.length + productMetafields.length,

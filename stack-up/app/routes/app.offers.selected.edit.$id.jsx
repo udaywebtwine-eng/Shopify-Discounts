@@ -29,7 +29,6 @@ export const loader = async ({ request, params }) => {
     const numericId = params.id;
     const shop = session?.shop || "";
 
-    console.log("-------------------> [SelectedProducts: EditLoader] Loading offer from DB for numericId:", numericId);
 
     // Fetch offer from DB (Master Engine architecture: DB is the single source of truth)
     const cleanShop = shop.replace(".myshopify.com", "");
@@ -208,7 +207,6 @@ export const loader = async ({ request, params }) => {
     });
 
     const tEnd = performance.now();
-    console.log(`⏱️ [SelectedProducts: EditLoader] Loaded offer ${numericId} in ${(tEnd - t0).toFixed(0)}ms`);
 
     // Check if theme app block for Selected Products / Add-ons is added to theme
     const themeBlockStatus = await checkThemeBlockStatus(admin, "selected", shop);
@@ -350,7 +348,6 @@ export const action = async ({ request, params }) => {
                 where: offerWhere,
             });
             await syncAllActiveSelectedOffersToShopMetafield(admin);
-            console.log("-------------------> 🗑️ [SelectedProducts: Delete] Deleted offer from DB:", numericId);
             return redirect("/app/offers?deleted=true");
         } catch (err) {
             return { error: err instanceof Error ? err.message : "Failed to delete offer." };
@@ -484,8 +481,6 @@ export const action = async ({ request, params }) => {
                     offeredProducts: JSON.stringify(sanitizedOfferedProducts),
                 },
             });
-            console.log("-------------------> 💾 [SelectedProducts: UpdateAction] Successfully updated DB for offer:", numericId);
-
             // Sync Shop Metafield for instant storefront rendering & checkout evaluation
             await syncAllActiveSelectedOffersToShopMetafield(admin);
 

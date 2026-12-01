@@ -405,7 +405,6 @@ export const action = async ({ request }) => {
       },
     });
 
-    console.log("[MixMatchCreate:Action] Successfully created MIX_MATCH offer:", numericId);
 
     // Sync to Shopify Metafields
     const syncRes = await syncAllActiveMixMatchOffersToShopMetafield(admin);

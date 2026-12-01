@@ -16,7 +16,6 @@ import { getActiveMainProductsMap, checkMainProductConflicts } from "../utils/pr
 let cachedFunctionId = null;
 
 export const loader = async ({ request }) => {
-  const t0 = performance.now();
   const { admin, session } = await authenticate.admin(request);
   const shop = session?.shop || "";
 
@@ -93,9 +92,6 @@ export const loader = async ({ request }) => {
     console.warn("Could not query create offer data in single GraphQL call:", err);
     shopTimezone = await getShopTimezone(admin, shop).catch(() => "UTC");
   }
-
-  const tEnd = performance.now();
-  console.log(`⏱️ [PairedProducts: Create Loader] Loaded in ${(tEnd - t0).toFixed(0)}ms (Single batched GraphQL call)`);
 
   const timezoneAbbr = getTimezoneAbbr(shopTimezone);
   const currentTime = getShopCurrentTime(shopTimezone);
@@ -261,7 +257,6 @@ export const action = async ({ request }) => {
         subProducts: JSON.stringify(sanitizedSubProducts),
       },
     });
-    console.log("-------------------> 💾 [PairedProducts: CreateAction] Saved to DB with ID:", numericId);
 
     // Sync to Shop Metafield for instant storefront rendering & checkout evaluation
     await syncAllActiveOffersToShopMetafield(admin);

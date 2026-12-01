@@ -7,9 +7,7 @@ import db from "../db.server";
  * Shopify instructs apps to erase any remaining store data.
  */
 export const action = async ({ request }) => {
-  const { shop, topic } = await authenticate.webhook(request);
-
-  console.log(`[Compliance] Received ${topic} webhook for shop: ${shop}`);
+  const { shop } = await authenticate.webhook(request);
 
   if (shop) {
     try {

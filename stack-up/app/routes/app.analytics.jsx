@@ -55,7 +55,6 @@ const productDetailsCache = new Map();
 const PRODUCT_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export const loader = async ({ request }) => {
-    const t0 = performance.now();
     const { admin, session } = await authenticate.admin(request);
     const shop = session?.shop || "";
     const url = new URL(request.url);
@@ -461,8 +460,6 @@ export const loader = async ({ request }) => {
     });
 
     const productsList = Object.values(productMap).sort((a, b) => b.totalOrders - a.totalOrders);
-    const tEnd = performance.now();
-    console.log(`⏱️ [AnalyticsLoader] Loaded in ${(tEnd - t0).toFixed(0)}ms (${offersData.length} offers, ${productsList.length} products, ${totalOrders} orders)`);
 
     return {
         range: rangeKey,

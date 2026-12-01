@@ -444,7 +444,6 @@ export async function syncAllActiveMixMatchOffersToShopMetafield(admin, shopDoma
       (pid) => !activeProductGids.has(`gid://shopify/Product/${pid}`)
     );
     if (productsToDelete.length > 0) {
-      console.log(`[MixMatchMetafields] Removing mix_match_offer from ${productsToDelete.length} inactive or non-target product(s):`, productsToDelete);
       await removeMixMatchMetafieldFromProducts(admin, productsToDelete);
     }
 
@@ -521,7 +520,6 @@ export async function syncAllActiveMixMatchOffersToShopMetafield(admin, shopDoma
       return { success: false, error: syncErrors.join("; ") };
     }
 
-    console.log(`[MixMatchMetafields] Synced ${productMetafieldsToSet.length} products to product.metafields.stack_up.mix_match_offer across ${activeOffers.length} offers.`);
     return { success: true };
   } catch (err) {
     console.error("[MixMatchMetafields] Error syncing mix-match offers:", err);

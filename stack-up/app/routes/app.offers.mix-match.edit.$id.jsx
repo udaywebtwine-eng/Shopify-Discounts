@@ -623,7 +623,6 @@ export const action = async ({ request, params }) => {
       },
     });
 
-    console.log("[MixMatchEdit:Action] Successfully updated MIX_MATCH offer:", numericId);
 
     // Sync to Shopify Metafields
     const syncRes = await syncAllActiveMixMatchOffersToShopMetafield(admin);

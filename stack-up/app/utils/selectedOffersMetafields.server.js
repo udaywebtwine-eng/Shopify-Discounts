@@ -128,8 +128,6 @@ export async function removeSelectedMetafieldFromProducts(admin, productIds = []
       const userErrors = json.data?.metafieldsDelete?.userErrors || [];
       if (userErrors.length > 0) {
         console.warn("[SelectedOffersMetafield] Warning deleting product selected offers:", userErrors);
-      } else {
-        console.log(`[SelectedOffersMetafield] Cleaned selected_offers from ${chunk.length} product(s).`);
       }
     } catch (err) {
       console.warn("[SelectedOffersMetafield] Error deleting product selected offers:", err);
@@ -415,7 +413,6 @@ export async function syncAllActiveSelectedOffersToShopMetafield(admin, shopDoma
       }
     );
 
-    console.log(`[SelectedOffersMetafield] Successfully synced ${productMetafieldsToSet.length} target product(s) to product.metafields.stack_up.selected_offers across ${activeOffers.length} offer(s).`);
   } catch (err) {
     console.error("[SelectedOffersMetafield] Error syncing selected offers to product metafields:", err);
   }

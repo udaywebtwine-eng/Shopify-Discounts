@@ -371,7 +371,6 @@ export async function syncAllActiveCartGoalOffersToShopMetafield(admin, shopDoma
       throw new Error(userErrors.map((e) => e.message).join(", "));
     }
 
-    console.log(`[CartGoalMetafields] Successfully synced ${activeOffersPayload.length} active Cart Goal offers to shop metafield.`);
     return { success: true, activeOffersCount: activeOffersPayload.length };
   } catch (err) {
     console.error("[CartGoalMetafields] Synchronization error:", err);

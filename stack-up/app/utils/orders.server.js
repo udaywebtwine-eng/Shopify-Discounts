@@ -262,7 +262,6 @@ export async function cleanupMismatchedOrders(shop) {
 
       // Delete invalid records permanently from PostgreSQL
       if (invalidUsageIds.length > 0) {
-        console.log(`[OrderAudit] Deleting ${invalidUsageIds.length} false-match orderUsages for offer ${offer.id} (${offer.title})`);
         await db.orderUsage.deleteMany({
           where: { id: { in: invalidUsageIds } },
         });

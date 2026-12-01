@@ -26,7 +26,6 @@ export const loader = async ({ request, params }) => {
     const numericId = params.id;
     const shop = session?.shop || "";
 
-    console.log("-------------------> [EditLoader] Loading offer for numericId:", numericId);
 
     const cleanShop = shop.replace(".myshopify.com", "");
     const [dbFallback, shopTimezoneRes] = await Promise.all([
@@ -282,7 +281,6 @@ export const loader = async ({ request, params }) => {
     }
 
     const tEnd = performance.now();
-    console.log(`⏱️ [PairedProducts: Edit Loader] Loaded in ${(tEnd - t0).toFixed(0)}ms for numericId: ${numericId}`);
 
     // Check if theme app block for Paired Products / Frequently Bought Together is added
     const themeBlockStatus = await checkThemeBlockStatus(admin, "paired", shop);
@@ -372,7 +370,6 @@ export const action = async ({ request, params }) => {
 
     // Handle Deactivate
     if (intent === "deactivate") {
-        console.log("-------------------> [Deactivate Clicked] Offer ID:", numericId);
         try {
             const existing = await prisma.offer.findFirst({ where: offerWhere });
             if (existing) {
@@ -385,7 +382,6 @@ export const action = async ({ request, params }) => {
                 where: offerWhere,
                 data: { status: "EXPIRED" },
             });
-            console.log("-------------------> 💾 [Deactivate] Synced EXPIRED status to DB for ID:", numericId);
             await syncAllActiveOffersToShopMetafield(admin);
 
             // Best-effort cleanup for any legacy discount node in Shopify
@@ -411,13 +407,11 @@ export const action = async ({ request, params }) => {
 
     // Handle Activate
     if (intent === "activate") {
-        console.log("-------------------> [Activate Clicked] Offer ID:", numericId);
         try {
             await prisma.offer.updateMany({
                 where: offerWhere,
                 data: { status: "ACTIVE" },
             });
-            console.log("-------------------> 💾 [Activate] Synced ACTIVE status to DB for ID:", numericId);
             await syncAllActiveOffersToShopMetafield(admin);
 
             // Best-effort cleanup for any legacy discount node in Shopify
@@ -443,7 +437,6 @@ export const action = async ({ request, params }) => {
 
     // Handle Delete
     if (intent === "delete") {
-        console.log("-------------------> [Delete Clicked] Deleting offer ID:", numericId);
         try {
             const existing = await prisma.offer.findFirst({ where: offerWhere });
             if (existing) {
@@ -455,7 +448,6 @@ export const action = async ({ request, params }) => {
             await prisma.offer.deleteMany({
                 where: offerWhere,
             });
-            console.log("-------------------> 💾 [Delete] Removed offer from DB for ID:", numericId);
             await syncAllActiveOffersToShopMetafield(admin);
 
             // Best-effort cleanup for any legacy discount node in Shopify
@@ -472,7 +464,6 @@ export const action = async ({ request, params }) => {
                 ).catch(() => { });
             }
 
-            console.log("-------------------> 🎉 [EditAction] Offer deleted successfully!");
             return redirect("/app/offers?deleted=true");
         } catch (err) {
             console.error("-------------------> [EditAction] Error deleting offer:", err);
@@ -585,11 +576,6 @@ export const action = async ({ request, params }) => {
     const effectiveStartsAt = dateToShopISO(startsAtDate, startsAtTime, shopTimezone) || new Date().toISOString();
     const effectiveEndsAt = hasEndDate && endsAtDate ? dateToShopISO(endsAtDate, endsAtTime, shopTimezone) : null;
 
-    console.log("-------------------> [Save Edit Clicked]");
-    console.log("------------------->   Offer ID:", numericId);
-    console.log("------------------->   Updated Title:", title);
-    console.log("------------------->   Updated Percentage:", percentage + "%");
-
     try {
         const existing = await prisma.offer.findFirst({ where: offerWhere });
         if (existing) {
@@ -620,7 +606,6 @@ export const action = async ({ request, params }) => {
         // Sync updated bundle data to Shop Metafield for instant storefront rendering
         await syncAllActiveOffersToShopMetafield(admin);
 
-        console.log("-------------------> 🎉 [Save Edit Success] Offer updated directly in DB and shop metafield!");
         return redirect("/app/offers?updated=true");
     } catch (err) {
         console.error("-------------------> [Save Edit Failed] Exception:", err);
