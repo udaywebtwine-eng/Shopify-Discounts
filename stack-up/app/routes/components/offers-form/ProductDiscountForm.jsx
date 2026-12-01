@@ -79,7 +79,7 @@ export default function ProductDiscountForm({
   offer = null,
   shopTimezone,
   timezoneAbbr,
-  shopCurrency = "USD",
+  shopCurrency,
   nextOfferNumber = 1,
   isFunctionDeployed = true,
   conflictData = null,
