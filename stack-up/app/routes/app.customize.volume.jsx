@@ -46,6 +46,7 @@ export const loader = async ({ request }) => {
 
   let savedSettings = null;
   let activeThemeId = null;
+  let shopCurrency = "";
 
   try {
     const response = await admin.graphql(
@@ -53,6 +54,7 @@ export const loader = async ({ request }) => {
       query GetVolumeWidgetSettingsAndTheme {
         shop {
           id
+          currencyCode
           metafield(namespace: "stack_up", key: "volume_widget_settings") {
             value
           }
@@ -65,6 +67,7 @@ export const loader = async ({ request }) => {
       }`
     );
     const json = await response.json();
+    shopCurrency = json.data?.shop?.currencyCode || "";
     const rawMetafield = json.data?.shop?.metafield?.value;
     if (rawMetafield) {
       try {
@@ -106,6 +109,7 @@ export const loader = async ({ request }) => {
     isAppEmbedEnabled,
     appEmbedUrl,
     shopName,
+    shopCurrency,
   };
 };
 
@@ -177,7 +181,7 @@ export const action = async ({ request }) => {
 };
 
 export default function VolumeDiscountCustomize() {
-  const { settings: initialSettings, themeEditorUrl, isBlockAdded = false, isAppEmbedEnabled = true, appEmbedUrl = "" } = useLoaderData();
+  const { settings: initialSettings, themeEditorUrl, isBlockAdded = false, isAppEmbedEnabled = true, appEmbedUrl = "", shopCurrency = "" } = useLoaderData();
   const actionData = useActionData();
   const submit = useSubmit();
   const navigation = useNavigation();
@@ -665,6 +669,7 @@ export default function VolumeDiscountCustomize() {
                   { quantity: 3, discountType: "percent", value: 20, title: "Buy 3+", label: "Save 20%", badge: "", isDefault: false },
                 ]}
                 asSection={true}
+                shopCurrency={shopCurrency}
                 widgetSettings={{
                   content,
                   styles,

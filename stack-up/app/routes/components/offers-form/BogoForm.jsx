@@ -1087,6 +1087,7 @@ export default function BogoForm({
         sameItem={dealType === "BUY_X_GET_Y" ? false : dealType === "BUY_X_GET_X" ? true : bogoSameItem}
         widgetTitle={widgetTitle}
         shopDomain={shop}
+        shopCurrency={shopCurrency}
         widgetSettings={widgetSettings}
         asSection={true}
       />

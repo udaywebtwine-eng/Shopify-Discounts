@@ -5,6 +5,7 @@ import { authenticate } from "../shopify.server";
 import { syncAppStatusMetafield } from "../utils/appStatus.server";
 import { DEFAULT_PRODUCT_DISCOUNT_WIDGET_SETTINGS } from "../utils/productDiscountConstants";
 import { syncAllActiveProductDiscountOffersToShopMetafield } from "../utils/productDiscountMetafields.server";
+import { formatMoney } from "../utils/currency";
 
 function normalizeSettings(raw) {
   const ab = raw?.announcementBar || {};
@@ -40,12 +41,14 @@ export const loader = async ({ request }) => {
 
   let savedSettings = null;
   let activeThemeId = null;
+  let shopCurrency = "";
 
   try {
     const res = await admin.graphql(
       `#graphql
       query GetProductDiscountCustomize {
         shop {
+          currencyCode
           metafield(namespace: "stack_up", key: "product_discount_widget_settings") {
             value
           }
@@ -58,6 +61,7 @@ export const loader = async ({ request }) => {
       }`
     );
     const json = await res.json();
+    shopCurrency = json.data?.shop?.currencyCode || "";
     const rawVal = json.data?.shop?.metafield?.value;
     if (rawVal) {
       savedSettings = JSON.parse(rawVal);
@@ -79,6 +83,7 @@ export const loader = async ({ request }) => {
     settings: savedSettings || DEFAULT_PRODUCT_DISCOUNT_WIDGET_SETTINGS,
     isAppEmbedEnabled,
     appEmbedUrl,
+    shopCurrency,
   };
 };
 
@@ -139,7 +144,7 @@ export const action = async ({ request }) => {
 };
 
 export default function ProductDiscountCustomize() {
-  const { settings: initialSettings, isAppEmbedEnabled = true, appEmbedUrl = "" } = useLoaderData();
+  const { settings: initialSettings, isAppEmbedEnabled = true, appEmbedUrl = "", shopCurrency = "" } = useLoaderData();
   const actionData = useActionData();
   const submit = useSubmit();
   const navigation = useNavigation();
@@ -542,11 +547,11 @@ export default function ProductDiscountCustomize() {
                 <div style={{ display: "inline-flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
                   {productBadge.showStrikethrough && (
                     <span style={{ textDecoration: "line-through", color: "#6b7280", fontSize: "15px" }}>
-                      $85.00
+                      {formatMoney(85, shopCurrency)}
                     </span>
                   )}
                   <span style={{ fontWeight: 700, fontSize: "18px", color: productBadge.salePriceColor }}>
-                    $42.50
+                    {formatMoney(42.5, shopCurrency)}
                   </span>
                   <span
                     style={{
@@ -562,7 +567,7 @@ export default function ProductDiscountCustomize() {
                   </span>
                 </div>
               ) : (
-                <div style={{ fontSize: "16px", fontWeight: 600, color: "#111827" }}>$85.00</div>
+                <div style={{ fontSize: "16px", fontWeight: 600, color: "#111827" }}>{formatMoney(85, shopCurrency)}</div>
               )}
             </div>
           </div>

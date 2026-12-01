@@ -44,6 +44,7 @@ export const loader = async ({ request }) => {
 
   let savedSettings = null;
   let activeThemeId = null;
+  let shopCurrency = "";
 
   try {
     const response = await admin.graphql(
@@ -51,6 +52,7 @@ export const loader = async ({ request }) => {
       query GetSelectedWidgetSettingsAndTheme {
         shop {
           id
+          currencyCode
           metafield(namespace: "stack_up", key: "selected_widget_settings") {
             value
           }
@@ -63,6 +65,7 @@ export const loader = async ({ request }) => {
       }`
     );
     const json = await response.json();
+    shopCurrency = json.data?.shop?.currencyCode || "";
     const rawMetafield = json.data?.shop?.metafield?.value;
     if (rawMetafield) {
       try {
@@ -104,6 +107,7 @@ export const loader = async ({ request }) => {
     isAppEmbedEnabled,
     appEmbedUrl,
     shopName,
+    shopCurrency,
   };
 };
 
@@ -175,7 +179,7 @@ export const action = async ({ request }) => {
 };
 
 export default function SelectedProductsCustomize() {
-  const { settings: initialSettings, themeEditorUrl, isBlockAdded = false, isAppEmbedEnabled = true, appEmbedUrl = "" } = useLoaderData();
+  const { settings: initialSettings, themeEditorUrl, isBlockAdded = false, isAppEmbedEnabled = true, appEmbedUrl = "", shopCurrency = "" } = useLoaderData();
   const actionData = useActionData();
   const submit = useSubmit();
   const navigation = useNavigation();
@@ -601,10 +605,11 @@ export default function SelectedProductsCustomize() {
                 title="Special Add-Ons Just for You"
                 widgetTitle="Special Add-Ons Just for You"
                 percentage={15}
-                targetProducts={[{ title: "Floral Summer Dress", price: "$48.00" }]}
+                shopCurrency={shopCurrency}
+                targetProducts={[{ title: "Floral Summer Dress", price: 48 }]}
                 offeredProducts={[
-                  { id: "p1", title: "Matching Silk Scarf", price: "$18.00" },
-                  { id: "p2", title: "Handmade Beaded Bracelet", price: "$14.00" },
+                  { id: "p1", title: "Matching Silk Scarf", price: 18 },
+                  { id: "p2", title: "Handmade Beaded Bracelet", price: 14 },
                 ]}
                 widgetSettings={{
                   content,

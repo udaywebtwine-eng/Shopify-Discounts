@@ -47,6 +47,7 @@ export const loader = async ({ request }) => {
 
   let savedSettings = null;
   let activeThemeId = null;
+  let shopCurrency = "";
 
   try {
     const response = await admin.graphql(
@@ -54,6 +55,7 @@ export const loader = async ({ request }) => {
       query GetBogoWidgetSettingsAndTheme {
         shop {
           id
+          currencyCode
           metafield(namespace: "stack_up", key: "bogo_widget_settings") {
             value
           }
@@ -66,6 +68,7 @@ export const loader = async ({ request }) => {
       }`
     );
     const json = await response.json();
+    shopCurrency = json.data?.shop?.currencyCode || "";
     const rawMetafield = json.data?.shop?.metafield?.value;
     if (rawMetafield) {
       try {
@@ -112,6 +115,7 @@ export const loader = async ({ request }) => {
     appEmbedUrl,
     shopName,
     shop: session.shop,
+    shopCurrency,
   };
 };
 
@@ -183,7 +187,7 @@ export const action = async ({ request }) => {
 };
 
 export default function BogoCustomize() {
-  const { settings: initialSettings, themeEditorUrl, isBlockAdded = false, isAppEmbedEnabled = true, appEmbedUrl = "", shopName, shop } = useLoaderData();
+  const { settings: initialSettings, themeEditorUrl, isBlockAdded = false, isAppEmbedEnabled = true, appEmbedUrl = "", shopName, shop, shopCurrency = "" } = useLoaderData();
   const actionData = useActionData();
   const submit = useSubmit();
   const navigation = useNavigation();
@@ -668,6 +672,7 @@ export default function BogoCustomize() {
                   display,
                 }}
                 shopDomain={shop}
+                shopCurrency={shopCurrency}
                 asSection={false}
               />
             </div>

@@ -16,6 +16,7 @@ export const loader = async ({ request }) => {
 
   let savedSettings = null;
   let activeThemeId = null;
+  let shopCurrency = "";
 
   try {
     const response = await admin.graphql(
@@ -23,6 +24,7 @@ export const loader = async ({ request }) => {
       query GetMixMatchWidgetSettingsAndTheme {
         shop {
           id
+          currencyCode
           metafield(namespace: "stack_up", key: "mix_match_widget_settings") {
             value
           }
@@ -35,6 +37,7 @@ export const loader = async ({ request }) => {
       }`
     );
     const json = await response.json();
+    shopCurrency = json.data?.shop?.currencyCode || "";
     const rawMetafield = json.data?.shop?.metafield?.value;
     if (rawMetafield) {
       try {
@@ -75,6 +78,7 @@ export const loader = async ({ request }) => {
     isAppEmbedEnabled,
     appEmbedUrl,
     shopName,
+    shopCurrency,
   };
 };
 
@@ -146,7 +150,7 @@ export const action = async ({ request }) => {
 };
 
 export default function MixMatchWidgetCustomize() {
-  const { settings: initialSettings, themeEditorUrl, isBlockAdded = false, isAppEmbedEnabled = true, appEmbedUrl = "" } = useLoaderData();
+  const { settings: initialSettings, themeEditorUrl, isBlockAdded = false, isAppEmbedEnabled = true, appEmbedUrl = "", shopCurrency = "" } = useLoaderData();
   const actionData = useActionData();
   const submit = useSubmit();
   const navigation = useNavigation();
@@ -647,6 +651,7 @@ export default function MixMatchWidgetCustomize() {
               {/* ================= LIVE WIDGET PREVIEW ================= */}
               <MixMatchWidgetPreview
                 asSection={true}
+                shopCurrency={shopCurrency}
                 widgetTitle={content.heading?.replace("{widgettitle}", "Build Your Custom Box")}
                 widgetSubtitle={content.subheading || "Select your favorite items to fill your box"}
                 minItems={3}

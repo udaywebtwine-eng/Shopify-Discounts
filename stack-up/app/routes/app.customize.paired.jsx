@@ -4,6 +4,7 @@ import { useAppBridge, SaveBar } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 import { checkAllThemeBlocksStatus } from "../utils/themeBlockStatus.server";
 import { syncAppStatusMetafield } from "../utils/appStatus.server";
+import { formatMoney } from "../utils/currency";
 
 // Default settings used as fallback if merchant hasn't saved customizations yet
 const DEFAULT_SETTINGS = {
@@ -42,6 +43,7 @@ export const loader = async ({ request }) => {
 
   let savedSettings = null;
   let activeThemeId = null;
+  let shopCurrency = "";
 
   try {
     const response = await admin.graphql(
@@ -49,6 +51,7 @@ export const loader = async ({ request }) => {
       query GetWidgetSettingsAndTheme {
         shop {
           id
+          currencyCode
           metafield(namespace: "stack_up", key: "paired_widget_settings") {
             value
           }
@@ -61,6 +64,7 @@ export const loader = async ({ request }) => {
       }`
     );
     const json = await response.json();
+    shopCurrency = json.data?.shop?.currencyCode || "";
     const rawMetafield = json.data?.shop?.metafield?.value;
     if (rawMetafield) {
       try {
@@ -105,6 +109,7 @@ export const loader = async ({ request }) => {
     isAppEmbedEnabled,
     appEmbedUrl,
     shopName,
+    shopCurrency,
   };
 };
 
@@ -176,7 +181,7 @@ export const action = async ({ request }) => {
 };
 
 export default function PairedProductsCustomize() {
-  const { settings: initialSettings, themeEditorUrl, isBlockAdded = false, isAppEmbedEnabled = true, appEmbedUrl = "" } = useLoaderData();
+  const { settings: initialSettings, themeEditorUrl, isBlockAdded = false, isAppEmbedEnabled = true, appEmbedUrl = "", shopCurrency = "" } = useLoaderData();
   const actionData = useActionData();
   const submit = useSubmit();
   const navigation = useNavigation();
@@ -710,8 +715,8 @@ export default function PairedProductsCustomize() {
                       </div>
                     </div>
                     <div style={{ textAlign: "right", flexShrink: 0 }}>
-                      <div style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>$48.00</div>
-                      <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 500, marginTop: "2px" }}>($24.00 each)</div>
+                      <div style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>{formatMoney(48, shopCurrency)}</div>
+                      <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 500, marginTop: "2px" }}>({formatMoney(24, shopCurrency)} each)</div>
                     </div>
                   </div>
 
@@ -793,7 +798,7 @@ export default function PairedProductsCustomize() {
                       <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>Color: Navy Blue</div>
                     </div>
                     <div style={{ textAlign: "right", flexShrink: 0 }}>
-                      <div style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>$24.00</div>
+                      <div style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>{formatMoney(24, shopCurrency)}</div>
                     </div>
                   </div>
                 </div>
@@ -816,8 +821,8 @@ export default function PairedProductsCustomize() {
                     <div>
                       <div style={{ fontSize: "11px", fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.04em" }}>Bundle Subtotal</div>
                       <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginTop: "3px" }}>
-                        <span style={{ fontSize: "18px", fontWeight: 800, color: "#0f172a" }}>$57.60</span>
-                        <span style={{ fontSize: "13px", color: "#94a3b8", textDecoration: "line-through" }}>$72.00</span>
+                        <span style={{ fontSize: "18px", fontWeight: 800, color: "#0f172a" }}>{formatMoney(57.6, shopCurrency)}</span>
+                        <span style={{ fontSize: "13px", color: "#94a3b8", textDecoration: "line-through" }}>{formatMoney(72, shopCurrency)}</span>
                       </div>
                     </div>
                     {display.showSaleBadge && (

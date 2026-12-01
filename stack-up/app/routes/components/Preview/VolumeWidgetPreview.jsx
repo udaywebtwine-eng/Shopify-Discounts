@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { formatMoney } from "../../../utils/currency";
 
 /**
  * Helper to clean and parse price
@@ -9,11 +10,6 @@ function parsePrice(raw) {
   const cleaned = String(raw).replace(/[^0-9.]/g, "");
   const val = parseFloat(cleaned);
   return isNaN(val) ? 0 : val;
-}
-
-function formatMoney(amount) {
-  const num = typeof amount === "number" ? amount : parseFloat(amount) || 0;
-  return `$${num.toFixed(2)}`;
 }
 
 /**
@@ -55,6 +51,7 @@ export default function VolumeWidgetPreview({
   products = [],
   tiers = [],
   shopDomain = "",
+  shopCurrency = "",
   asSection = false,
   widgetSettings = null,
 }) {
@@ -241,7 +238,7 @@ export default function VolumeWidgetPreview({
             {primaryProduct.title}
           </div>
           <div style={{ fontSize: "11px", color: "#6b7280" }}>
-            Base Price: <strong style={{ color: "#111827" }}>{formatMoney(basePrice)}</strong>
+            Base Price: <strong style={{ color: "#111827" }}>{formatMoney(basePrice, shopCurrency)}</strong>
           </div>
         </div>
       </div>
@@ -357,7 +354,7 @@ export default function VolumeWidgetPreview({
                     letterSpacing: "-0.01em",
                   }}
                 >
-                  {formatMoney(tierTotal)}
+                  {formatMoney(tierTotal, shopCurrency)}
                 </div>
                 {tierHasDiscount && (
                   <div
@@ -368,7 +365,7 @@ export default function VolumeWidgetPreview({
                       marginTop: "1px",
                     }}
                   >
-                    {formatMoney(basePrice * qty)}
+                    {formatMoney(basePrice * qty, shopCurrency)}
                   </div>
                 )}
               </div>
@@ -416,7 +413,7 @@ export default function VolumeWidgetPreview({
                 <path d="M16 10a4 4 0 0 1-8 0" />
               </svg>
               <span>
-                {customButtonText.replace(/\{quantity\}/gi, String(activeQty))} • {formatMoney(discountedTotal)}
+                {customButtonText.replace(/\{quantity\}/gi, String(activeQty))} • {formatMoney(discountedTotal, shopCurrency)}
               </span>
             </button>
           )}
@@ -439,7 +436,7 @@ export default function VolumeWidgetPreview({
               }}
             >
               <span>🎉 Total Savings:</span>
-              <span>{formatMoney(savedAmount)}</span>
+              <span>{formatMoney(savedAmount, shopCurrency)}</span>
               <span>
                 ({isFixed && originalTotal > 0 ? Math.min(100, Math.round((savedAmount / originalTotal) * 100)) : activeTier.value}% OFF)
               </span>

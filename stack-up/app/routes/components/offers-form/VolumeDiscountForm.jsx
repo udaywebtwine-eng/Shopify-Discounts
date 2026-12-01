@@ -1086,6 +1086,7 @@ export default function VolumeDiscountForm({
         products={products}
         tiers={tiers}
         shopDomain={shop || offer?.shop}
+        shopCurrency={shopCurrency}
         widgetSettings={widgetSettings}
       />
 

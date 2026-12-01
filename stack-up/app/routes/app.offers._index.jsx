@@ -184,46 +184,46 @@ export const loader = async ({ request }) => {
         const typeLabel = isProductDiscount
             ? "Product Discount"
             : isMixMatch
-            ? "Mix & Match"
-            : isCartGoal
-                ? "Cart Goal"
-                : isBogo
-                    ? "BOGO & Buy X Get Y"
-                    : isVolume
-                        ? "Volume Discount"
-                        : isSelected
-                            ? "Product Add-ons"
-                            : "Frequently Bought";
+                ? "Mix & Match"
+                : isCartGoal
+                    ? "Cart Goal"
+                    : isBogo
+                        ? "BOGO & Buy X Get Y"
+                        : isVolume
+                            ? "Volume Discount"
+                            : isSelected
+                                ? "Product Add-ons"
+                                : "Frequently Bought";
 
         const typeBadgeTone = isProductDiscount
             ? "critical"
             : isMixMatch
-            ? "magic"
-            : isCartGoal
-                ? "success"
-                : isBogo
-                    ? "magic"
-                    : isVolume
-                        ? "success"
-                        : isSelected
-                            ? "caution"
-                            : "info";
+                ? "magic"
+                : isCartGoal
+                    ? "success"
+                    : isBogo
+                        ? "magic"
+                        : isVolume
+                            ? "success"
+                            : isSelected
+                                ? "caution"
+                                : "info";
 
         const productSummary = isProductDiscount
             ? (pdSummary || "All Products")
             : isMixMatch
-            ? `${mainCount} Product${mainCount === 1 ? "" : "s"} (${subCount} Tier${subCount === 1 ? "" : "s"})`
-            : isCartGoal
-                ? `${mainCount} Tier${mainCount === 1 ? "" : "s"}${subCount > 0 ? ` (${subCount} Gift)` : ""}`
-                : isBogo
-                    ? (subCount > 0
-                        ? `${mainCount} Buy + ${subCount} Reward`
-                        : `${mainCount} Product${mainCount === 1 ? "" : "s"} (BOGO)`)
-                    : isVolume
-                        ? `${mainCount} Product${mainCount === 1 ? "" : "s"} (${subCount} Tiers)`
-                        : isSelected
-                            ? `${mainCount} Target + ${subCount} Add-on`
-                            : `${mainCount} Main + ${subCount} Sub`;
+                ? `${mainCount} Product${mainCount === 1 ? "" : "s"} (${subCount} Tier${subCount === 1 ? "" : "s"})`
+                : isCartGoal
+                    ? `${mainCount} Tier${mainCount === 1 ? "" : "s"}${subCount > 0 ? ` (${subCount} Gift)` : ""}`
+                    : isBogo
+                        ? (subCount > 0
+                            ? `${mainCount} Buy + ${subCount} Reward`
+                            : `${mainCount} Product${mainCount === 1 ? "" : "s"} (BOGO)`)
+                        : isVolume
+                            ? `${mainCount} Product${mainCount === 1 ? "" : "s"} (${subCount} Tiers)`
+                            : isSelected
+                                ? `${mainCount} Target + ${subCount} Add-on`
+                                : `${mainCount} Main + ${subCount} Sub`;
 
         // Determine theme block status for this offer type
         const blockKey = isMixMatch
@@ -721,7 +721,7 @@ export default function AllOffersIndex() {
                 </s-button>
             </s-menu>
             {/* KPI Metric Cards */}
-            <s-box border="small" borderRadius="base" padding="small">
+            <s-section border="small" borderRadius="base" padding="small">
                 <s-grid
                     gridTemplateColumns="@container (inline-size <= 600px) 1fr, 1fr auto 1fr auto 1fr auto 1fr"
                     gap="small"
@@ -739,10 +739,10 @@ export default function AllOffersIndex() {
                         />,
                     ])}
                 </s-grid>
-            </s-box>
+            </s-section>
 
             {/* Filter and Table Section (Matches original Polaris design) */}
-            <s-box paddingBlockStart="large">
+            <s-box paddingBlockStart="small-300">
                 <s-section padding="none">
                     <s-table>
                         {/* Filters Toolbar Slot */}
@@ -910,16 +910,16 @@ export default function AllOffersIndex() {
                                     const editUrl = offer.type === "PRODUCT_DISCOUNT"
                                         ? `/app/offers/product-discount/edit/${offer.numericId}`
                                         : offer.type === "MIX_MATCH"
-                                        ? `/app/offers/mix-match/edit/${offer.numericId}`
-                                        : offer.type === "SELECTED"
-                                            ? `/app/offers/selected/edit/${offer.numericId}`
-                                            : offer.type === "VOLUME"
-                                                ? `/app/offers/volume/edit/${offer.numericId}`
-                                                : offer.type === "BOGO"
-                                                    ? `/app/offers/bogo/edit/${offer.numericId}`
-                                                    : offer.type === "CART_GOAL"
-                                                        ? `/app/offers/cart-goal/edit/${offer.numericId}`
-                                                        : `/app/offers/paired/edit/${offer.numericId}`;
+                                            ? `/app/offers/mix-match/edit/${offer.numericId}`
+                                            : offer.type === "SELECTED"
+                                                ? `/app/offers/selected/edit/${offer.numericId}`
+                                                : offer.type === "VOLUME"
+                                                    ? `/app/offers/volume/edit/${offer.numericId}`
+                                                    : offer.type === "BOGO"
+                                                        ? `/app/offers/bogo/edit/${offer.numericId}`
+                                                        : offer.type === "CART_GOAL"
+                                                            ? `/app/offers/cart-goal/edit/${offer.numericId}`
+                                                            : `/app/offers/paired/edit/${offer.numericId}`;
                                     return (
                                         <s-table-row key={offer.id}>
                                             {/* Offer Name */}

@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { formatMoney } from "../../../utils/currency";
 
 function parsePrice(raw) {
   if (typeof raw === "number") return isNaN(raw) ? 0 : raw;
@@ -6,11 +7,6 @@ function parsePrice(raw) {
   const cleaned = String(raw).replace(/[^0-9.]/g, "");
   const val = parseFloat(cleaned);
   return isNaN(val) ? 0 : val;
-}
-
-function formatMoney(amount) {
-  const num = typeof amount === "number" ? amount : parseFloat(amount) || 0;
-  return `$${num.toFixed(2)}`;
 }
 
 export default function BogoWidgetPreview({
@@ -25,6 +21,7 @@ export default function BogoWidgetPreview({
   widgetTitle = "",
   widgetSettings = null,
   shopDomain = "",
+  shopCurrency = "",
   asSection = true,
 }) {
   const [selectedProductIndex, setSelectedProductIndex] = useState(0);
@@ -254,12 +251,12 @@ export default function BogoWidgetPreview({
               {activeBuyProduct.title}
             </div>
             <div style={{ fontSize: "11px", color: "#6b7280", marginTop: "2px", whiteSpace: "nowrap" }}>
-              {formatMoney(buyUnitPrice)} per item
+              {formatMoney(buyUnitPrice, shopCurrency)} per item
             </div>
           </div>
           <div style={{ textAlign: "right", flexShrink: 0, paddingLeft: "8px" }}>
             <div style={{ fontSize: "14px", fontWeight: 700, color: "#111827" }}>
-              {formatMoney(buyTotal)}
+              {formatMoney(buyTotal, shopCurrency)}
             </div>
           </div>
         </div>
@@ -369,16 +366,16 @@ export default function BogoWidgetPreview({
               {activeGetProduct.title}
             </div>
             <div style={{ fontSize: "11px", color: "#6b7280", marginTop: "2px", whiteSpace: "nowrap" }}>
-              {formatMoney(discountedGetUnitPrice)} per item
+              {formatMoney(discountedGetUnitPrice, shopCurrency)} per item
             </div>
           </div>
           <div style={{ textAlign: "right", flexShrink: 0, paddingLeft: "8px" }}>
             <div style={{ fontSize: "14px", fontWeight: 700, color: "#111827" }}>
-              {formatMoney(discountedGetTotal)}
+              {formatMoney(discountedGetTotal, shopCurrency)}
             </div>
             {finalDiscountAmount > 0 && (
               <div style={{ fontSize: "11px", color: "#9ca3af", textDecoration: "line-through" }}>
-                {formatMoney(getOriginalTotal)}
+                {formatMoney(getOriginalTotal, shopCurrency)}
               </div>
             )}
           </div>
@@ -427,7 +424,7 @@ export default function BogoWidgetPreview({
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", marginBottom: "4px" }}>
               <span style={{ color: "#6b7280" }}>Discount</span>
               <span style={{ fontWeight: 600, color: "#ef4444" }}>
-                -{formatMoney(finalDiscountAmount)}
+                -{formatMoney(finalDiscountAmount, shopCurrency)}
               </span>
             </div>
           )}
@@ -436,11 +433,11 @@ export default function BogoWidgetPreview({
             <div style={{ textAlign: "right" }}>
               {finalDiscountAmount > 0 && (
                 <span style={{ fontSize: "12px", color: "#9ca3af", textDecoration: "line-through", marginRight: "6px" }}>
-                  {formatMoney(originalGrandTotal)}
+                  {formatMoney(originalGrandTotal, shopCurrency)}
                 </span>
               )}
               <span style={{ fontSize: "15px", fontWeight: 800, color: "#111827" }}>
-                {formatMoney(finalGrandTotal)}
+                {formatMoney(finalGrandTotal, shopCurrency)}
               </span>
             </div>
           </div>
