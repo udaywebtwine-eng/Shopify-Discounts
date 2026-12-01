@@ -1,4 +1,4 @@
-/**
+  /**
  * StackUp Storefront Product / Flash Sale Discount Engine
  * Renders:
  *  1. Top Announcement Bar with live Countdown Timer & close button

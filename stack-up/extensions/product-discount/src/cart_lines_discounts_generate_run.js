@@ -61,6 +61,8 @@ function normalizeOffer(raw) {
     excludedProductIds: raw.excludedProductIds || raw.ex || [],
     startsAt: raw.startsAt || raw.s || null,
     endsAt: raw.endsAt || raw.e || null,
+    startLocalDate: raw.sd || null,
+    endLocalDate: raw.ed || null,
     isBarOnly: Boolean(raw.barOnly),
   };
 }
@@ -73,17 +75,13 @@ function isOfferActiveOnDate(offer, localDate) {
   if (!localDate || typeof localDate !== 'string') return true;
 
   const currentDay = localDate.slice(0, 10);
-  if (offer.startsAt) {
-    const startDay = String(offer.startsAt).slice(0, 10);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(startDay) && currentDay < startDay) {
-      return false;
-    }
+  const startDay = offer.startLocalDate || (offer.startsAt ? String(offer.startsAt).slice(0, 10) : null);
+  if (startDay && /^\d{4}-\d{2}-\d{2}$/.test(startDay) && currentDay < startDay) {
+    return false;
   }
-  if (offer.endsAt) {
-    const endDay = String(offer.endsAt).slice(0, 10);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(endDay) && currentDay > endDay) {
-      return false;
-    }
+  const endDay = offer.endLocalDate || (offer.endsAt ? String(offer.endsAt).slice(0, 10) : null);
+  if (endDay && /^\d{4}-\d{2}-\d{2}$/.test(endDay) && currentDay > endDay) {
+    return false;
   }
   return true;
 }

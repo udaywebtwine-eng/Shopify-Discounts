@@ -22,6 +22,7 @@ import {
 import { ensureMasterDiscounts } from "../utils/masterDiscount.server";
 import { syncAllActiveCartGoalOffersToShopMetafield } from "../utils/cartGoalMetafields.server";
 import CartGoalWidgetPreview from "./components/Preview/CartGoalWidgetPreview";
+import OfferScheduleSection from "./components/offers/OfferScheduleSection";
 
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
@@ -1021,81 +1022,24 @@ export default function CartGoalCreateRoute() {
           </s-section>
 
           {/* Section: Active Dates */}
-          <s-section heading="Active dates">
-            <s-stack gap="base">
-              {shopTimezone && (
-                <s-paragraph tone="subdued">
-                  Times are based on your store timezone ({shopTimezone}).
-                </s-paragraph>
-              )}
-              <s-grid gridTemplateColumns="repeat(2, 1fr)" gap="base">
-                <s-grid-item gridColumn="span 1">
-                  <s-date-field
-                    label="Start date"
-                    value={startsAtDate || ""}
-                    allow={`${todayStr}--`}
-                    onChange={(e) => setStartsAtDate(e.target.value)}
-                  ></s-date-field>
-                </s-grid-item>
-
-                <s-grid-item gridColumn="span 1">
-                  <s-select
-                    label={`Start time (${tzAbbr})`}
-                    value={startsAtTime}
-                    onChange={(e) => setStartsAtTime(e.target.value)}
-                  >
-                    {startTimeOptions.map((opt) => (
-                      <s-option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </s-option>
-                    ))}
-                  </s-select>
-                </s-grid-item>
-
-                <s-grid-item gridColumn="span 2">
-                  <s-checkbox
-                    label="Set end date"
-                    checked={hasEndDate}
-                    onChange={(e) => {
-                      const checked = e.currentTarget.checked;
-                      setHasEndDate(checked);
-                      if (!checked) {
-                        setEndsAtDate("");
-                        setEndsAtTime("23:59:59");
-                      }
-                    }}
-                  ></s-checkbox>
-                </s-grid-item>
-
-                {hasEndDate && (
-                  <>
-                    <s-grid-item gridColumn="span 1">
-                      <s-date-field
-                        label="End date"
-                        value={endsAtDate || ""}
-                        allow={`${startsAtDate || todayStr}--`}
-                        onChange={(e) => setEndsAtDate(e.target.value)}
-                      ></s-date-field>
-                    </s-grid-item>
-
-                    <s-grid-item gridColumn="span 1">
-                      <s-select
-                        label={`End time (${tzAbbr})`}
-                        value={endsAtTime}
-                        onChange={(e) => setEndsAtTime(e.target.value)}
-                      >
-                        {endTimeOptions.map((opt) => (
-                          <s-option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </s-option>
-                        ))}
-                      </s-select>
-                    </s-grid-item>
-                  </>
-                )}
-              </s-grid>
-            </s-stack>
-          </s-section>
+          <OfferScheduleSection
+            shopTimezone={shopTimezone}
+            timezoneAbbr={tzAbbr}
+            todayStr={todayStr}
+            minStartDate={todayStr}
+            startsAtDate={startsAtDate}
+            onStartsAtDateChange={setStartsAtDate}
+            startsAtTime={startsAtTime}
+            onStartsAtTimeChange={setStartsAtTime}
+            hasEndDate={hasEndDate}
+            onHasEndDateChange={setHasEndDate}
+            endsAtDate={endsAtDate}
+            onEndsAtDateChange={setEndsAtDate}
+            endsAtTime={endsAtTime}
+            onEndsAtTimeChange={setEndsAtTime}
+            startTimeOptions={startTimeOptions}
+            endTimeOptions={endTimeOptions}
+          />
 
           {/* Section: Combinations */}
           <s-section heading="Combinations">

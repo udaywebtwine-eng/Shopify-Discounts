@@ -1,5 +1,5 @@
 import prisma from "../db.server.js";
-import { computeOfferStatus } from "./timezone.js";
+import { computeOfferStatus, formatDateInShopTimezone } from "./timezone.js";
 import { DEFAULT_PRODUCT_DISCOUNT_WIDGET_SETTINGS } from "./productDiscountConstants.js";
 
 export { DEFAULT_PRODUCT_DISCOUNT_WIDGET_SETTINGS };
@@ -149,7 +149,7 @@ async function cleanupStaleProductDiscountMetafields(admin, activeProductIdsSet)
 
     for (let i = 0; i < toDelete.length; i += 25) {
       const batch = toDelete.slice(i, i + 25);
-      await admin.graphql(
+      const delRes = await admin.graphql(
         `#graphql
         mutation DeleteStaleProductDiscountMetafields($metafields: [MetafieldIdentifierInput!]!) {
           metafieldsDelete(metafields: $metafields) {
@@ -159,9 +159,15 @@ async function cleanupStaleProductDiscountMetafields(admin, activeProductIdsSet)
         }`,
         { variables: { metafields: batch } }
       );
+      const delJson = await delRes.json();
+      const delErrors = delJson.data?.metafieldsDelete?.userErrors || [];
+      if (delErrors.length > 0) {
+        throw new Error(delErrors.map((e) => e.message).join(", "));
+      }
     }
   } catch (err) {
-    console.warn("[ProductDiscountMetafields] Stale cleanup warning:", err.message);
+    console.error("[ProductDiscountMetafields] Stale cleanup error:", err.message);
+    throw err;
   }
 }
 
@@ -237,14 +243,13 @@ export async function syncAllActiveProductDiscountOffersToShopMetafield(admin) {
 
       if (discountValue <= 0) continue;
 
-      const maxCapNum = Number(cfg.maxCap || 0);
-      const maxCap = Number.isFinite(maxCapNum) && maxCapNum > 0 ? maxCapNum : null;
-
       const excludedProductIds = normalizeProductIds(cfg.excludedProductIds);
       const excludedSet = new Set(excludedProductIds);
 
       const startsAt = offer.startsAt ? new Date(offer.startsAt).toISOString() : null;
       const endsAt = offer.endsAt ? new Date(offer.endsAt).toISOString() : null;
+      const startLocalDate = offer.startsAt ? formatDateInShopTimezone(offer.startsAt, ianaTimezone) : null;
+      const endLocalDate = offer.endsAt ? formatDateInShopTimezone(offer.endsAt, ianaTimezone) : null;
       const showAnnouncementBar = cfg.showAnnouncementBar !== false;
       const announcementText = String(cfg.announcementText || "");
       const announcementPages = String(cfg.announcementPages || "ALL").toUpperCase() === "TARGET" ? "TARGET" : "ALL";
@@ -259,10 +264,11 @@ export async function syncAllActiveProductDiscountOffersToShopMetafield(admin) {
           ab: showAnnouncementBar,
           ap: announcementPages,
         };
-        if (maxCap !== null) entry.mc = maxCap;
         if (excludedProductIds.length > 0) entry.ex = excludedProductIds;
         if (startsAt) entry.s = startsAt;
         if (endsAt) entry.e = endsAt;
+        if (startLocalDate) entry.sd = startLocalDate;
+        if (endLocalDate) entry.ed = endLocalDate;
         if (announcementText) entry.at = announcementText;
         shopOffersPayload.push(entry);
       } else {
@@ -282,9 +288,10 @@ export async function syncAllActiveProductDiscountOffersToShopMetafield(admin) {
           ab: showAnnouncementBar,
           ap: announcementPages,
         };
-        if (maxCap !== null) shardEntry.mc = maxCap;
         if (startsAt) shardEntry.s = startsAt;
         if (endsAt) shardEntry.e = endsAt;
+        if (startLocalDate) shardEntry.sd = startLocalDate;
+        if (endLocalDate) shardEntry.ed = endLocalDate;
         if (announcementText) shardEntry.at = announcementText;
 
         for (const pid of targetProductIds) {

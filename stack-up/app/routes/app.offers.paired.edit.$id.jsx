@@ -33,6 +33,7 @@ import { syncRecentOrdersFromShopify } from "../utils/orders.server";
 import { checkThemeBlockStatus } from "../utils/themeBlockStatus.server";
 import WidgetPreview from "./components/Preview/WidgetPreview";
 import ThemeBlockStatusBanner from "./components/ThemeBlockStatusBanner";
+import OfferScheduleSection from "./components/offers/OfferScheduleSection";
 
 export const loader = async ({ request, params }) => {
     const t0 = performance.now();
@@ -1536,84 +1537,24 @@ export default function PairedProductsEdit() {
                     </s-section>
 
                     {/* Active Dates */}
-                    <s-section heading="Active dates">
-                        <s-stack gap="base">
-                            {data.shopTimezone && (
-                                <s-paragraph tone="subdued">
-                                    Times are based on your store timezone ({data.shopTimezone}).
-                                </s-paragraph>
-                            )}
-                            <s-grid
-                                gridTemplateColumns="repeat(2, 1fr)"
-                                gap="base"
-                            >
-                                <s-grid-item gridColumn="span 1">
-                                    <s-date-field
-                                        label="Start date"
-                                        value={startsAtDate || ""}
-                                        allow={`${minStartDate}--`}
-                                        onChange={(e) => setStartsAtDate(e.target.value)}
-                                    ></s-date-field>
-                                </s-grid-item>
-
-                                <s-grid-item gridColumn="span 1">
-                                    <s-select
-                                        label={`Start time (${tzAbbr})`}
-                                        value={startsAtTime}
-                                        onChange={(e) => setStartsAtTime(e.target.value)}
-                                    >
-                                        {startTimeOptions.map((opt) => (
-                                            <s-option key={opt.value} value={opt.value}>
-                                                {opt.label}
-                                            </s-option>
-                                        ))}
-                                    </s-select>
-                                </s-grid-item>
-
-                                <s-grid-item gridColumn="span 2">
-                                    <s-checkbox
-                                        label="Set end date"
-                                        checked={hasEndDate}
-                                        onChange={(e) => {
-                                            const checked = e.currentTarget.checked;
-                                            setHasEndDate(checked);
-                                            if (!checked) {
-                                                setEndsAtDate("");
-                                                setEndsAtTime("23:59:59");
-                                            }
-                                        }}
-                                    ></s-checkbox>
-                                </s-grid-item>
-
-                                {hasEndDate && (
-                                    <>
-                                        <s-grid-item gridColumn="span 1">
-                                            <s-date-field
-                                                label="End date"
-                                                value={endsAtDate || ""}
-                                                allow={`${startsAtDate || minStartDate}--`}
-                                                onChange={(e) => setEndsAtDate(e.target.value)}
-                                            ></s-date-field>
-                                        </s-grid-item>
-
-                                        <s-grid-item gridColumn="span 1">
-                                            <s-select
-                                                label={`End time (${tzAbbr})`}
-                                                value={endsAtTime}
-                                                onChange={(e) => setEndsAtTime(e.target.value)}
-                                            >
-                                                {endTimeOptions.map((opt) => (
-                                                    <s-option key={opt.value} value={opt.value}>
-                                                        {opt.label}
-                                                    </s-option>
-                                                ))}
-                                            </s-select>
-                                        </s-grid-item>
-                                    </>
-                                )}
-                            </s-grid>
-                        </s-stack>
-                    </s-section>
+                    <OfferScheduleSection
+                        shopTimezone={data.shopTimezone}
+                        timezoneAbbr={tzAbbr}
+                        todayStr={minStartDate}
+                        minStartDate={minStartDate}
+                        startsAtDate={startsAtDate}
+                        onStartsAtDateChange={setStartsAtDate}
+                        startsAtTime={startsAtTime}
+                        onStartsAtTimeChange={setStartsAtTime}
+                        hasEndDate={hasEndDate}
+                        onHasEndDateChange={setHasEndDate}
+                        endsAtDate={endsAtDate}
+                        onEndsAtDateChange={setEndsAtDate}
+                        endsAtTime={endsAtTime}
+                        onEndsAtTimeChange={setEndsAtTime}
+                        startTimeOptions={startTimeOptions}
+                        endTimeOptions={endTimeOptions}
+                    />
 
                     {/* Combinations */}
                     <s-section heading="Combinations">

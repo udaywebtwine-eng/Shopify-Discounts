@@ -121,6 +121,7 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                         <s-option value="BOGO & Buy X Get Y">BOGO & Buy X Get Y</s-option>
                         <s-option value="Cart Goal">Cart Goal</s-option>
                         <s-option value="Mix & Match">Mix & Match</s-option>
+                        <s-option value="Product Discount">Product Discount</s-option>
                     </s-select>
 
                     <s-box>
@@ -325,7 +326,7 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                                         </s-link>
                                     </s-table-cell>
                                     <s-table-cell>
-                                        {isMixMatch || isBogo ? (
+                                        {isMixMatch || isBogo || isProductDiscount ? (
                                             <span
                                                 style={{
                                                     display: "inline-flex",
@@ -336,8 +337,16 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                                                     fontWeight: 500,
                                                     lineHeight: "16px",
                                                     whiteSpace: "nowrap",
-                                                    backgroundColor: isMixMatch ? "#a7f3d0" : "#e4c7ff",
-                                                    color: isMixMatch ? "#065f46" : "#3b0764",
+                                                    backgroundColor: isMixMatch
+                                                        ? "#a7f3d0"
+                                                        : isProductDiscount
+                                                            ? "#e0e7ff"
+                                                            : "#e4c7ff",
+                                                    color: isMixMatch
+                                                        ? "#065f46"
+                                                        : isProductDiscount
+                                                            ? "#3730a3"
+                                                            : "#3b0764",
                                                 }}
                                             >
                                                 {offer.discountType}

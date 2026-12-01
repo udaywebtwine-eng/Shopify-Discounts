@@ -25,6 +25,7 @@ import {
   normalizeMixMatchTiers,
 } from "../utils/mixMatchMetafields.server";
 import { DEFAULT_MIX_MATCH_WIDGET_SETTINGS } from "../utils/mixMatchConstants";
+import OfferScheduleSection from "./components/offers/OfferScheduleSection";
 import {
   getActiveMainProductsMap,
   checkMainProductConflicts,
@@ -1606,81 +1607,24 @@ export default function MixMatchCreate() {
           </s-section>
 
           {/* Section 5: 5. Active dates */}
-          <s-section heading="5. Active dates">
-            <s-stack gap="base">
-              {shopTimezone && (
-                <s-paragraph tone="subdued">
-                  Times are based on your store timezone ({shopTimezone}).
-                </s-paragraph>
-              )}
-              <s-grid gridTemplateColumns="repeat(2, 1fr)" gap="base">
-                <s-grid-item gridColumn="span 1">
-                  <s-date-field
-                    label="Start date"
-                    value={startsAtDate || ""}
-                    allow={`${todayStr}--`}
-                    onChange={(e) => setStartsAtDate(e.target.value)}
-                  ></s-date-field>
-                </s-grid-item>
-
-                <s-grid-item gridColumn="span 1">
-                  <s-select
-                    label={`Start time (${timezoneAbbr})`}
-                    value={startsAtTime}
-                    onChange={(e) => setStartsAtTime(e.target.value)}
-                  >
-                    {timeOptions.map((opt) => (
-                      <s-option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </s-option>
-                    ))}
-                  </s-select>
-                </s-grid-item>
-
-                <s-grid-item gridColumn="span 2">
-                  <s-checkbox
-                    label="Set end date"
-                    checked={hasEndDate}
-                    onChange={(e) => {
-                      const checked = e.currentTarget.checked;
-                      setHasEndDate(checked);
-                      if (!checked) {
-                        setEndsAtDate("");
-                        setEndsAtTime("23:59:59");
-                      }
-                    }}
-                  ></s-checkbox>
-                </s-grid-item>
-
-                {hasEndDate && (
-                  <>
-                    <s-grid-item gridColumn="span 1">
-                      <s-date-field
-                        label="End date"
-                        value={endsAtDate || ""}
-                        allow={`${startsAtDate || todayStr}--`}
-                        onChange={(e) => setEndsAtDate(e.target.value)}
-                      ></s-date-field>
-                    </s-grid-item>
-
-                    <s-grid-item gridColumn="span 1">
-                      <s-select
-                        label={`End time (${timezoneAbbr})`}
-                        value={endsAtTime}
-                        onChange={(e) => setEndsAtTime(e.target.value)}
-                      >
-                        {timeOptions.map((opt) => (
-                          <s-option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </s-option>
-                        ))}
-                      </s-select>
-                    </s-grid-item>
-                  </>
-                )}
-              </s-grid>
-            </s-stack>
-          </s-section>
+          <OfferScheduleSection
+            heading="5. Active dates"
+            shopTimezone={shopTimezone}
+            timezoneAbbr={timezoneAbbr}
+            todayStr={todayStr}
+            minStartDate={todayStr}
+            startsAtDate={startsAtDate}
+            onStartsAtDateChange={setStartsAtDate}
+            startsAtTime={startsAtTime}
+            onStartsAtTimeChange={setStartsAtTime}
+            hasEndDate={hasEndDate}
+            onHasEndDateChange={setHasEndDate}
+            endsAtDate={endsAtDate}
+            onEndsAtDateChange={setEndsAtDate}
+            endsAtTime={endsAtTime}
+            onEndsAtTimeChange={setEndsAtTime}
+            timeOptions={timeOptions}
+          />
 
           {/* Section 6: 6. Combinations */}
           <s-section heading="6. Combinations">

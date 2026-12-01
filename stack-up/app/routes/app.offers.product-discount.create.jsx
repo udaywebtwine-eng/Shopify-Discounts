@@ -27,6 +27,7 @@ import {
   checkProductDiscountConflicts,
 } from "../utils/productConflicts.server";
 import { getProductDiscountConflictBanner } from "../utils/productDiscountConstants";
+import OfferScheduleSection from "./components/offers/OfferScheduleSection";
 
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
@@ -95,10 +96,6 @@ export const action = async ({ request }) => {
     discountType === "PERCENTAGE"
       ? Math.min(100, Math.max(0, Number.isFinite(rawVal) ? rawVal : 0))
       : Math.max(0, Number.isFinite(rawVal) ? rawVal : 0);
-
-  const hasMaxCap = formData.get("hasMaxCap") === "true";
-  const rawMaxCap = parseFloat(formData.get("maxCap") || "0");
-  const maxCap = hasMaxCap && Number.isFinite(rawMaxCap) && rawMaxCap > 0 ? rawMaxCap : null;
 
   const applyTo = ["ALL", "COLLECTIONS", "PRODUCTS"].includes(formData.get("applyTo"))
     ? formData.get("applyTo")
@@ -195,7 +192,6 @@ export const action = async ({ request }) => {
     const configuration = {
       discountType,
       discountValue,
-      maxCap,
       applyTo,
       products,
       collections,
@@ -266,8 +262,6 @@ export default function ProductDiscountCreate() {
   const [title, setTitle] = useState(defaultTitle);
   const [discountType, setDiscountType] = useState("PERCENTAGE");
   const [discountValue, setDiscountValue] = useState("20");
-  const [hasMaxCap, setHasMaxCap] = useState(false);
-  const [maxCap, setMaxCap] = useState("");
   const [applyTo, setApplyTo] = useState(defaultApplyTo);
   const [selectedProducts, setSelectedProducts] = useState([]);
   const [selectedCollections, setSelectedCollections] = useState([]);
@@ -303,8 +297,6 @@ export default function ProductDiscountCreate() {
     title.trim() !== defaultTitle ||
       discountType !== "PERCENTAGE" ||
       String(discountValue) !== "20" ||
-      hasMaxCap ||
-      maxCap !== "" ||
       applyTo !== defaultApplyTo ||
       selectedProducts.length > 0 ||
       selectedCollections.length > 0 ||
@@ -338,8 +330,6 @@ export default function ProductDiscountCreate() {
     setTitle(defaultTitle);
     setDiscountType("PERCENTAGE");
     setDiscountValue("20");
-    setHasMaxCap(false);
-    setMaxCap("");
     setApplyTo(defaultApplyTo);
     setSelectedProducts([]);
     setSelectedCollections([]);
@@ -437,8 +427,6 @@ export default function ProductDiscountCreate() {
     fd.append("title", title.trim());
     fd.append("discountType", discountType);
     fd.append("discountValue", String(val));
-    fd.append("hasMaxCap", String(hasMaxCap));
-    fd.append("maxCap", String(maxCap || ""));
     fd.append("applyTo", applyTo);
     fd.append("products", JSON.stringify(selectedProducts));
     fd.append("collections", JSON.stringify(selectedCollections));
@@ -555,26 +543,6 @@ export default function ProductDiscountCreate() {
                   onInput={(e) => setDiscountValue(e.target.value)}
                 />
               </s-grid-item>
-
-              <s-grid-item gridColumn="span 10">
-                <s-checkbox
-                  label="Set maximum discount cap"
-                  checked={hasMaxCap}
-                  onChange={(e) => setHasMaxCap(e.target.checked)}
-                />
-              </s-grid-item>
-
-              {hasMaxCap && (
-                <s-grid-item gridColumn="span 10">
-                  <s-text-field
-                    label={`Maximum Discount Cap (${shopCurrency})`}
-                    type="number"
-                    value={maxCap}
-                    onInput={(e) => setMaxCap(e.target.value)}
-                    details="Caps the total discount amount per order across qualifying items."
-                  />
-                </s-grid-item>
-              )}
             </s-grid>
           </s-section>
 
@@ -765,77 +733,23 @@ export default function ProductDiscountCreate() {
           </s-section>
 
           {/* 4. Schedule */}
-          <s-section heading="Active dates">
-            <s-stack gap="base">
-              {shopTimezone && (
-                <s-paragraph tone="subdued">
-                  Times are based on your store timezone ({shopTimezone}).
-                </s-paragraph>
-              )}
-              <s-grid gridTemplateColumns="repeat(2, 1fr)" gap="base">
-                <s-grid-item gridColumn="span 1">
-                  <s-date-field
-                    label="Start date"
-                    value={startsAtDate || ""}
-                    allow={`${todayStr}--`}
-                    onChange={(e) => setStartsAtDate(e.target.value)}
-                  ></s-date-field>
-                </s-grid-item>
-                <s-grid-item gridColumn="span 1">
-                  <s-select
-                    label={`Start time (${timezoneAbbr})`}
-                    value={startsAtTime}
-                    onChange={(e) => setStartsAtTime(e.target.value)}
-                  >
-                    {timeOptions.map((opt) => (
-                      <s-option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </s-option>
-                    ))}
-                  </s-select>
-                </s-grid-item>
-                <s-grid-item gridColumn="span 2">
-                  <s-checkbox
-                    label="Set end date"
-                    checked={hasEndDate}
-                    onChange={(e) => {
-                      const checked = e.currentTarget.checked;
-                      setHasEndDate(checked);
-                      if (!checked) {
-                        setEndsAtDate("");
-                        setEndsAtTime("23:59:59");
-                      }
-                    }}
-                  />
-                </s-grid-item>
-                {hasEndDate && (
-                  <>
-                    <s-grid-item gridColumn="span 1">
-                      <s-date-field
-                        label="End date"
-                        value={endsAtDate || ""}
-                        allow={`${startsAtDate || todayStr}--`}
-                        onChange={(e) => setEndsAtDate(e.target.value)}
-                      ></s-date-field>
-                    </s-grid-item>
-                    <s-grid-item gridColumn="span 1">
-                      <s-select
-                        label={`End time (${timezoneAbbr})`}
-                        value={endsAtTime}
-                        onChange={(e) => setEndsAtTime(e.target.value)}
-                      >
-                        {timeOptions.map((opt) => (
-                          <s-option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </s-option>
-                        ))}
-                      </s-select>
-                    </s-grid-item>
-                  </>
-                )}
-              </s-grid>
-            </s-stack>
-          </s-section>
+          <OfferScheduleSection
+            shopTimezone={shopTimezone}
+            timezoneAbbr={timezoneAbbr}
+            todayStr={todayStr}
+            minStartDate={todayStr}
+            startsAtDate={startsAtDate}
+            onStartsAtDateChange={setStartsAtDate}
+            startsAtTime={startsAtTime}
+            onStartsAtTimeChange={setStartsAtTime}
+            hasEndDate={hasEndDate}
+            onHasEndDateChange={setHasEndDate}
+            endsAtDate={endsAtDate}
+            onEndsAtDateChange={setEndsAtDate}
+            endsAtTime={endsAtTime}
+            onEndsAtTimeChange={setEndsAtTime}
+            timeOptions={timeOptions}
+          />
 
           {/* 5. Status */}
           <s-section heading="Status">
@@ -863,9 +777,6 @@ export default function ProductDiscountCreate() {
           <s-stack gap="tight">
             <s-text weight="bold">Discount details</s-text>
             <s-text tone="subdued">• {discountLabel}</s-text>
-            {hasMaxCap && maxCap && (
-              <s-text tone="subdued">• Max Cap: {shopCurrency} {maxCap}</s-text>
-            )}
             <s-text tone="subdued">
               • Applies to:{" "}
               {applyTo === "ALL"

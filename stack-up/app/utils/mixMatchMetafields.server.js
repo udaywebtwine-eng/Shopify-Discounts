@@ -129,10 +129,12 @@ export async function removeMixMatchMetafieldFromProducts(admin, productIds = []
       const json = await res.json();
       const userErrors = json.data?.metafieldsDelete?.userErrors || [];
       if (userErrors.length > 0) {
-        console.warn("[MixMatchMetafields] UserErrors deleting product mix_match_offer:", userErrors);
+        console.error("[MixMatchMetafields] UserErrors deleting product mix_match_offer:", userErrors);
+        throw new Error(userErrors.map((u) => u.message).join(", "));
       }
     } catch (err) {
-      console.warn("[MixMatchMetafields] Error deleting product mix_match_offer:", err);
+      console.error("[MixMatchMetafields] Error deleting product mix_match_offer:", err);
+      throw err;
     }
   }
 }
@@ -256,6 +258,7 @@ export async function syncAllActiveMixMatchOffersToShopMetafield(admin, shopDoma
 
     const productMetafieldMap = new Map();
     const activeProductGids = new Set();
+    const shopOffersMap = {};
 
     // 3. For each active offer, prepare compact sharded product metafield
     for (const { offer, cfg } of activeOffers) {
@@ -411,6 +414,21 @@ export async function syncAllActiveMixMatchOffersToShopMetafield(admin, shopDoma
         activeProductGids.add(gid);
         productMetafieldMap.set(gid, payloadJson);
       }
+
+      const numOfferId = String(offer.numericId || offer.id);
+      shopOffersMap[numOfferId] = {
+        id: numOfferId,
+        bid: bundleId,
+        t: String(offer.title || "Mix & Match Box"),
+        wt: String(cfg.widgetTitle || offer.widgetTitle || "Build Your Custom Box"),
+        min: minItems,
+        max: maxItems,
+        dup: allowDuplicates,
+        maxPerProd: maxQuantityPerProduct,
+        mode: displayMode,
+        tiers: normalizedTiers,
+        pool: combinedPool,
+      };
     }
 
     const productMetafieldsToSet = Array.from(productMetafieldMap.entries()).map(([ownerId, value]) => ({
@@ -459,31 +477,7 @@ export async function syncAllActiveMixMatchOffersToShopMetafield(admin, shopDoma
       }
     }
 
-    // 6. Build compact shop-level dictionary of active offers
-    // This allows the checkout discount function to look up bundle rules by numeric ID
-    // even for products that aren't anchor products (e.g. in SPECIFIC_PRODUCTS mode).
-    const shopOffersMap = {};
-    for (const { offer, cfg } of activeOffers) {
-      const numId = String(offer.numericId || offer.id);
-      const explicitProductIds = (cfg.eligibleProducts || []).map((p) => toNumericId(typeof p === "object" ? p.id : p)).filter(Boolean);
-      const collectionProductIds = Array.isArray(cfg.collectionProductIds) ? cfg.collectionProductIds.map(toNumericId).filter(Boolean) : [];
-      const offerPool = Array.from(new Set([...explicitProductIds, ...collectionProductIds]));
-
-      shopOffersMap[numId] = {
-        id: numId,
-        bid: `mix_match_${numId}`,
-        t: String(offer.title || "Mix & Match Box"),
-        wt: String(cfg.widgetTitle || offer.widgetTitle || "Build Your Custom Box"),
-        min: Math.max(1, parseInt(cfg.minItems || 3, 10)),
-        max: Math.max(1, parseInt(cfg.maxItems || 6, 10)),
-        dup: true,
-        maxPerProd: cfg.maxQuantityPerProduct ? parseInt(cfg.maxQuantityPerProduct, 10) : null,
-        mode: cfg.displayMode || "SPECIFIC_PRODUCTS",
-        tiers: normalizeMixMatchTiers(cfg.tiers || []),
-        pool: offerPool,
-      };
-    }
-
+    // 6. Write compact shop-level dictionary of active offers
     const shopOffersJson = JSON.stringify(shopOffersMap);
     if (shopOffersJson.length > 50000) {
       console.warn(`[MixMatchMetafields] Warning: shop mix_match_offers size is ${shopOffersJson.length} bytes (approaching 64KB limit).`);

@@ -146,11 +146,10 @@ export function cartLinesDiscountsGenerateRun(input) {
     const maxQuantityPerProduct = offerRules.maxPerProd ? parseInt(offerRules.maxPerProd, 10) : null;
     const pool = Array.isArray(offerRules.pool) ? new Set(offerRules.pool.map(String)) : null;
 
-    // Filter lines that are in the eligible pool (strictly enforce pool membership)
+    // Filter lines that are in the eligible pool (strictly fail-closed for all modes)
     const eligibleGroupLines = lines.filter((l) => {
       if (!pool || pool.size === 0) {
-        // In SPECIFIC_PRODUCTS mode, an eligible pool is strictly required
-        return offerRules.mode !== 'SPECIFIC_PRODUCTS';
+        return false;
       }
       return pool.has(l.prodNumId);
     });
