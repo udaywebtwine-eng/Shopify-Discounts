@@ -33,7 +33,7 @@ import { syncRecentOrdersFromShopify } from "../utils/orders.server";
 import { checkThemeBlockStatus } from "../utils/themeBlockStatus.server";
 import SelectedWidgetPreview from "./components/Preview/SelectedWidgetPreview";
 import ThemeBlockStatusBanner from "./components/ThemeBlockStatusBanner";
-import OfferScheduleSection from "./components/offers/OfferScheduleSection";
+import OfferScheduleSection from "./components/time-schedule/OfferScheduleSection";
 
 export const loader = async ({ request, params }) => {
     const t0 = performance.now();

@@ -22,7 +22,7 @@ import {
 import { syncAllActiveOffersToShopMetafield } from "../utils/bundleMetafields.server";
 import { getActiveMainProductsMap, checkMainProductConflicts } from "../utils/productConflicts.server";
 import WidgetPreview from "./components/Preview/WidgetPreview";
-import OfferScheduleSection from "./components/offers/OfferScheduleSection";
+import OfferScheduleSection from "./components/time-schedule/OfferScheduleSection";
 
 // In-memory cache for functionId (Shopify Function IDs are static per app installation)
 let cachedFunctionId = null;

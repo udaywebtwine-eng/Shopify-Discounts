@@ -23,7 +23,7 @@ import { ensureMasterDiscounts } from "../utils/masterDiscount.server";
 import { syncAllActiveVolumeOffersToShopMetafield, normalizeTierToCompact, getDefaultTierIndex } from "../utils/volumeMetafields.server";
 import { getActiveMainProductsMap, checkMainProductConflicts } from "../utils/productConflicts.server";
 import VolumeWidgetPreview from "./components/Preview/VolumeWidgetPreview";
-import OfferScheduleSection from "./components/offers/OfferScheduleSection";
+import OfferScheduleSection from "./components/time-schedule/OfferScheduleSection";
 
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
@@ -1011,10 +1011,10 @@ export default function VolumeCreate() {
               • {maxDiscountPct > 0 && maxFixedDiscount > 0
                 ? `Up to ${maxDiscountPct}% or ${currencySymbol}${maxFixedDiscount} off (highest tier)`
                 : maxDiscountPct > 0
-                ? `${maxDiscountPct}% off (highest tier)`
-                : maxFixedDiscount > 0
-                ? `${currencySymbol}${maxFixedDiscount} off total (highest tier)`
-                : "No discount configured"}
+                  ? `${maxDiscountPct}% off (highest tier)`
+                  : maxFixedDiscount > 0
+                    ? `${currencySymbol}${maxFixedDiscount} off total (highest tier)`
+                    : "No discount configured"}
             </s-paragraph>
           </s-stack>
 

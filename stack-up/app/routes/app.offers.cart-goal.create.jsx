@@ -22,7 +22,7 @@ import {
 import { ensureMasterDiscounts } from "../utils/masterDiscount.server";
 import { syncAllActiveCartGoalOffersToShopMetafield } from "../utils/cartGoalMetafields.server";
 import CartGoalWidgetPreview from "./components/Preview/CartGoalWidgetPreview";
-import OfferScheduleSection from "./components/offers/OfferScheduleSection";
+import OfferScheduleSection from "./components/time-schedule/OfferScheduleSection";
 
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);

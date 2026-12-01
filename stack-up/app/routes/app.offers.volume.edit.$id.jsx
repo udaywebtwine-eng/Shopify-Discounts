@@ -24,7 +24,7 @@ import {
   computeOfferStatus,
 } from "../utils/timezone";
 import { ensureMasterDiscounts } from "../utils/masterDiscount.server";
-import OfferScheduleSection from "./components/offers/OfferScheduleSection";
+import OfferScheduleSection from "./components/time-schedule/OfferScheduleSection";
 import {
   syncAllActiveVolumeOffersToShopMetafield,
   removeVolumeMetafieldFromProducts,
@@ -286,7 +286,7 @@ export const action = async ({ request, params }) => {
 
       return redirect(`/app/offers/volume/edit/${numericId}?deactivated=true`);
     } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to deactivate offer." };
+      return { error: err instanceof Error ? err.message : "Failed to deactivate offer." };
     }
   }
 
@@ -301,7 +301,7 @@ export const action = async ({ request, params }) => {
 
       return redirect(`/app/offers/volume/edit/${numericId}?activated=true`);
     } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to activate offer." };
+      return { error: err instanceof Error ? err.message : "Failed to activate offer." };
     }
   }
 
@@ -318,7 +318,7 @@ export const action = async ({ request, params }) => {
 
       return redirect("/app/offers?deleted=true");
     } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to delete offer." };
+      return { error: err instanceof Error ? err.message : "Failed to delete offer." };
     }
   }
 
@@ -375,11 +375,11 @@ export const action = async ({ request, params }) => {
   const qtySet = new Set();
   for (const t of compactTiers) {
     if (qtySet.has(t.mq)) {
-    return { error: `Duplicate tier quantity: Buy ${t.mq} is defined more than once.` };
+      return { error: `Duplicate tier quantity: Buy ${t.mq} is defined more than once.` };
     }
     qtySet.add(t.mq);
     if (t.d < 0 || (t.t === "P" && t.d > 100)) {
-    return { error: `Discount for Buy ${t.mq} must be between 1 and 100%.` };
+      return { error: `Discount for Buy ${t.mq} must be between 1 and 100%.` };
     }
   }
 
@@ -395,7 +395,8 @@ export const action = async ({ request, params }) => {
     const names = conflictCheck.conflictingProducts
       .map((cp) => `"${cp.title || cp.numericId}" (in offer: "${cp.offerTitle}")`)
       .join(", ");
-    return { error: `${names} already has an active volume offer. Please remove it from the other offer first.`,
+    return {
+      error: `${names} already has an active volume offer. Please remove it from the other offer first.`,
     };
   }
 
@@ -630,7 +631,8 @@ export default function VolumeEdit() {
     const firstConflict = usedMainProducts.find((p) =>
       conflictingProducts.some((cp) => String(cp.id).split("/").pop() === String(p.numericId))
     );
-    return { message: `${names} already has an active volume offer. Please deactivate or remove it from the existing offer first.`,
+    return {
+      message: `${names} already has an active volume offer. Please deactivate or remove it from the existing offer first.`,
       url: firstConflict?.editUrl || null,
     };
   }, [conflictingProducts, usedMainProducts]);
@@ -1434,10 +1436,10 @@ export default function VolumeEdit() {
               • {maxDiscountPct > 0 && maxFixedDiscount > 0
                 ? `Up to ${maxDiscountPct}% or ${currencySymbol}${maxFixedDiscount} off (highest tier)`
                 : maxDiscountPct > 0
-                ? `${maxDiscountPct}% off (highest tier)`
-                : maxFixedDiscount > 0
-                ? `${currencySymbol}${maxFixedDiscount} off total (highest tier)`
-                : "No discount configured"}
+                  ? `${maxDiscountPct}% off (highest tier)`
+                  : maxFixedDiscount > 0
+                    ? `${currencySymbol}${maxFixedDiscount} off total (highest tier)`
+                    : "No discount configured"}
             </s-paragraph>
           </s-stack>
 

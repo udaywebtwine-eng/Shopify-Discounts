@@ -25,7 +25,7 @@ import {
   normalizeMixMatchTiers,
 } from "../utils/mixMatchMetafields.server";
 import { DEFAULT_MIX_MATCH_WIDGET_SETTINGS } from "../utils/mixMatchConstants";
-import OfferScheduleSection from "./components/offers/OfferScheduleSection";
+import OfferScheduleSection from "./components/time-schedule/OfferScheduleSection";
 import {
   getActiveMainProductsMap,
   checkMainProductConflicts,

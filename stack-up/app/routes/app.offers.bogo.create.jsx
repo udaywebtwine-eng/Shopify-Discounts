@@ -23,7 +23,7 @@ import { ensureMasterDiscounts } from "../utils/masterDiscount.server";
 import { syncAllActiveBogoOffersToShopMetafield } from "../utils/bogoMetafields.server";
 import { getActiveMainProductsMap, checkMainProductConflicts } from "../utils/productConflicts.server";
 import BogoWidgetPreview from "./components/Preview/BogoWidgetPreview";
-import OfferScheduleSection from "./components/offers/OfferScheduleSection";
+import OfferScheduleSection from "./components/time-schedule/OfferScheduleSection";
 
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
@@ -551,8 +551,8 @@ export default function BogoCreate() {
                     dealType === "BOGO"
                       ? "e.g. Buy 1 Get 1 with 100% off (leave blank for default)"
                       : discountType === "FIXED_AMOUNT"
-                      ? `e.g. Buy ${buyQty} Get ${getQty} with $${discountValue || 10} off (leave blank for default)`
-                      : `e.g. Buy ${buyQty} Get ${getQty} with ${discountValue || 50}% off (leave blank for default)`
+                        ? `e.g. Buy ${buyQty} Get ${getQty} with $${discountValue || 10} off (leave blank for default)`
+                        : `e.g. Buy ${buyQty} Get ${getQty} with ${discountValue || 50}% off (leave blank for default)`
                   }
                   value={widgetTitle}
                   onInput={(e) => setWidgetTitle(e.target.value)}

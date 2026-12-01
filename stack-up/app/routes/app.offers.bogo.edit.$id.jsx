@@ -32,7 +32,7 @@ import { getActiveMainProductsMap, checkMainProductConflicts } from "../utils/pr
 import { checkThemeBlockStatus } from "../utils/themeBlockStatus.server";
 import BogoWidgetPreview from "./components/Preview/BogoWidgetPreview";
 import ThemeBlockStatusBanner from "./components/ThemeBlockStatusBanner";
-import OfferScheduleSection from "./components/offers/OfferScheduleSection";
+import OfferScheduleSection from "./components/time-schedule/OfferScheduleSection";
 
 export const loader = async ({ request, params }) => {
   const { admin, session } = await authenticate.admin(request);
@@ -201,13 +201,13 @@ export const loader = async ({ request, params }) => {
       price: details.price || p.price || "",
       variants: p.variants && p.variants.length > 0
         ? p.variants.map((v) => {
-            const vObj = details.variants?.find((dv) => dv.id === (typeof v === "object" ? v.id : v));
-            return {
-              id: typeof v === "object" ? v.id : v,
-              title: vObj?.title || (typeof v === "object" ? v.title : "") || "Default Title",
-              price: vObj?.price || (typeof v === "object" ? v.price : "") || "",
-            };
-          })
+          const vObj = details.variants?.find((dv) => dv.id === (typeof v === "object" ? v.id : v));
+          return {
+            id: typeof v === "object" ? v.id : v,
+            title: vObj?.title || (typeof v === "object" ? v.title : "") || "Default Title",
+            price: vObj?.price || (typeof v === "object" ? v.price : "") || "",
+          };
+        })
         : details.variants || [],
     };
   });
@@ -222,13 +222,13 @@ export const loader = async ({ request, params }) => {
       price: details.price || p.price || "",
       variants: p.variants && p.variants.length > 0
         ? p.variants.map((v) => {
-            const vObj = details.variants?.find((dv) => dv.id === (typeof v === "object" ? v.id : v));
-            return {
-              id: typeof v === "object" ? v.id : v,
-              title: vObj?.title || (typeof v === "object" ? v.title : "") || "Default Title",
-              price: vObj?.price || (typeof v === "object" ? v.price : "") || "",
-            };
-          })
+          const vObj = details.variants?.find((dv) => dv.id === (typeof v === "object" ? v.id : v));
+          return {
+            id: typeof v === "object" ? v.id : v,
+            title: vObj?.title || (typeof v === "object" ? v.title : "") || "Default Title",
+            price: vObj?.price || (typeof v === "object" ? v.price : "") || "",
+          };
+        })
         : details.variants || [],
     };
   });
@@ -1012,8 +1012,8 @@ export default function BogoEdit() {
                     dealType === "BOGO"
                       ? "e.g. Buy 1 Get 1 with 100% off (leave blank for default)"
                       : discountType === "FIXED_AMOUNT"
-                      ? `e.g. Buy ${buyQty} Get ${getQty} with $${discountValue || 10} off (leave blank for default)`
-                      : `e.g. Buy ${buyQty} Get ${getQty} with ${discountValue || 50}% off (leave blank for default)`
+                        ? `e.g. Buy ${buyQty} Get ${getQty} with $${discountValue || 10} off (leave blank for default)`
+                        : `e.g. Buy ${buyQty} Get ${getQty} with ${discountValue || 50}% off (leave blank for default)`
                   }
                   value={widgetTitle}
                   onInput={(e) => setWidgetTitle(e.target.value)}
