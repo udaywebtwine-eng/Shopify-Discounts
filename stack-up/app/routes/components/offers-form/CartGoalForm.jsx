@@ -1082,16 +1082,16 @@ export default function CartGoalForm({
         <s-badge
           slot="supplemental"
           tone={
-            offer.computedStatus === "ACTIVE"
+            !isEdit || offer?.computedStatus === "ACTIVE"
               ? "success"
-              : offer.computedStatus === "SCHEDULED"
+              : offer?.computedStatus === "SCHEDULED"
                 ? "info"
                 : "attention"
           }
         >
-          {offer.computedStatus === "ACTIVE"
+          {!isEdit || offer?.computedStatus === "ACTIVE"
             ? "Active"
-            : offer.computedStatus === "SCHEDULED"
+            : offer?.computedStatus === "SCHEDULED"
               ? "Scheduled"
               : "Deactivated"}
         </s-badge>
