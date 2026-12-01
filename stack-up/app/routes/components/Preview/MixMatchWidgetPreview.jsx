@@ -9,9 +9,14 @@ function parsePrice(raw) {
   return isNaN(val) ? 0 : val;
 }
 
-function formatMoney(amount, currencySymbol = "$") {
-  const num = typeof amount === "number" ? amount : parseFloat(amount) || 0;
-  return `${currencySymbol}${num.toFixed(2)}`;
+function formatMoney(amount, currencyCode) {
+  const num = parsePrice(amount);
+  if (!currencyCode) return num.toFixed(2);
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode }).format(num);
+  } catch {
+    return num.toFixed(2);
+  }
 }
 
 export default function MixMatchWidgetPreview({
@@ -27,7 +32,7 @@ export default function MixMatchWidgetPreview({
   targetProducts = [],
   displayMode = "SPECIFIC_PRODUCTS",
   shopDomain = "",
-  currencySymbol = "$",
+  shopCurrency = "",
   asSection = false,
   widgetSettings = null,
 }) {
@@ -338,7 +343,7 @@ export default function MixMatchWidgetPreview({
                       transition: "all 0.2s ease",
                     }}
                   >
-                    {t.label || (t.discountType === "PERCENTAGE" ? `Pick ${t.items}, save ${t.discountValue}%` : `Pick ${t.items}, save ${currencySymbol}${t.discountValue}`)}
+                    {t.label || (t.discountType === "PERCENTAGE" ? `Pick ${t.items}, save ${t.discountValue}%` : `Pick ${t.items}, save ${formatMoney(t.discountValue, shopCurrency)}`)}
                   </div>
                 );
               })}
@@ -373,7 +378,7 @@ export default function MixMatchWidgetPreview({
                   {nextTier ? (
                     <>
                       Add {nextTier.items - currentCount} more to unlock{" "}
-                      <strong>{nextTier.discountType === "PERCENTAGE" ? `${nextTier.discountValue}% OFF` : `${currencySymbol}${nextTier.discountValue} OFF`}</strong>
+                      <strong>{nextTier.discountType === "PERCENTAGE" ? `${nextTier.discountValue}% OFF` : `${formatMoney(nextTier.discountValue, shopCurrency)} OFF`}</strong>
                     </>
                   ) : activeTier ? (
                     <span style={{ color: progressColor, fontWeight: "600" }}>
@@ -577,7 +582,7 @@ export default function MixMatchWidgetPreview({
                     {prod.title}
                   </div>
                   <div style={{ fontSize: "12px", color: "#6b7280", marginTop: "1px" }}>
-                    {formatMoney(currentPrice, currencySymbol)}
+                    {formatMoney(currentPrice, shopCurrency)}
                   </div>
                   {prod.variants && prod.variants.length > 1 && (
                     <select
@@ -614,7 +619,7 @@ export default function MixMatchWidgetPreview({
                     >
                       {prod.variants.map((v) => (
                         <option key={v.id} value={v.id}>
-                          {v.title} - {formatMoney(v.price ?? prod.price, currencySymbol)}
+                          {v.title} - {formatMoney(v.price ?? prod.price, shopCurrency)}
                         </option>
                       ))}
                     </select>
@@ -666,11 +671,11 @@ export default function MixMatchWidgetPreview({
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ fontSize: "15px", fontWeight: "700", color: "#111827" }}>
-            Total: {formatMoney(finalTotal, currencySymbol)}
+            Total: {formatMoney(finalTotal, shopCurrency)}
           </div>
           {discountAmount > 0 && showSavingsPill && (
             <div style={{ fontSize: "12px", color: progressColor, fontWeight: "600" }}>
-              Bundle Discount: -{formatMoney(discountAmount, currencySymbol)}
+              Bundle Discount: -{formatMoney(discountAmount, shopCurrency)}
             </div>
           )}
         </div>
