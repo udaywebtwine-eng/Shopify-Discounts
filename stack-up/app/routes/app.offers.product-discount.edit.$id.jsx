@@ -46,17 +46,29 @@ export const loader = async ({ request, params }) => {
   const timezoneAbbr = getTimezoneAbbr(shopTimezone);
 
   let shopCurrency = "USD";
+  let widgetSettings = null;
   try {
     const res = await admin.graphql(
       `#graphql
       query GetCurrency {
         shop {
           currencyCode
+          widgetSettings: metafield(namespace: "stack_up", key: "product_discount_widget_settings") {
+            value
+          }
         }
       }`
     );
     const json = await res.json();
     shopCurrency = json.data?.shop?.currencyCode || "USD";
+    const rawSettings = json.data?.shop?.widgetSettings?.value;
+    if (rawSettings) {
+      try {
+        widgetSettings = JSON.parse(rawSettings);
+      } catch {
+        widgetSettings = null;
+      }
+    }
   } catch (err) {
     console.warn("[ProductDiscountEdit:Loader] Failed to fetch currency:", err);
   }
@@ -99,6 +111,8 @@ export const loader = async ({ request, params }) => {
     shopTimezone,
     timezoneAbbr,
     shopCurrency,
+    shopDomain: shop,
+    widgetSettings,
     conflictData,
   };
 };
@@ -283,7 +297,7 @@ export const action = async ({ request, params }) => {
 };
 
 export default function ProductDiscountEdit() {
-  const { offer, shopTimezone, timezoneAbbr, shopCurrency, conflictData } = useLoaderData();
+  const { offer, shopTimezone, timezoneAbbr, shopCurrency, shopDomain, widgetSettings, conflictData } = useLoaderData();
 
   return (
     <ProductDiscountForm
@@ -292,6 +306,8 @@ export default function ProductDiscountEdit() {
       shopTimezone={shopTimezone}
       timezoneAbbr={timezoneAbbr}
       shopCurrency={shopCurrency}
+      shopDomain={shopDomain}
+      widgetSettings={widgetSettings}
       conflictData={conflictData}
     />
   );

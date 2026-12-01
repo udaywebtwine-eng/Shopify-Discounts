@@ -37,17 +37,29 @@ export const loader = async ({ request }) => {
   const currentTime = getShopCurrentTime(shopTimezone);
 
   let shopCurrency = "USD";
+  let widgetSettings = null;
   try {
     const res = await admin.graphql(
       `#graphql
       query GetCurrency {
         shop {
           currencyCode
+          widgetSettings: metafield(namespace: "stack_up", key: "product_discount_widget_settings") {
+            value
+          }
         }
       }`
     );
     const json = await res.json();
     shopCurrency = json.data?.shop?.currencyCode || "USD";
+    const rawSettings = json.data?.shop?.widgetSettings?.value;
+    if (rawSettings) {
+      try {
+        widgetSettings = JSON.parse(rawSettings);
+      } catch {
+        widgetSettings = null;
+      }
+    }
   } catch (err) {
     console.warn("[ProductDiscountCreate:Loader] Failed to fetch currency:", err);
   }
@@ -66,6 +78,8 @@ export const loader = async ({ request }) => {
     timezoneAbbr,
     currentTime,
     shopCurrency,
+    shopDomain: shop,
+    widgetSettings,
     nextOfferNumber: count + 1,
     isFunctionDeployed: Boolean(masterStatus?.productDiscountMaster),
     conflictData,
@@ -222,6 +236,8 @@ export default function ProductDiscountCreate() {
     shopTimezone,
     timezoneAbbr,
     shopCurrency,
+    shopDomain,
+    widgetSettings,
     nextOfferNumber,
     isFunctionDeployed,
     conflictData,
@@ -233,6 +249,8 @@ export default function ProductDiscountCreate() {
       shopTimezone={shopTimezone}
       timezoneAbbr={timezoneAbbr}
       shopCurrency={shopCurrency}
+      shopDomain={shopDomain}
+      widgetSettings={widgetSettings}
       nextOfferNumber={nextOfferNumber}
       isFunctionDeployed={isFunctionDeployed}
       conflictData={conflictData}

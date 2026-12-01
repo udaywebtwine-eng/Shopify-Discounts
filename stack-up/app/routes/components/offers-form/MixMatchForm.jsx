@@ -1034,106 +1034,125 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
               </s-paragraph>
 
               <s-stack gap="base">
-                <s-stack
-                  background="subdued"
-                  padding="small"
-                  borderRadius="base"
-                  direction="inline"
-                  justifyContent="space-between"
-                  alignItems="center"
-                >
-                  <s-text weight="bold">
-                    {eligibleProducts.length} Product(s), {eligibleCollections.length} Collection(s) selected
-                  </s-text>
-                  <s-stack direction="inline" gap="small">
-                    <s-button type="button" variant="primary" onClick={handleOpenEligibleProductPicker}>
-                      Browse Products
-                    </s-button>
-                    <s-button type="button" variant="secondary" onClick={handleOpenCollectionPicker}>
+                {/* Collections */}
+                <s-stack gap="base">
+                  <s-stack
+                    background="subdued"
+                    padding="small"
+                    borderRadius="base"
+                    direction="inline"
+                    justifyContent="space-between"
+                    alignItems="center"
+                  >
+                    <s-text weight="bold">
+                      {eligibleCollections.length} Collection(s) selected
+                    </s-text>
+                    <s-button type="button" variant="primary" onClick={handleOpenCollectionPicker}>
                       Browse Collections
                     </s-button>
                   </s-stack>
+
+                  {eligibleCollections.length > 0 && (
+                    <s-box>
+                      {eligibleCollections.map((col, idx) => (
+                        <div key={col.id}>
+                          {idx > 0 && <s-divider />}
+                          <s-box padding="small-300">
+                            <s-stack direction="inline" justifyContent="space-between" alignItems="center">
+                              <s-stack direction="inline" gap="base" alignItems="center">
+                                <s-thumbnail
+                                  src={col.image || undefined}
+                                  alt={col.title}
+                                  size="small"
+                                />
+                                <s-text weight="semibold">{col.title}</s-text>
+                              </s-stack>
+                              <s-button
+                                type="button"
+                                variant="primary"
+                                tone="critical"
+                                icon="delete"
+                                accessibilityLabel={`Remove collection ${col.title}`}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  handleRemoveCollection(col.id);
+                                }}
+                              />
+                            </s-stack>
+                          </s-box>
+                        </div>
+                      ))}
+                    </s-box>
+                  )}
                 </s-stack>
 
-                {/* Collections list */}
-                {eligibleCollections.length > 0 && (
-                  <s-box padding="small-300" background="subdued" borderRadius="base">
-                    <s-stack gap="small">
-                      <s-text weight="semibold" size="small">Selected Collections :</s-text>
-                      <s-stack direction="inline" gap="small" wrap="wrap">
-                        {eligibleCollections.map((col) => (
-                          <s-clickable-chip
-                            key={col.id}
-                            color="strong"
-                            accessibilityLabel={`Remove collection ${col.title}`}
-                            removable
-                            onClick={() => handleRemoveCollection(col.id)}
-                            onRemove={() => handleRemoveCollection(col.id)}
-                          >
-                            <s-icon slot="graphic" type="collection"></s-icon>
-                            {col.title}
-                          </s-clickable-chip>
-                        ))}
-                      </s-stack>
-                    </s-stack>
-                  </s-box>
-                )}
+                {/* Products */}
+                <s-stack gap="base">
+                  <s-stack
+                    background="subdued"
+                    padding="small"
+                    borderRadius="base"
+                    direction="inline"
+                    justifyContent="space-between"
+                    alignItems="center"
+                  >
+                    <s-text weight="bold">
+                      {eligibleProducts.length} Product(s) selected
+                    </s-text>
+                    <s-button type="button" variant="primary" onClick={handleOpenEligibleProductPicker}>
+                      Browse Products
+                    </s-button>
+                  </s-stack>
 
-                {/* Products list */}
-                {eligibleProducts.length > 0 ? (
-                  <s-box>
-                    {eligibleProducts.map((p, idx) => (
-                      <div key={p.id}>
-                        {idx > 0 && <s-divider />}
-                        <s-box padding="small-300">
-                          <s-stack direction="inline" justifyContent="space-between" alignItems="center">
-                            <s-stack direction="inline" gap="base" alignItems="center">
-                              {p.image ? (
+                  {eligibleProducts.length > 0 && (
+                    <s-box>
+                      {eligibleProducts.map((p, idx) => (
+                        <div key={p.id}>
+                          {idx > 0 && <s-divider />}
+                          <s-box padding="small-300">
+                            <s-stack direction="inline" justifyContent="space-between" alignItems="center">
+                              <s-stack direction="inline" gap="base" alignItems="center">
                                 <s-thumbnail
-                                  id={idx}
-                                  src={p.image}
+                                  src={p.image || undefined}
                                   alt={p.title}
                                   size="small"
                                 />
-                              ) : (
-                                <s-thumbnail
-                                  id={idx}
-                                  alt={p.title}
-                                  size="small"
-                                />
-                              )}
-                              <s-stack gap="extra-tight">
-                                <s-text weight="semibold">{p.title}</s-text>
-                                {p.price && (
-                                  <s-text tone="subdued" size="small">
-                                    {formatCurrency(p.price, shopCurrency)}
-                                  </s-text>
-                                )}
+                                <s-stack gap="extra-tight">
+                                  <s-text weight="semibold">{p.title}</s-text>
+                                  {p.price && (
+                                    <s-text tone="subdued" size="small">
+                                      {formatCurrency(p.price, shopCurrency)}
+                                    </s-text>
+                                  )}
+                                </s-stack>
                               </s-stack>
-                            </s-stack>
 
-                            <s-button
-                              type="button"
-                              variant="primary"
-                              tone="critical"
-                              icon="delete"
-                              accessibilityLabel={`Remove ${p.title}`}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                handleRemoveEligibleProduct(p.id);
-                              }}
-                            />
-                          </s-stack>
-                        </s-box>
-                      </div>
-                    ))}
-                  </s-box>
-                ) : eligibleCollections.length === 0 ? (
+                              <s-button
+                                type="button"
+                                variant="primary"
+                                tone="critical"
+                                icon="delete"
+                                accessibilityLabel={`Remove ${p.title}`}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  handleRemoveEligibleProduct(p.id);
+                                }}
+                              />
+                            </s-stack>
+                          </s-box>
+                        </div>
+                      ))}
+                    </s-box>
+                  )}
+                </s-stack>
+
+                {eligibleProducts.length === 0 && eligibleCollections.length === 0 && (
                   <s-paragraph tone="subdued">
-                    No products or collections selected yet. Click &quot;Browse Products&quot; or &quot;Browse Collections&quot; to pick items.
+                    No products or collections selected yet. Click &quot;Browse Collections&quot; or &quot;Browse Products&quot; to pick items.
                   </s-paragraph>
-                ) : null}
+                )}
               </s-stack>
             </s-stack>
           </s-section>

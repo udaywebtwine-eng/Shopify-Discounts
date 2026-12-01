@@ -9,6 +9,7 @@ import {
 } from "../../../utils/timezone";
 import { getProductDiscountConflictBanner } from "../../../utils/productDiscountConstants";
 import OfferScheduleSection from "../time-schedule/OfferScheduleSection";
+import ProductDiscountWidgetPreview from "../Preview/ProductDiscountWidgetPreview";
 
 function SelectedResourceList({
   items,
@@ -80,6 +81,8 @@ export default function ProductDiscountForm({
   shopTimezone,
   timezoneAbbr,
   shopCurrency,
+  shopDomain = "",
+  widgetSettings = null,
   nextOfferNumber = 1,
   isFunctionDeployed = true,
   conflictData = null,
@@ -409,38 +412,103 @@ export default function ProductDiscountForm({
         <>
           <s-button
             slot="secondary-actions"
-            onClick={handleToggleStatus}
-            disabled={isSubmitting}
+            commandFor="offer-actions"
+            disabled={isSubmitting ? "true" : undefined}
           >
-            {status === "ACTIVE" ? "Deactivate" : "Activate"}
-          </s-button>
-          <s-button
-            slot="secondary-actions"
-            tone="critical"
-            commandFor="delete-offer-modal"
-            command="--show"
-            disabled={isSubmitting}
-          >
-            Delete Offer
+            More actions
           </s-button>
 
-          <s-modal id="delete-offer-modal" heading="Delete Product Discount?">
-            <s-paragraph>
-              Are you sure you want to delete <strong>{offer?.title}</strong>? This action cannot be undone.
-            </s-paragraph>
+          <s-menu
+            id="offer-actions"
+            accessibilityLabel="Offer actions"
+          >
+            {status === "DEACTIVATED" || status === "EXPIRED" ? (
+              <s-button
+                onClick={handleToggleStatus}
+                disabled={isSubmitting ? "true" : undefined}
+              >
+                Activate
+              </s-button>
+            ) : (
+              <s-button
+                commandFor="deactivate-offer-modal"
+                command="--show"
+                disabled={isSubmitting ? "true" : undefined}
+              >
+                Deactivate
+              </s-button>
+            )}
+
+            <s-button
+              tone="critical"
+              commandFor="delete-offer-modal"
+              command="--show"
+              disabled={isSubmitting ? "true" : undefined}
+            >
+              Delete
+            </s-button>
+          </s-menu>
+
+          {/* Deactivate Confirmation Modal */}
+          <s-modal id="deactivate-offer-modal" heading="Deactivate offer?">
+            <s-stack gap="base">
+              <s-paragraph>
+                Are you sure you want to deactivate <b>&ldquo;{title || offer?.title}&rdquo;</b>? Customers will no longer receive this discount at checkout.
+              </s-paragraph>
+              {isDirty && (
+                <s-paragraph tone="caution">
+                  Note: Any unsaved changes you made will be discarded.
+                </s-paragraph>
+              )}
+            </s-stack>
+
             <s-button
               slot="primary-action"
+              variant="primary"
+              onClick={handleToggleStatus}
+              loading={isSubmitting ? "" : undefined}
+              disabled={isSubmitting ? "true" : undefined}
+            >
+              Deactivate
+            </s-button>
+            <s-button
+              slot="secondary-actions"
+              variant="secondary"
+              commandFor="deactivate-offer-modal"
+              command="--hide"
+              disabled={isSubmitting ? "true" : undefined}
+            >
+              Cancel
+            </s-button>
+          </s-modal>
+
+          {/* Delete Confirmation Modal */}
+          <s-modal id="delete-offer-modal" heading="Delete offer?">
+            <s-stack gap="base">
+              <s-paragraph>
+                Are you sure you want to delete <b>&ldquo;{title || offer?.title}&rdquo;</b>?
+              </s-paragraph>
+              <s-paragraph tone="critical">
+                This action cannot be undone.
+              </s-paragraph>
+            </s-stack>
+
+            <s-button
+              slot="primary-action"
+              variant="primary"
               tone="critical"
               onClick={handleDelete}
               loading={isSubmitting ? "" : undefined}
+              disabled={isSubmitting ? "true" : undefined}
             >
               Delete
             </s-button>
             <s-button
               slot="secondary-actions"
+              variant="secondary"
               commandFor="delete-offer-modal"
               command="--hide"
-              disabled={isSubmitting}
+              disabled={isSubmitting ? "true" : undefined}
             >
               Cancel
             </s-button>
@@ -701,6 +769,21 @@ export default function ProductDiscountForm({
           </s-stack>
         </s-stack>
       </s-section>
+
+      {/* Right Sidebar: Live Widget Preview */}
+      <ProductDiscountWidgetPreview
+        discountType={discountType}
+        discountValue={discountValue}
+        applyTo={applyTo}
+        selectedProducts={selectedProducts}
+        showAnnouncementBar={showAnnouncementBar}
+        announcementText={announcementText}
+        hasEndDate={hasEndDate}
+        shopDomain={shopDomain}
+        shopCurrency={shopCurrency}
+        widgetSettings={widgetSettings}
+        asSection={true}
+      />
     </s-page>
   );
 }
