@@ -1,0 +1,326 @@
+<svg width="100" height="100" viewBox="12 13 70 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    @keyframes tiltTogether {
+
+      0%,
+      100% {
+        transform: rotate(-6deg) translateY(0px);
+      }
+
+      50% {
+        transform: rotate(-4.5deg) translateY(-1.5px);
+      }
+    }
+
+    @keyframes twinkle1 {
+
+      0%,
+      100% {
+        opacity: 0.45;
+        transform: scale(0.85);
+      }
+
+      50% {
+        opacity: 1;
+        transform: scale(1.15);
+      }
+    }
+
+    @keyframes toggleTrack {
+
+      0%,
+      44% {
+        fill: url(#toggleGrad1);
+      }
+
+      52%,
+      92% {
+        fill: #CBD5E1;
+      }
+
+      97%,
+      100% {
+        fill: url(#toggleGrad1);
+      }
+    }
+
+    @keyframes toggleKnob {
+
+      0%,
+      44% {
+        transform: translateX(0px);
+      }
+
+      52%,
+      92% {
+        transform: translateX(-16px);
+      }
+
+      97%,
+      100% {
+        transform: translateX(0px);
+      }
+    }
+
+    @keyframes checkFade {
+
+      0%,
+      42% {
+        opacity: 1;
+      }
+
+      50%,
+      94% {
+        opacity: 0;
+      }
+
+      98%,
+      100% {
+        opacity: 1;
+      }
+    }
+
+    /* Golden star &amp; spark bursts triggered right when toggle turns ON */
+    @keyframes burstTopRight {
+      0% {
+        opacity: 1;
+        transform: translate(0px, 0px) scale(0.5) rotate(0deg);
+      }
+
+      12% {
+        opacity: 1;
+        transform: translate(9px, -11px) scale(1.15) rotate(35deg);
+      }
+
+      22%,
+      96% {
+        opacity: 0;
+        transform: translate(13px, -15px) scale(0.3) rotate(60deg);
+      }
+
+      97% {
+        opacity: 0.7;
+        transform: translate(0px, 0px) scale(0.4) rotate(0deg);
+      }
+
+      100% {
+        opacity: 1;
+        transform: translate(0px, 0px) scale(0.5) rotate(0deg);
+      }
+    }
+
+    @keyframes burstTopLeft {
+      0% {
+        opacity: 1;
+        transform: translate(0px, 0px) scale(0.5) rotate(0deg);
+      }
+
+      12% {
+        opacity: 1;
+        transform: translate(-10px, -10px) scale(1.05) rotate(-30deg);
+      }
+
+      22%,
+      96% {
+        opacity: 0;
+        transform: translate(-14px, -14px) scale(0.3) rotate(-55deg);
+      }
+
+      97% {
+        opacity: 0.7;
+        transform: translate(0px, 0px) scale(0.4) rotate(0deg);
+      }
+
+      100% {
+        opacity: 1;
+        transform: translate(0px, 0px) scale(0.5) rotate(0deg);
+      }
+    }
+
+    @keyframes burstRight {
+      0% {
+        opacity: 1;
+        transform: translate(0px, 0px) scale(0.5);
+      }
+
+      12% {
+        opacity: 1;
+        transform: translate(12px, -2px) scale(1.1);
+      }
+
+      22%,
+      96% {
+        opacity: 0;
+        transform: translate(16px, -3px) scale(0.3);
+      }
+
+      97% {
+        opacity: 0.7;
+        transform: translate(0px, 0px) scale(0.4);
+      }
+
+      100% {
+        opacity: 1;
+        transform: translate(0px, 0px) scale(0.5);
+      }
+    }
+
+    @keyframes burstBottomRight {
+      0% {
+        opacity: 1;
+        transform: translate(0px, 0px) scale(0.5) rotate(0deg);
+      }
+
+      12% {
+        opacity: 1;
+        transform: translate(8px, 10px) scale(1) rotate(25deg);
+      }
+
+      22%,
+      96% {
+        opacity: 0;
+        transform: translate(12px, 14px) scale(0.3) rotate(45deg);
+      }
+
+      97% {
+        opacity: 0.7;
+        transform: translate(0px, 0px) scale(0.4) rotate(0deg);
+      }
+
+      100% {
+        opacity: 1;
+        transform: translate(0px, 0px) scale(0.5) rotate(0deg);
+      }
+    }
+
+    @keyframes burstBottomLeft {
+      0% {
+        opacity: 1;
+        transform: translate(0px, 0px) scale(0.5);
+      }
+
+      12% {
+        opacity: 1;
+        transform: translate(-9px, 9px) scale(0.95);
+      }
+
+      22%,
+      96% {
+        opacity: 0;
+        transform: translate(-13px, 13px) scale(0.3);
+      }
+
+      97% {
+        opacity: 0.7;
+        transform: translate(0px, 0px) scale(0.4);
+      }
+
+      100% {
+        opacity: 1;
+        transform: translate(0px, 0px) scale(0.5);
+      }
+    }
+
+    .box-and-toggle {
+      transform-origin: 48px 44px;
+      animation: tiltTogether 4.5s ease-in-out infinite;
+    }
+
+    .spark1 {
+      transform-origin: 73px 22.4px;
+      animation: twinkle1 2.4s ease-in-out infinite;
+    }
+
+    .toggle-track {
+      animation: toggleTrack 8s ease-in-out infinite;
+    }
+
+    .toggle-knob-group {
+      animation: toggleKnob 8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    .toggle-check {
+      animation: checkFade 8s ease-in-out infinite;
+    }
+
+    .burst-1 {
+      transform-origin: 64px 51px;
+      animation: burstTopRight 8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+
+    .burst-2 {
+      transform-origin: 54px 51px;
+      animation: burstTopLeft 8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+
+    .burst-3 {
+      transform-origin: 68px 56px;
+      animation: burstRight 8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+
+    .burst-4 {
+      transform-origin: 64px 61px;
+      animation: burstBottomRight 8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+
+    .burst-5 {
+      transform-origin: 54px 61px;
+      animation: burstBottomLeft 8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+  </style>
+
+  <defs>
+    <linearGradient id="toggleGrad1" x1="41" y1="49" x2="71" y2="63" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#45cf00" />
+      <stop offset="100%" stop-color="#38a800" />
+    </linearGradient>
+    <filter id="cardShadow1" x="8" y="12" width="64" height="58" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.12" />
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#0F172A" flood-opacity="0.06" />
+    </filter>
+    <filter id="pillShadow1" x="30" y="40" width="52" height="36" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#0F172A" flood-opacity="0.08" />
+    </filter>
+  </defs>
+
+
+  <g class="box-and-toggle">
+    <g filter="url(#cardShadow1)">
+      <rect x="18" y="20" width="52" height="44" rx="8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+      <path d="M18 28C18 23.5817 21.5817 20 26 20H62C66.4183 20 70 23.5817 70 28V31H18V28Z" fill="#F8FAFC" />
+      <line x1="18" y1="31" x2="70" y2="31" stroke="#E2E8F0" stroke-width="1" />
+      <circle cx="24" cy="25.5" r="1.5" fill="#FCA5A5" />
+      <circle cx="29" cy="25.5" r="1.5" fill="#FCD34D" />
+      <circle cx="34" cy="25.5" r="1.5" fill="#86EFAC" />
+      <rect x="24" y="36" width="16" height="16" rx="3" fill="#F1F5F9" />
+      <path d="M28 47L31 43L33.5 45.5L36 42L38 47H28Z" fill="#CBD5E1" />
+      <rect x="44" y="37" width="18" height="3.5" rx="1.75" fill="#CBD5E1" />
+      <rect x="44" y="43.5" width="12" height="3" rx="1.5" fill="#E2E8F0" />
+      <rect x="24" y="56" width="16" height="3" rx="1.5" fill="#E2E8F0" />
+    </g>
+
+
+    <path class="burst-1" d="M64 47L65 49.8L67.8 50.8L65 51.8L64 54.6L63 51.8L60.2 50.8L63 49.8L64 47Z"
+      fill="#EAB308" />
+    <path class="burst-2" d="M54 48L54.8 50.2L57 51L54.8 51.8L54 54L53.2 51.8L51 51L53.2 50.2L54 48Z" fill="#FACC15" />
+    <circle class="burst-3" cx="68" cy="56" r="1.6" fill="#CA8A04" />
+    <path class="burst-4" d="M64 58L64.8 60.2L67 61L64.8 61.8L64 64L63.2 61.8L61 61L63.2 60.2L64 58Z" fill="#CA8A04" />
+    <circle class="burst-5" cx="54" cy="61" r="1.4" fill="#FACC15" />
+
+
+    <g filter="url(#pillShadow1)">
+      <rect x="38" y="46" width="36" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2" />
+      <rect class="toggle-track" x="41" y="49" width="30" height="14" rx="7" fill="url(#toggleGrad1)" />
+      <g class="toggle-knob-group">
+        <circle cx="64" cy="56" r="5" fill="#FFFFFF" />
+        <path class="toggle-check" d="M62 56L63.5 57.5L66.2 54.5" stroke="#45cf00" stroke-width="1.6"
+          stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+    </g>
+  </g>
+
+
+  <path class="spark1" d="M73 18L74.2 21.2L77.4 22.4L74.2 23.6L73 26.8L71.8 23.6L68.6 22.4L71.8 21.2L73 18Z"
+    fill="#45cf00" />
+</svg>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLoaderData, useFetcher, useNavigate } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
@@ -203,6 +203,12 @@ export default function Index() {
   } = useLoaderData();
 
   const fetcher = useFetcher();
+  const fetcherRef = useRef(fetcher);
+  const lastStatusCheckRef = useRef(0);
+  useEffect(() => {
+    fetcherRef.current = fetcher;
+  }, [fetcher]);
+
   const navigate = useNavigate();
 
   const isAppEmbedEnabled = fetcher.data?.isAppEmbedEnabled ?? initialEnabled;
@@ -222,26 +228,26 @@ export default function Index() {
   const [dealsFilter, setDealsFilter] = useState("all");
 
   useEffect(() => {
+    if (isAppEmbedEnabled) return;
+
     const checkStatus = () => {
-      if (document.visibilityState === "visible") {
-        fetcher.load("/app/status");
-      }
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastStatusCheckRef.current < 10000) return;
+      if (fetcherRef.current.state !== "idle") return;
+
+      lastStatusCheckRef.current = now;
+      fetcherRef.current.load("/app/status");
     };
 
     window.addEventListener("focus", checkStatus);
     document.addEventListener("visibilitychange", checkStatus);
 
-    let intervalId;
-    if (!isAppEmbedEnabled) {
-      intervalId = setInterval(checkStatus, 5000);
-    }
-
     return () => {
       window.removeEventListener("focus", checkStatus);
       document.removeEventListener("visibilitychange", checkStatus);
-      if (intervalId) clearInterval(intervalId);
     };
-  }, [fetcher, isAppEmbedEnabled]);
+  }, [isAppEmbedEnabled]);
 
   const handleOpenTheme = (e) => {
     e?.preventDefault?.();
@@ -574,7 +580,7 @@ export default function Index() {
                         tone={isAppEmbedEnabled ? "success" : "neutral"}
                         color={isAppEmbedEnabled ? undefined : "subdued"}
                       />
-                      <s-text weight="medium">Turn on the app embed in your theme</s-text>
+                      <s-text weight="medium">Enable StackUp in your theme</s-text>
                     </s-stack>
                     <s-button
                       accessibilityLabel="Toggle step 1 details"
@@ -594,35 +600,42 @@ export default function Index() {
                         gap="base"
                         alignItems="center"
                       >
-                        <s-grid gap="small-200">
+                        <s-grid gap="small-100">
                           <s-paragraph>
-                            StackUp requires the Theme App Embed to render bundles, add-on checkboxes, volume tables, and cart progress bars on your storefront.
+                            Turn on the StackUp app embed in your Theme Editor and click <b>Save</b> so discount widgets can show on your store.
                           </s-paragraph>
                           <s-stack direction="inline" gap="small-200" alignItems="center">
                             {isAppEmbedEnabled ? (
                               <s-badge tone="success">Active in Theme</s-badge>
                             ) : (
-                              <s-button
-                                variant="primary"
-                                onClick={handleOpenTheme}
-                                href={themeEditorUrl}
-                                target="_blank"
-                              >
-                                Turn on in Theme Editor
-                              </s-button>
+                              <>
+                                <s-button
+                                  variant="primary"
+                                  onClick={handleOpenTheme}
+                                  href={themeEditorUrl}
+                                  target="_blank"
+                                  icon="compose"
+                                >
+                                  Turn on in Theme Editor
+                                </s-button>
+                                <s-button
+                                  variant="tertiary"
+                                  tone="neutral"
+                                  disabled={fetcher.state !== "idle"}
+                                  onClick={() => {
+                                    lastStatusCheckRef.current = Date.now();
+                                    fetcher.load("/app/status");
+                                  }}
+                                >
+                                  {fetcher.state !== "idle" ? "Checking..." : "Check status"}
+                                </s-button>
+                              </>
                             )}
-                            <s-button
-                              variant="tertiary"
-                              tone="neutral"
-                              onClick={() => fetcher.load("/app/status")}
-                            >
-                              Check status
-                            </s-button>
                           </s-stack>
                         </s-grid>
                         <s-box maxBlockSize="80px" maxInlineSize="80px">
                           <s-image
-                            src="https://cdn.shopify.com/s/assets/admin/checkout/settings-customizecart-705f57c725ac05be5a34ec20c05b94298cb8afd10aac7bd9c7ad02030f48cfa0.svg"
+                            src="/setup-step-1-embed.svg"
                             alt="Theme customization illustration"
                           />
                         </s-box>
@@ -642,7 +655,7 @@ export default function Index() {
                         tone={counts.total > 0 ? "success" : "neutral"}
                         color={counts.total > 0 ? undefined : "subdued"}
                       />
-                      <s-text weight="medium">Activate your first discount offer</s-text>
+                      <s-text weight="medium">Create your first discount offer</s-text>
                     </s-stack>
                     <s-button
                       accessibilityLabel="Toggle step 2 details"
@@ -664,7 +677,7 @@ export default function Index() {
                       >
                         <s-grid gap="small-200">
                           <s-paragraph>
-                            Choose from 5 high-converting discount models: Frequently Bought Together, Product Add-ons, Tiered Quantity Breaks, BOGO, or Cart Goals.
+                            Pick a discount type - such as Volume Discount, Frequently Bought, Mix &amp; Match, BOGO, Cart Goal, or Product Discount - and set your savings.
                           </s-paragraph>
                           <s-stack direction="inline" gap="small-200" alignItems="center">
                             {counts.total > 0 ? (
@@ -681,7 +694,7 @@ export default function Index() {
                         </s-grid>
                         <s-box maxBlockSize="80px" maxInlineSize="80px">
                           <s-image
-                            src="https://cdn.shopify.com/s/assets/admin/checkout/settings-customizecart-705f57c725ac05be5a34ec20c05b94298cb8afd10aac7bd9c7ad02030f48cfa0.svg"
+                            src="/setup-step-2-offer.svg"
                             alt="Create offer illustration"
                           />
                         </s-box>
@@ -701,7 +714,7 @@ export default function Index() {
                         tone={isAnyBlockAdded ? "success" : "neutral"}
                         color={isAnyBlockAdded ? undefined : "subdued"}
                       />
-                      <s-text weight="medium">Add discount blocks to your theme</s-text>
+                      <s-text weight="medium">Add widget blocks to your product page</s-text>
                     </s-stack>
                     <s-button
                       accessibilityLabel="Toggle step 3 details"
@@ -723,20 +736,7 @@ export default function Index() {
                       >
                         <s-grid gap="small-200">
                           <s-paragraph>
-                            Open your theme editor on the Product page, click <b>Add block</b>, and add the StackUp widget blocks (
-                            <b>
-                              "Quantity Breaks",
-                            </b>
-                            <b>
-                              "Product Add-ons",
-                            </b>
-                            <b>
-                              "Frequently Bought",
-                            </b>
-                            <b>
-                              "BOGO"
-                            </b>
-                            ) where you want them to appear.
+                            Open your Theme Editor on a Product page, click <b>Add block</b>, and place the StackUp widget block where you want shoppers to see it.
                           </s-paragraph>
                           <s-stack direction="inline" gap="small-200" alignItems="center">
                             {isAnyBlockAdded ? (
@@ -755,7 +755,7 @@ export default function Index() {
                         </s-grid>
                         <s-box maxBlockSize="80px" maxInlineSize="80px">
                           <s-image
-                            src="https://cdn.shopify.com/s/assets/admin/checkout/settings-customizecart-705f57c725ac05be5a34ec20c05b94298cb8afd10aac7bd9c7ad02030f48cfa0.svg"
+                            src="/setup-step-3-blocks.svg"
                             alt="Add block illustration"
                           />
                         </s-box>
@@ -775,7 +775,7 @@ export default function Index() {
                         tone="neutral"
                         color="subdued"
                       />
-                      <s-text weight="medium">Customize widget styling to match your brand (Optional)</s-text>
+                      <s-text weight="medium">Customize widget colors &amp; text (Optional)</s-text>
                     </s-stack>
                     <s-button
                       accessibilityLabel="Toggle step 4 details"
@@ -797,7 +797,7 @@ export default function Index() {
                       >
                         <s-grid gap="small-200">
                           <s-paragraph>
-                            Tailor fonts, button colors, badges, and layout styles in the Customization panel so widgets blend seamlessly into your storefront theme.
+                            Change button colors, text, and badge styles so every widget matches your store&apos;s look and feel.
                           </s-paragraph>
                           <s-stack direction="inline" gap="small-200">
                             <s-button
@@ -810,7 +810,7 @@ export default function Index() {
                         </s-grid>
                         <s-box maxBlockSize="80px" maxInlineSize="80px">
                           <s-image
-                            src="https://cdn.shopify.com/s/assets/admin/checkout/settings-customizecart-705f57c725ac05be5a34ec20c05b94298cb8afd10aac7bd9c7ad02030f48cfa0.svg"
+                            src="/setup-step-4-customize.svg"
                             alt="Widget customization illustration"
                           />
                         </s-box>
