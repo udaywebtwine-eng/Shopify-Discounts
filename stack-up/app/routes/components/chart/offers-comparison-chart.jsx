@@ -17,6 +17,17 @@ export default function OffersComparisonChart({
 }) {
     // Chart 2 toggle state: 'orders' | 'sales'
     const [chart2Metric, setChart2Metric] = useState("orders");
+    const [showAllOffers, setShowAllOffers] = useState(false);
+
+    const hasMoreThan10 = offersData.length > 10;
+    const isShowingAll = hasMoreThan10 && showAllOffers;
+
+    // Show top 10 offers by default, or all offers when toggled on
+    const sortedOffers = [...offersData].sort((a, b) => {
+        const key = chart2Metric === "orders" ? "totalOrders" : "totalSale";
+        return (Number(b[key]) || 0) - (Number(a[key]) || 0);
+    });
+    const chartData = isShowingAll ? sortedOffers : sortedOffers.slice(0, 10);
 
     // Custom Tooltip for Offer Bar Chart
     const CustomChart2Tooltip = ({ active, payload }) => {
@@ -130,24 +141,33 @@ export default function OffersComparisonChart({
                         </s-box>
                     </s-box>
 
-                    <s-button-group gap="none">
-                        <s-button
-                            slot="secondary-actions"
-                            disabled={chart2Metric === "orders"}
-                            pressed={chart2Metric === "orders"}
-                            onClick={() => setChart2Metric("orders")}
-                        >
-                            Orders
-                        </s-button>
-                        <s-button
-                            slot="secondary-actions"
-                            disabled={chart2Metric === "sales"}
-                            pressed={chart2Metric === "sales"}
-                            onClick={() => setChart2Metric("sales")}
-                        >
-                            Sales
-                        </s-button>
-                    </s-button-group>
+                    <s-stack direction="inline" alignItems="center" gap="base">
+                        {hasMoreThan10 && (
+                            <s-switch
+                                label="Show all"
+                                checked={showAllOffers}
+                                onChange={() => setShowAllOffers((prev) => !prev)}
+                            />
+                        )}
+                        <s-button-group gap="none">
+                            <s-button
+                                slot="secondary-actions"
+                                disabled={chart2Metric === "orders"}
+                                pressed={chart2Metric === "orders"}
+                                onClick={() => setChart2Metric("orders")}
+                            >
+                                Orders
+                            </s-button>
+                            <s-button
+                                slot="secondary-actions"
+                                disabled={chart2Metric === "sales"}
+                                pressed={chart2Metric === "sales"}
+                                onClick={() => setChart2Metric("sales")}
+                            >
+                                Sales
+                            </s-button>
+                        </s-button-group>
+                    </s-stack>
                 </s-stack>
 
                 {/* Recharts Bar Chart Area */}
@@ -155,7 +175,7 @@ export default function OffersComparisonChart({
                     {isMounted ? (
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart
-                                data={offersData.length > 0 ? offersData : [{ title: "", totalOrders: 0, totalSale: 0 }]}
+                                data={chartData.length > 0 ? chartData : [{ title: "", totalOrders: 0, totalSale: 0 }]}
                                 margin={{ top: 12, right: 15, left: -10, bottom: 10 }}
                             >
                                 <defs>
@@ -174,9 +194,10 @@ export default function OffersComparisonChart({
                                     interval={0}
                                     tickLine={false}
                                     axisLine={{ stroke: "#e2e8f0" }}
-                                    tick={{ fill: "#64748b", fontSize: 10, fontWeight: 500 }}
+                                    height={isShowingAll ? 10 : 30}
+                                    tick={isShowingAll ? false : { fill: "#64748b", fontSize: 11, fontWeight: 500 }}
                                     tickFormatter={(val) =>
-                                        val && val.length > 9 ? `${val.substring(0, 7)}...` : val || ""
+                                        val && val.length > 12 ? `${val.substring(0, 10)}...` : val || ""
                                     }
                                     dy={6}
                                 />

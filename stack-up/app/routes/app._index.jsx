@@ -219,6 +219,7 @@ export default function Index() {
   });
 
   const [expanded, setExpanded] = useState({
+    guide: true,
     step1: !isAppEmbedEnabled,
     step2: isAppEmbedEnabled && counts.total === 0,
     step3: isAppEmbedEnabled && counts.total > 0 && !isAnyBlockAdded,
@@ -308,6 +309,78 @@ export default function Index() {
     if (dealsFilter === "draft") return offer.status !== "ACTIVE";
     return true;
   });
+
+  const setupSteps = [
+    {
+      key: "step1",
+      completed: isAppEmbedEnabled,
+      title: "Enable StackUp in your theme",
+      description: (
+        <>
+          Turn on the StackUp app embed in your Theme Editor and click <b>Save</b> so discount widgets can show on your store.
+        </>
+      ),
+      image: "/setup-step-1-embed.svg",
+      alt: "Theme customization illustration",
+      action: isAppEmbedEnabled ? (
+        <s-badge tone="success">Active in Theme</s-badge>
+      ) : (
+        <s-button
+          variant="primary"
+          onClick={handleOpenTheme}
+          href={themeEditorUrl}
+          target="_blank"
+        >
+          Turn on in Theme Editor
+        </s-button>
+      ),
+    },
+    {
+      key: "step2",
+      completed: counts.total > 0,
+      title: "Create your first discount offer",
+      description:
+        "Pick a discount type — such as Volume Discount, Frequently Bought, Mix & Match, BOGO, Cart Goal, or Product Discount — and set your savings.",
+      image: "/setup-step-2-offer.svg",
+      alt: "Create offer illustration",
+      action: counts.total > 0 ? (
+        <s-badge tone="success">
+          {counts.total} Active Offer{counts.total === 1 ? "" : "s"}
+        </s-badge>
+      ) : (
+        <s-button
+          variant="primary"
+          onClick={() => navigate("/app/offers/new")}
+        >
+          Create an Offer
+        </s-button>
+      ),
+    },
+    {
+      key: "step3",
+      completed: isAnyBlockAdded,
+      title: "Add widget blocks to your product page",
+      description: (
+        <>
+          Open your Theme Editor on a Product page, click <b>Add block</b>, and place the StackUp widget block where you want shoppers to see it.
+        </>
+      ),
+      image: "/setup-step-3-blocks.svg",
+      alt: "Add block illustration",
+      action: isAnyBlockAdded ? (
+        <s-badge tone="success">Blocks Added in Theme</s-badge>
+      ) : (
+        <s-button
+          variant="primary"
+          href={productThemeEditorUrl}
+          target="_blank"
+          icon="external"
+        >
+          Open Theme Editor
+        </s-button>
+      ),
+    },
+  ];
 
   const RECOMMENDED_CARDS = [
     {
@@ -457,74 +530,86 @@ export default function Index() {
             alignItems="center"
           >
             <s-clickable
-              href="/app/analytics"
+              disabled="true"
               paddingBlock="small-400"
               paddingInline="small-100"
               borderRadius="base"
             >
-              <s-grid gap="small-300">
-                <s-text color="subdued">Added revenue</s-text>
-                <s-heading size="medium">
+              <s-stack direction="inline" gap="base" alignItems="center">
+                <s-box padding="small" background="subdued" borderRadius="base">
+                  <s-icon type="money" />
+                </s-box>
+                <s-stack gap="small-500">
+                  <s-heading>Added revenue</s-heading>
                   <s-badge tone="success">
                     {formatMoney(metrics.addedRevenue)}
                   </s-badge>
-                </s-heading>
-              </s-grid>
+                </s-stack>
+              </s-stack>
             </s-clickable>
 
             <s-divider direction="block" />
 
             <s-clickable
-              href="/app/analytics"
+
               paddingBlock="small-400"
               paddingInline="small-100"
               borderRadius="base"
+              disabled="true"
             >
-              <s-grid gap="small-300">
-                <s-text color="subdued">Orders with discounts</s-text>
-                <s-badge tone="info">
-                  <s-heading size="medium">{metrics.totalOrders}</s-heading>
-                </s-badge>
-              </s-grid>
+              <s-stack direction="inline" gap="base" alignItems="center">
+                <s-box padding="small" background="subdued" borderRadius="base">
+                  <s-icon type="order" />
+                </s-box>
+                <s-stack gap="small-500">
+                  <s-heading>Total Orders</s-heading>
+                  <s-badge tone="info">
+                    {metrics.totalOrders}
+                  </s-badge>
+                </s-stack>
+              </s-stack>
             </s-clickable>
 
             <s-divider direction="block" />
 
             <s-clickable
-              href="/app/analytics"
+              disabled="true"
               paddingBlock="small-400"
               paddingInline="small-100"
               borderRadius="base"
             >
-              <s-grid gap="small-300">
-                <s-text color="subdued">Average order value</s-text>
-                <s-heading size="medium">
+              <s-stack direction="inline" gap="base" alignItems="center">
+                <s-box padding="small" background="subdued" borderRadius="base">
+                  <s-icon type="chart-vertical" />
+                </s-box>
+                <s-stack gap="small-500">
+                  <s-heading>Average order value</s-heading>
                   <s-badge tone="caution">
                     {metrics.totalOrders > 0 ? formatMoney(metrics.aov) : "—"}
                   </s-badge>
-                </s-heading>
-              </s-grid>
+                </s-stack>
+              </s-stack>
             </s-clickable>
 
             <s-divider direction="block" />
 
             <s-clickable
-              href="/app/offers"
+              disabled="true"
               paddingBlock="small-400"
               paddingInline="small-100"
               borderRadius="base"
             >
-              <s-grid gap="small-300">
-                <s-text color="subdued">Active campaigns</s-text>
-                <s-stack direction="inline" gap="small-200" alignItems="center">
+              <s-stack direction="inline" gap="base" alignItems="center">
+                <s-box padding="small" background="subdued" borderRadius="base">
+                  <s-icon type="discount" />
+                </s-box>
+                <s-stack gap="small-500">
+                  <s-heading>Active campaigns</s-heading>
                   <s-badge tone={counts.total > 0 ? "warning" : "neutral"}>
-                    <s-stack direction="inline" gap="small-300">
-                      <s-heading size="medium">{counts.total}</s-heading>
-                      {counts.total > 0 ? "Live" : "Idle"}
-                    </s-stack>
+                    {counts.total} {counts.total > 0 ? "Live" : "Idle"}
                   </s-badge>
                 </s-stack>
-              </s-grid>
+              </s-stack>
             </s-clickable>
           </s-grid>
         </s-section>
@@ -555,13 +640,13 @@ export default function Index() {
                   Use this personalized guide to get your store ready for sales.
                 </s-paragraph> */}
                 <s-paragraph color="subdued">
-                  {completedSteps} out of 4 steps completed
+                  {completedSteps} out of 3 steps completed
                 </s-paragraph>
                 <s-progress
                   accessibilityLabel="Setup progress"
                   value={completedSteps}
                   tone={completedSteps >= 3 ? "success" : ""}
-                  max="4"
+                  max="3"
                 />
               </s-grid>
 
@@ -571,253 +656,59 @@ export default function Index() {
                 background="base"
                 display={expanded.guide !== false ? "auto" : "none"}
               >
-                {/* Step 1: Turn on App Embed */}
-                <s-box>
-                  <s-grid gridTemplateColumns="1fr auto" gap="base" padding="small" alignItems="center">
-                    <s-stack direction="inline" gap="small-200" alignItems="center">
-                      <s-icon
-                        type={isAppEmbedEnabled ? "check-circle-filled" : "circle-dashed"}
-                        tone={isAppEmbedEnabled ? "success" : "neutral"}
-                        color={isAppEmbedEnabled ? undefined : "subdued"}
-                      />
-                      <s-text weight="medium">Enable StackUp in your theme</s-text>
-                    </s-stack>
-                    <s-button
-                      accessibilityLabel="Toggle step 1 details"
-                      variant="tertiary"
-                      onClick={() => setExpanded({ ...expanded, step1: !expanded.step1 })}
-                      icon={expanded.step1 ? "chevron-up" : "chevron-down"}
-                    />
-                  </s-grid>
-                  <s-box
-                    padding="small"
-                    paddingBlockStart="none"
-                    display={expanded.step1 ? "auto" : "none"}
-                  >
-                    <s-box padding="base" background="subdued" borderRadius="base">
-                      <s-grid
-                        gridTemplateColumns="1fr auto"
-                        gap="base"
-                        alignItems="center"
+                {setupSteps.map((step, idx) => (
+                  <div key={step.key}>
+                    {idx > 0 && <s-divider />}
+                    <s-box>
+                      <s-clickable
+                        padding="small-300"
+                        onClick={() => setExpanded({ ...expanded, [step.key]: !expanded[step.key] })}
+                        accessibilityLabel={`Toggle ${step.key} details`}
                       >
-                        <s-grid gap="small-100">
-                          <s-paragraph>
-                            Turn on the StackUp app embed in your Theme Editor and click <b>Save</b> so discount widgets can show on your store.
-                          </s-paragraph>
+                        <s-grid gridTemplateColumns="1fr auto" gap="base" padding="small" alignItems="center">
                           <s-stack direction="inline" gap="small-200" alignItems="center">
-                            {isAppEmbedEnabled ? (
-                              <s-badge tone="success">Active in Theme</s-badge>
-                            ) : (
-                              <>
-                                <s-button
-                                  variant="primary"
-                                  onClick={handleOpenTheme}
-                                  href={themeEditorUrl}
-                                  target="_blank"
-                                  icon="compose"
-                                >
-                                  Turn on in Theme Editor
-                                </s-button>
-                                <s-button
-                                  variant="tertiary"
-                                  tone="neutral"
-                                  disabled={fetcher.state !== "idle"}
-                                  onClick={() => {
-                                    lastStatusCheckRef.current = Date.now();
-                                    fetcher.load("/app/status");
-                                  }}
-                                >
-                                  {fetcher.state !== "idle" ? "Checking..." : "Check status"}
-                                </s-button>
-                              </>
-                            )}
+                            <s-icon
+                              type={step.completed ? "check-circle-filled" : "circle-dashed"}
+                              tone={step.completed ? "success" : "neutral"}
+                              color={step.completed ? undefined : "subdued"}
+                            />
+                            <s-text weight="medium">{step.title}</s-text>
                           </s-stack>
+                          <s-icon type={expanded[step.key] ? "chevron-up" : "chevron-down"} />
                         </s-grid>
-                        <s-box maxBlockSize="80px" maxInlineSize="80px">
-                          <s-image
-                            src="/setup-step-1-embed.svg"
-                            alt="Theme customization illustration"
-                          />
-                        </s-box>
-                      </s-grid>
-                    </s-box>
-                  </s-box>
-                </s-box>
-
-                <s-divider />
-
-                {/* Step 2: Activate First Discount Offer */}
-                <s-box>
-                  <s-grid gridTemplateColumns="1fr auto" gap="base" padding="small" alignItems="center">
-                    <s-stack direction="inline" gap="small-200" alignItems="center">
-                      <s-icon
-                        type={counts.total > 0 ? "check-circle-filled" : "circle-dashed"}
-                        tone={counts.total > 0 ? "success" : "neutral"}
-                        color={counts.total > 0 ? undefined : "subdued"}
-                      />
-                      <s-text weight="medium">Create your first discount offer</s-text>
-                    </s-stack>
-                    <s-button
-                      accessibilityLabel="Toggle step 2 details"
-                      variant="tertiary"
-                      onClick={() => setExpanded({ ...expanded, step2: !expanded.step2 })}
-                      icon={expanded.step2 ? "chevron-up" : "chevron-down"}
-                    />
-                  </s-grid>
-                  <s-box
-                    padding="small"
-                    paddingBlockStart="none"
-                    display={expanded.step2 ? "auto" : "none"}
-                  >
-                    <s-box padding="base" background="subdued" borderRadius="base">
-                      <s-grid
-                        gridTemplateColumns="1fr auto"
-                        gap="base"
-                        alignItems="center"
+                      </s-clickable>
+                      <s-divider />
+                      <s-box
+                        padding="small"
+                        paddingBlockStart="none"
+                        display={expanded[step.key] ? "auto" : "none"}
                       >
-                        <s-grid gap="small-200">
-                          <s-paragraph>
-                            Pick a discount type - such as Volume Discount, Frequently Bought, Mix &amp; Match, BOGO, Cart Goal, or Product Discount - and set your savings.
-                          </s-paragraph>
-                          <s-stack direction="inline" gap="small-200" alignItems="center">
-                            {counts.total > 0 ? (
-                              <s-badge tone="success">{counts.total} Active Offer{counts.total === 1 ? "" : "s"}</s-badge>
-                            ) : (
-                              <s-button
-                                variant="primary"
-                                onClick={() => navigate("/app/offers/new")}
-                              >
-                                Create an Offer
-                              </s-button>
-                            )}
-                          </s-stack>
-                        </s-grid>
-                        <s-box maxBlockSize="80px" maxInlineSize="80px">
-                          <s-image
-                            src="/setup-step-2-offer.svg"
-                            alt="Create offer illustration"
-                          />
-                        </s-box>
-                      </s-grid>
-                    </s-box>
-                  </s-box>
-                </s-box>
-
-                <s-divider />
-
-                {/* Step 3: Add Widget Blocks in Theme Editor */}
-                <s-box>
-                  <s-grid gridTemplateColumns="1fr auto" gap="base" padding="small" alignItems="center">
-                    <s-stack direction="inline" gap="small-200" alignItems="center">
-                      <s-icon
-                        type={isAnyBlockAdded ? "check-circle-filled" : "circle-dashed"}
-                        tone={isAnyBlockAdded ? "success" : "neutral"}
-                        color={isAnyBlockAdded ? undefined : "subdued"}
-                      />
-                      <s-text weight="medium">Add widget blocks to your product page</s-text>
-                    </s-stack>
-                    <s-button
-                      accessibilityLabel="Toggle step 3 details"
-                      variant="tertiary"
-                      onClick={() => setExpanded({ ...expanded, step3: !expanded.step3 })}
-                      icon={expanded.step3 ? "chevron-up" : "chevron-down"}
-                    />
-                  </s-grid>
-                  <s-box
-                    padding="small"
-                    paddingBlockStart="none"
-                    display={expanded.step3 ? "auto" : "none"}
-                  >
-                    <s-box padding="base" background="subdued" borderRadius="base">
-                      <s-grid
-                        gridTemplateColumns="1fr auto"
-                        gap="base"
-                        alignItems="center"
-                      >
-                        <s-grid gap="small-200">
-                          <s-paragraph>
-                            Open your Theme Editor on a Product page, click <b>Add block</b>, and place the StackUp widget block where you want shoppers to see it.
-                          </s-paragraph>
-                          <s-stack direction="inline" gap="small-200" alignItems="center">
-                            {isAnyBlockAdded ? (
-                              <s-badge tone="success">Blocks Added in Theme</s-badge>
-                            ) : (
-                              <s-button
-                                variant="primary"
-                                href={productThemeEditorUrl}
-                                target="_blank"
-                                icon="external"
-                              >
-                                Open Theme Editor
-                              </s-button>
-                            )}
-                          </s-stack>
-                        </s-grid>
-                        <s-box maxBlockSize="80px" maxInlineSize="80px">
-                          <s-image
-                            src="/setup-step-3-blocks.svg"
-                            alt="Add block illustration"
-                          />
-                        </s-box>
-                      </s-grid>
-                    </s-box>
-                  </s-box>
-                </s-box>
-
-                <s-divider />
-
-                {/* Step 4: Customize Widget Styling (Optional) */}
-                <s-box>
-                  <s-grid gridTemplateColumns="1fr auto" gap="base" padding="small" alignItems="center">
-                    <s-stack direction="inline" gap="small-200" alignItems="center">
-                      <s-icon
-                        type="circle-dashed"
-                        tone="neutral"
-                        color="subdued"
-                      />
-                      <s-text weight="medium">Customize widget colors &amp; text (Optional)</s-text>
-                    </s-stack>
-                    <s-button
-                      accessibilityLabel="Toggle step 4 details"
-                      variant="tertiary"
-                      onClick={() => setExpanded({ ...expanded, step4: !expanded.step4 })}
-                      icon={expanded.step4 ? "chevron-up" : "chevron-down"}
-                    />
-                  </s-grid>
-                  <s-box
-                    padding="small"
-                    paddingBlockStart="none"
-                    display={expanded.step4 ? "auto" : "none"}
-                  >
-                    <s-box padding="base" background="subdued" borderRadius="base">
-                      <s-grid
-                        gridTemplateColumns="1fr auto"
-                        gap="base"
-                        alignItems="center"
-                      >
-                        <s-grid gap="small-200">
-                          <s-paragraph>
-                            Change button colors, text, and badge styles so every widget matches your store&apos;s look and feel.
-                          </s-paragraph>
-                          <s-stack direction="inline" gap="small-200">
-                            <s-button
-                              variant="primary"
-                              onClick={() => navigate("/app/customize")}
+                        <s-box paddingBlockStart="small">
+                          <s-box padding="base" background="subdued" borderRadius="base">
+                            <s-grid
+                              gridTemplateColumns="1fr auto"
+                              gap="base"
+                              alignItems="center"
                             >
-                              Customize widgets
-                            </s-button>
-                          </s-stack>
-                        </s-grid>
-                        <s-box maxBlockSize="80px" maxInlineSize="80px">
-                          <s-image
-                            src="/setup-step-4-customize.svg"
-                            alt="Widget customization illustration"
-                          />
+                              <s-grid gap="small-200">
+                                <s-paragraph>{step.description}</s-paragraph>
+                                <s-stack direction="inline" gap="small-200" alignItems="center">
+                                  {step.action}
+                                </s-stack>
+                              </s-grid>
+                              <s-box maxBlockSize="80px" maxInlineSize="80px">
+                                <s-image
+                                  src={step.image}
+                                  alt={step.alt}
+                                />
+                              </s-box>
+                            </s-grid>
+                          </s-box>
                         </s-box>
-                      </s-grid>
+                      </s-box>
                     </s-box>
-                  </s-box>
-                </s-box>
+                  </div>
+                ))}
               </s-box>
             </s-grid>
           </s-section>

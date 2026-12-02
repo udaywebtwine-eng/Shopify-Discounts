@@ -218,7 +218,7 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
 
                     <s-box>
                         <s-button
-                            variant="secondary"
+                            variant={isFilteredOrSorted ? "primary" : "secondary"}
                             disabled={!isFilteredOrSorted}
                             onClick={isFilteredOrSorted ? handleClearFilters : undefined}
                             accessibilityLabel="Clear filters"
@@ -232,46 +232,70 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                     <s-table-header>No</s-table-header>
                     <s-table-header>
                         <s-clickable onClick={() => toggleColumnSort("id")}>
-                            <s-text weight={sortBy === "newest" || sortBy === "oldest" ? "bold" : "regular"}>
-                                Offer Id {sortBy === "newest" ? "▼" : sortBy === "oldest" ? "▲" : ""}
-                            </s-text>
+                            <s-stack direction="inline" gap="small-400" alignItems="center">
+                                <s-text weight={sortBy === "newest" || sortBy === "oldest" ? "bold" : "regular"}>
+                                    Offer Id
+                                </s-text>
+                                {sortBy === "newest" && <s-icon type="caret-down" size="small" />}
+                                {sortBy === "oldest" && <s-icon type="caret-up" size="small" />}
+                            </s-stack>
                         </s-clickable>
                     </s-table-header>
                     <s-table-header>
                         <s-clickable onClick={() => toggleColumnSort("title")}>
-                            <s-text weight={sortBy === "title_asc" || sortBy === "title_desc" ? "bold" : "regular"}>
-                                Offer Title {sortBy === "title_asc" ? "▲" : sortBy === "title_desc" ? "▼" : ""}
-                            </s-text>
+                            <s-stack direction="inline" gap="small-400" alignItems="center">
+                                <s-text weight={sortBy === "title_asc" || sortBy === "title_desc" ? "bold" : "regular"}>
+                                    Offer Title
+                                </s-text>
+                                {sortBy === "title_asc" && <s-icon type="caret-up" size="small" />}
+                                {sortBy === "title_desc" && <s-icon type="caret-down" size="small" />}
+                            </s-stack>
                         </s-clickable>
                     </s-table-header>
                     <s-table-header>Offer Type</s-table-header>
                     <s-table-header>
                         <s-clickable onClick={() => toggleColumnSort("views")}>
-                            <s-text weight={sortBy === "views_desc" || sortBy === "views_asc" ? "bold" : "regular"}>
-                                Views {sortBy === "views_desc" ? "▼" : sortBy === "views_asc" ? "▲" : ""}
-                            </s-text>
+                            <s-stack direction="inline" gap="small-400" alignItems="center">
+                                <s-text weight={sortBy === "views_desc" || sortBy === "views_asc" ? "bold" : "regular"}>
+                                    Views
+                                </s-text>
+                                {sortBy === "views_desc" && <s-icon type="caret-down" size="small" />}
+                                {sortBy === "views_asc" && <s-icon type="caret-up" size="small" />}
+                            </s-stack>
                         </s-clickable>
                     </s-table-header>
                     <s-table-header>
                         <s-clickable onClick={() => toggleColumnSort("clicks")}>
-                            <s-text weight={sortBy === "clicks_desc" || sortBy === "clicks_asc" ? "bold" : "regular"}>
-                                Cart Clicks {sortBy === "clicks_desc" ? "▼" : sortBy === "clicks_asc" ? "▲" : ""}
-                            </s-text>
+                            <s-stack direction="inline" gap="small-400" alignItems="center">
+                                <s-text weight={sortBy === "clicks_desc" || sortBy === "clicks_asc" ? "bold" : "regular"}>
+                                    Cart Clicks
+                                </s-text>
+                                {sortBy === "clicks_desc" && <s-icon type="caret-down" size="small" />}
+                                {sortBy === "clicks_asc" && <s-icon type="caret-up" size="small" />}
+                            </s-stack>
                         </s-clickable>
                     </s-table-header>
                     <s-table-header>CTR</s-table-header>
                     <s-table-header>
                         <s-clickable onClick={() => toggleColumnSort("orders")}>
-                            <s-text weight={sortBy === "orders_desc" || sortBy === "orders_asc" ? "bold" : "regular"}>
-                                Total Orders {sortBy === "orders_desc" ? "▼" : sortBy === "orders_asc" ? "▲" : ""}
-                            </s-text>
+                            <s-stack direction="inline" gap="small-400" alignItems="center">
+                                <s-text weight={sortBy === "orders_desc" || sortBy === "orders_asc" ? "bold" : "regular"}>
+                                    Total Orders
+                                </s-text>
+                                {sortBy === "orders_desc" && <s-icon type="caret-down" size="small" />}
+                                {sortBy === "orders_asc" && <s-icon type="caret-up" size="small" />}
+                            </s-stack>
                         </s-clickable>
                     </s-table-header>
                     <s-table-header>
                         <s-clickable onClick={() => toggleColumnSort("sales")}>
-                            <s-text weight={sortBy === "sales_desc" || sortBy === "sales_asc" ? "bold" : "regular"}>
-                                Total Sale {sortBy === "sales_desc" ? "▼" : sortBy === "sales_asc" ? "▲" : ""}
-                            </s-text>
+                            <s-stack direction="inline" gap="small-400" alignItems="center">
+                                <s-text weight={sortBy === "sales_desc" || sortBy === "sales_asc" ? "bold" : "regular"}>
+                                    Total Sale
+                                </s-text>
+                                {sortBy === "sales_desc" && <s-icon type="caret-down" size="small" />}
+                                {sortBy === "sales_asc" && <s-icon type="caret-up" size="small" />}
+                            </s-stack>
                         </s-clickable>
                     </s-table-header>
                 </s-table-header-row>
@@ -329,16 +353,16 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                                 isMixMatch
                                     ? `/app/offers/mix-match/edit/${offer.numericId}`
                                     : isProductDiscount
-                                    ? `/app/offers/product-discount/edit/${offer.numericId}`
-                                    : isSelected
-                                    ? `/app/offers/selected/edit/${offer.numericId}`
-                                    : isVolume
-                                    ? `/app/offers/volume/edit/${offer.numericId}`
-                                    : isBogo
-                                    ? `/app/offers/bogo/edit/${offer.numericId}`
-                                    : isCartGoal
-                                    ? `/app/offers/cart-goal/edit/${offer.numericId}`
-                                    : `/app/offers/paired/edit/${offer.numericId}`;
+                                        ? `/app/offers/product-discount/edit/${offer.numericId}`
+                                        : isSelected
+                                            ? `/app/offers/selected/edit/${offer.numericId}`
+                                            : isVolume
+                                                ? `/app/offers/volume/edit/${offer.numericId}`
+                                                : isBogo
+                                                    ? `/app/offers/bogo/edit/${offer.numericId}`
+                                                    : isCartGoal
+                                                        ? `/app/offers/cart-goal/edit/${offer.numericId}`
+                                                        : `/app/offers/paired/edit/${offer.numericId}`;
                             return (
                                 <s-table-row key={offer.id}>
                                     <s-table-cell>{(safeCurrentPage - 1) * PAGE_SIZE + index + 1}</s-table-cell>
@@ -384,10 +408,10 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                                                     isCartGoal
                                                         ? "warning"
                                                         : isVolume
-                                                        ? "success"
-                                                        : isSelected
-                                                        ? "caution"
-                                                        : "info"
+                                                            ? "success"
+                                                            : isSelected
+                                                                ? "caution"
+                                                                : "info"
                                                 }
                                             >
                                                 {offer.discountType}

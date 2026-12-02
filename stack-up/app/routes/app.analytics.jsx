@@ -294,7 +294,7 @@ export const loader = async ({ request }) => {
                             }, 0);
                             return sum + itemSum;
                         }
-                    } catch {}
+                    } catch { }
                 }
                 return sum + (o.totalPrice || 0);
             }, 0);
@@ -654,7 +654,7 @@ export default function Analytics() {
             </s-box>
 
             <s-stack gap="base">
-                <s-section padding="base">
+                <s-section padding="none">
                     {/* KPI Tooltips outside the grid layout */}
                     {kpiCards.map((card, i) => (
                         <s-tooltip key={`tooltip-${i}`} id={`kpi-tooltip-${i}`}>
@@ -665,6 +665,8 @@ export default function Analytics() {
                     <s-grid
                         gridTemplateColumns="@container (inline-size <= 600px) 1fr, 1fr auto 1fr auto 1fr auto 1fr"
                         gap="small"
+                        paddingBlock="small"
+                        paddingInline="small-200"
                         alignItems="center"
                     >
                         {kpiCards.flatMap((card, i) => [
@@ -681,6 +683,7 @@ export default function Analytics() {
                                 paddingBlock="small-400"
                                 paddingInline="small-100"
                                 borderRadius="base"
+                                disabled="true"
                             >
                                 <s-stack
                                     direction="inline"
@@ -722,38 +725,14 @@ export default function Analytics() {
                     </s-grid>
                 </s-section>
 
-                <s-section padding="base">
+                <s-grid
+                    gridTemplateColumns="@container (inline-size <= 720px) 1fr, 1fr 1fr 1fr"
+                    gap="base"
+                >
                     {engagementCards.map((card, i) => (
-                        <s-tooltip key={`eng-tooltip-${i}`} id={`eng-tooltip-${i}`}>
-                            {card.subtext}
-                        </s-tooltip>
-                    ))}
-
-                    <s-grid
-                        gridTemplateColumns="@container (inline-size <= 600px) 1fr, 1fr auto 1fr auto 1fr"
-                        gap="small"
-                        alignItems="center"
-                    >
-                        {engagementCards.flatMap((card, i) => [
-                            i > 0 ? (
-                                <s-divider
-                                    key={`eng-divider-${i}`}
-                                    direction="block"
-                                />
-                            ) : null,
-
-                            <s-clickable
-                                key={`eng-card-${i}`}
-                                interestFor={`eng-tooltip-${i}`}
-                                paddingBlock="small-400"
-                                paddingInline="small-100"
-                                borderRadius="base"
-                            >
-                                <s-stack
-                                    direction="inline"
-                                    alignItems="center"
-                                    gap="base"
-                                >
+                        <s-section key={`eng-card-${i}`} padding="base">
+                            <s-stack gap="small">
+                                <s-stack direction="inline" gap="small" alignItems="center">
                                     <s-box
                                         padding="small"
                                         background="subdued"
@@ -761,18 +740,17 @@ export default function Analytics() {
                                     >
                                         {card.icon}
                                     </s-box>
-
-                                    <s-stack gap="small-500">
+                                    <s-stack gap="small-400">
                                         <s-heading>{card.title}</s-heading>
-                                        <s-badge tone={card.tone}>
-                                            {card.value}
-                                        </s-badge>
+                                        {/* <s-badge tone={card.tone}>{card.title}</s-badge> */}
+                                        <s-heading size="large">{card.value}</s-heading>
                                     </s-stack>
                                 </s-stack>
-                            </s-clickable>,
-                        ])}
-                    </s-grid>
-                </s-section>
+                                {/* <s-text tone="subdued" size="small">{card.subtext}</s-text> */}
+                            </s-stack>
+                        </s-section>
+                    ))}
+                </s-grid>
 
                 {/* CHART 1: Dynamic Breakdown / Trend Area Chart */}
                 <DailyTrendChart
