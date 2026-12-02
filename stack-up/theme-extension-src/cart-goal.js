@@ -1,3 +1,5 @@
+import { getStackUpTracker } from './lib/tracker.js';
+
 /**
  * StackUp Cart Goal - Standalone Widget Module
  * Multi-Theme Drawer Auto-Detect + Real-Time Ajax Cart State Machine + Free Gift Auto-Add/Remove
@@ -640,6 +642,10 @@
           badgeRow.style.display = 'none';
         }
 
+        if (offer?.id) {
+          getStackUpTracker().observeOfferView(widget, { offerId: offer.id, scope: 'session' });
+        }
+
         const fillBar = widget.querySelector('.stackup-cart-goal-fill');
         if (fillBar) {
           fillBar.style.setProperty('width', `${progressPercent}%`, 'important');
@@ -712,7 +718,7 @@
             if (productsSection.dataset.renderedOfferId !== currentOfferId) {
               productsSection.dataset.renderedOfferId = currentOfferId;
               productsSection.innerHTML = renderCartGoalProductsList(offer.products, cartCurrencyCode, currencyRate);
-              attachCartGoalProductEvents(productsSection, offer.products);
+              attachCartGoalProductEvents(productsSection, offer.products, currentOfferId);
             }
             productsSection.style.display = 'block';
           }
@@ -818,7 +824,7 @@
         return '';
       }
 
-      function attachCartGoalProductEvents(container, products) {
+      function attachCartGoalProductEvents(container, products, offerId) {
         if (!container) return;
         const rootUrl = window.Shopify?.routes?.root || '/';
 
@@ -862,6 +868,10 @@
               if (!variantId) {
                 if (p?.handle) window.location.href = `/products/${p.handle}`;
                 return;
+              }
+
+              if (offerId) {
+                getStackUpTracker().trackCartClick({ offerId, scope: 'session' });
               }
 
               isStackUpInternalFetch = true;

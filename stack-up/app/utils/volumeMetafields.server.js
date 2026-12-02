@@ -169,8 +169,6 @@ export async function removeVolumeMetafieldFromProducts(admin, productIds = []) 
       const userErrors = json.data?.metafieldsDelete?.userErrors || [];
       if (userErrors.length > 0) {
         console.warn("[VolumeMetafields] Warning deleting product volume tiers:", userErrors);
-      } else {
-        console.log(`[VolumeMetafields] Cleaned volume_tiers from ${chunk.length} product(s).`);
       }
     } catch (err) {
       console.warn("[VolumeMetafields] Error deleting product volume tiers:", err);
@@ -363,7 +361,6 @@ export async function syncAllActiveVolumeOffersToShopMetafield(admin, shopDomain
       }
     );
 
-    console.log(`[VolumeMetafields] Successfully synced ${productMetafieldsToSet.length} product(s) to product.metafields.stack_up.volume_tiers across ${activeOffers.length} offer(s).`);
   } catch (err) {
     console.error("[VolumeMetafields] Error syncing volume offers to product metafields:", err);
   }

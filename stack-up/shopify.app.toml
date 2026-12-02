@@ -7,7 +7,12 @@ name = "StackUp"
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "read_products,write_products,read_discounts,write_discounts,read_orders,read_themes"
+scopes = "read_products,write_products,read_discounts,write_discounts,read_orders,read_themes,write_app_proxy"
+
+[app_proxy]
+url = "https://example.com/apps/stackup"
+subpath = "stackup"
+prefix = "apps"
 
 [discount.metafields.app.function_configuration]
 type = "json"

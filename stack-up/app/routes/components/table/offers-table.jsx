@@ -32,6 +32,14 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                         return (Number(b.totalSale) || 0) - (Number(a.totalSale) || 0);
                     case "sales_asc":
                         return (Number(a.totalSale) || 0) - (Number(b.totalSale) || 0);
+                    case "views_desc":
+                        return (Number(b.bundleViews) || 0) - (Number(a.bundleViews) || 0);
+                    case "views_asc":
+                        return (Number(a.bundleViews) || 0) - (Number(b.bundleViews) || 0);
+                    case "clicks_desc":
+                        return (Number(b.cartClicks) || 0) - (Number(a.cartClicks) || 0);
+                    case "clicks_asc":
+                        return (Number(a.cartClicks) || 0) - (Number(b.cartClicks) || 0);
                     case "title_asc":
                         return (a.title || "").localeCompare(b.title || "");
                     case "title_desc":
@@ -86,6 +94,10 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
             setSortBy((prev) => (prev === "orders_desc" ? "orders_asc" : "orders_desc"));
         } else if (column === "sales") {
             setSortBy((prev) => (prev === "sales_desc" ? "sales_asc" : "sales_desc"));
+        } else if (column === "views") {
+            setSortBy((prev) => (prev === "views_desc" ? "views_asc" : "views_desc"));
+        } else if (column === "clicks") {
+            setSortBy((prev) => (prev === "clicks_desc" ? "clicks_asc" : "clicks_desc"));
         } else if (column === "title") {
             setSortBy((prev) => (prev === "title_asc" ? "title_desc" : "title_asc"));
         } else if (column === "id") {
@@ -234,6 +246,21 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                     </s-table-header>
                     <s-table-header>Offer Type</s-table-header>
                     <s-table-header>
+                        <s-clickable onClick={() => toggleColumnSort("views")}>
+                            <s-text weight={sortBy === "views_desc" || sortBy === "views_asc" ? "bold" : "regular"}>
+                                Views {sortBy === "views_desc" ? "▼" : sortBy === "views_asc" ? "▲" : ""}
+                            </s-text>
+                        </s-clickable>
+                    </s-table-header>
+                    <s-table-header>
+                        <s-clickable onClick={() => toggleColumnSort("clicks")}>
+                            <s-text weight={sortBy === "clicks_desc" || sortBy === "clicks_asc" ? "bold" : "regular"}>
+                                Cart Clicks {sortBy === "clicks_desc" ? "▼" : sortBy === "clicks_asc" ? "▲" : ""}
+                            </s-text>
+                        </s-clickable>
+                    </s-table-header>
+                    <s-table-header>CTR</s-table-header>
+                    <s-table-header>
                         <s-clickable onClick={() => toggleColumnSort("orders")}>
                             <s-text weight={sortBy === "orders_desc" || sortBy === "orders_asc" ? "bold" : "regular"}>
                                 Total Orders {sortBy === "orders_desc" ? "▼" : sortBy === "orders_asc" ? "▲" : ""}
@@ -366,6 +393,23 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                                                 {offer.discountType}
                                             </s-badge>
                                         )}
+                                    </s-table-cell>
+                                    <s-table-cell>
+                                        <s-text weight={(offer.bundleViews || 0) > 0 ? "bold" : "regular"}>
+                                            {(offer.bundleViews || 0).toLocaleString()}
+                                        </s-text>
+                                    </s-table-cell>
+                                    <s-table-cell>
+                                        <s-text weight={(offer.cartClicks || 0) > 0 ? "bold" : "regular"}>
+                                            {(offer.cartClicks || 0).toLocaleString()}
+                                        </s-text>
+                                    </s-table-cell>
+                                    <s-table-cell>
+                                        <s-text tone="subdued">
+                                            {(offer.bundleViews || 0) > 0
+                                                ? `${(((offer.cartClicks || 0) / offer.bundleViews) * 100).toFixed(1)}%`
+                                                : "0%"}
+                                        </s-text>
                                     </s-table-cell>
                                     <s-table-cell>
                                         <s-text weight={offer.totalOrders > 0 ? "bold" : "regular"}>

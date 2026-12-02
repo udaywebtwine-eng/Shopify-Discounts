@@ -1,3 +1,5 @@
+import { getStackUpTracker } from './lib/tracker.js';
+
   /**
  * StackUp Storefront Product / Flash Sale Discount Engine
  * Renders:
@@ -339,6 +341,11 @@
           timerEl.style.display = 'none';
         }
       }
+
+      const barOfferId = offer?.numericId || offer?.id;
+      if (barOfferId && bar.isConnected) {
+        getStackUpTracker().observeOfferView(bar, barOfferId);
+      }
     }
 
     function showSlide(nextIdx, animate) {
@@ -420,12 +427,12 @@
       bar.appendChild(closeBtn);
     }
 
-    showSlide(0, false);
-    resetRotateTimer();
-
     if (document.body) {
       document.body.prepend(bar);
     }
+
+    showSlide(0, false);
+    resetRotateTimer();
   }
 
   function renderProductBadge(offer, pageCtx, settings) {
@@ -483,6 +490,66 @@
     wrap.appendChild(badgeEl);
 
     priceTarget.insertAdjacentElement('afterend', wrap);
+    const pdOfferId = offer.numericId || offer.id;
+    if (pdOfferId) {
+      getStackUpTracker().observeOfferView(wrap, pdOfferId);
+    }
+  }
+
+  function attachProductDiscountCartHook(offer) {
+    const pdOfferId = offer?.numericId || offer?.id;
+    if (!pdOfferId || window.__stackupPdCartHooked) return;
+    window.__stackupPdCartHooked = true;
+
+    const triggerClick = () => {
+      getStackUpTracker().trackCartClick(pdOfferId);
+    };
+
+    document.addEventListener('submit', (e) => {
+      const form = e.target;
+      if (form && form.action && form.action.includes('/cart/add')) {
+        triggerClick();
+      }
+    });
+
+    if (typeof window.fetch === 'function') {
+      const origFetch = window.fetch;
+      window.fetch = function (input) {
+        try {
+          const url = typeof input === 'string' ? input : input?.url || '';
+          if (
+            url &&
+            (url.includes('/cart/add.js') || url.includes('/cart/add.json') || url.endsWith('/cart/add') || url.includes('/cart/add?')) &&
+            !window._stackupInternalFetch
+          ) {
+            triggerClick();
+          }
+        } catch {
+          // Ignore tracking errors
+        }
+        return origFetch.apply(this, arguments);
+      };
+    }
+
+    if (window.XMLHttpRequest) {
+      const origOpen = XMLHttpRequest.prototype.open;
+      const origSend = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function (method, url) {
+        this._stackupPdUrl = url;
+        return origOpen.apply(this, arguments);
+      };
+      XMLHttpRequest.prototype.send = function () {
+        try {
+          const url = this._stackupPdUrl;
+          if (url && typeof url === 'string' && url.includes('/cart/add') && !window._stackupInternalFetch) {
+            triggerClick();
+          }
+        } catch {
+          // Ignore tracking errors
+        }
+        return origSend.apply(this, arguments);
+      };
+    }
   }
 
   function init() {
@@ -531,6 +598,7 @@
       );
       if (matchingOffer) {
         renderProductBadge(matchingOffer, pageCtx, settings);
+        attachProductDiscountCartHook(matchingOffer);
       }
     }
   }

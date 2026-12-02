@@ -5,6 +5,7 @@ import { useAppBridge } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { syncRecentOrdersFromShopify } from "../utils/orders.server";
+import { getBufferedAnalyticsForShop, toDateKeyInTimezone } from "../utils/analyticsBuffer.server";
 import { resolveAnalyticsRange, generateChartBuckets, formatDate } from "../utils/dateRange";
 import DailyTrendChart from "./components/chart/daily-trend-chart";
 import OffersComparisonChart from "./components/chart/offers-comparison-chart";
@@ -84,14 +85,18 @@ export const loader = async ({ request }) => {
 
     let allOffers = [];
     let ordersInRange = [];
+    let dailyAnalyticsRows = [];
 
     const dateFilter = {
         gte: startDate,
         lte: endDate,
     };
 
+    const startDay = new Date(`${toDateKeyInTimezone(startDate, ianaTimezone)}T00:00:00.000Z`);
+    const endDay = new Date(`${toDateKeyInTimezone(endDate, ianaTimezone)}T00:00:00.000Z`);
+
     try {
-        [allOffers, ordersInRange] = await Promise.all([
+        [allOffers, ordersInRange, dailyAnalyticsRows] = await Promise.all([
             db.offer.findMany({
                 where: { OR: shopConditions },
                 include: {
@@ -108,6 +113,23 @@ export const loader = async ({ request }) => {
                     createdAt: dateFilter,
                 },
                 orderBy: { createdAt: "asc" },
+            }),
+            db.offerAnalyticsDaily.groupBy({
+                by: ["offerId"],
+                where: {
+                    OR: shopConditions,
+                    date: {
+                        gte: startDay,
+                        lte: endDay,
+                    },
+                },
+                _sum: {
+                    views: true,
+                    cartClicks: true,
+                },
+            }).catch((analyticsErr) => {
+                console.warn("Could not query OfferAnalyticsDaily:", analyticsErr);
+                return [];
             }),
         ]);
 
@@ -231,6 +253,22 @@ export const loader = async ({ request }) => {
     };
 
     // 6. Build Offers Comparison for Chart 2 & Table 1
+    const dailyAnalyticsMap = new Map(
+        (dailyAnalyticsRows || []).map((row) => [
+            row.offerId,
+            {
+                views: row._sum?.views || 0,
+                cartClicks: row._sum?.cartClicks || 0,
+            },
+        ])
+    );
+    const bufferedAnalyticsMap = getBufferedAnalyticsForShop(
+        shopConditions.map((c) => c.shop),
+        startDate,
+        endDate,
+        ianaTimezone
+    );
+
     const offersData = allOffers.map((off) => {
         const offOrders = off.orders || [];
         const ordersCount = offOrders.length || off.usageCount || 0;
@@ -275,6 +313,10 @@ export const loader = async ({ request }) => {
         else if (off.type === "PRODUCT_DISCOUNT") discountType = "Product Discount";
 
         const prods = getOfferProductsList(off);
+        const dbStats = dailyAnalyticsMap.get(off.id) || { views: 0, cartClicks: 0 };
+        const bufStats = bufferedAnalyticsMap.get(off.id) || { views: 0, cartClicks: 0 };
+        const offerViews = (dbStats.views || 0) + (bufStats.views || 0);
+        const offerCartClicks = (dbStats.cartClicks || 0) + (bufStats.cartClicks || 0);
 
         return {
             id: off.id,
@@ -285,8 +327,8 @@ export const loader = async ({ request }) => {
             status: off.status,
             totalOrders: ordersCount,
             totalSale: salesAmount,
-            cartClicks: 0,
-            bundleViews: 0,
+            cartClicks: offerCartClicks,
+            bundleViews: offerViews,
             mainProducts: JSON.stringify(prods.p1),
             subProducts: JSON.stringify(prods.p2),
         };
@@ -474,6 +516,8 @@ export const loader = async ({ request }) => {
             totalOrders,
             aov,
             roi,
+            totalViews: offersData.reduce((sum, o) => sum + (o.bundleViews || 0), 0),
+            totalCartClicks: offersData.reduce((sum, o) => sum + (o.cartClicks || 0), 0),
         },
         dailyBuckets: chartBuckets,
         intervalType,
@@ -563,6 +607,34 @@ export default function Analytics() {
         },
     ];
 
+    const totalViews = kpi.totalViews || 0;
+    const totalCartClicks = kpi.totalCartClicks || 0;
+    const ctr = totalViews > 0 ? Number(((totalCartClicks / totalViews) * 100).toFixed(1)) : 0;
+
+    const engagementCards = [
+        {
+            title: "Widget Views",
+            value: totalViews.toLocaleString(),
+            subtext: "Unique session views on storefront",
+            icon: <s-icon type="view" />,
+            tone: "info",
+        },
+        {
+            title: "Cart Clicks",
+            value: totalCartClicks.toLocaleString(),
+            subtext: "Add-to-cart clicks from offers",
+            icon: <s-icon type="cart" />,
+            tone: "success",
+        },
+        {
+            title: "Click-Through Rate",
+            value: `${ctr}%`,
+            subtext: "Cart clicks divided by views",
+            icon: <s-icon type="cursor" />,
+            tone: "caution",
+        },
+    ];
+
     return (
         <s-page heading="Analytics">
             <s-box paddingBlockEnd="base">
@@ -643,6 +715,58 @@ export default function Analytics() {
                                                 {card.value}
                                             </s-badge>
                                         )}
+                                    </s-stack>
+                                </s-stack>
+                            </s-clickable>,
+                        ])}
+                    </s-grid>
+                </s-section>
+
+                <s-section padding="base">
+                    {engagementCards.map((card, i) => (
+                        <s-tooltip key={`eng-tooltip-${i}`} id={`eng-tooltip-${i}`}>
+                            {card.subtext}
+                        </s-tooltip>
+                    ))}
+
+                    <s-grid
+                        gridTemplateColumns="@container (inline-size <= 600px) 1fr, 1fr auto 1fr auto 1fr"
+                        gap="small"
+                        alignItems="center"
+                    >
+                        {engagementCards.flatMap((card, i) => [
+                            i > 0 ? (
+                                <s-divider
+                                    key={`eng-divider-${i}`}
+                                    direction="block"
+                                />
+                            ) : null,
+
+                            <s-clickable
+                                key={`eng-card-${i}`}
+                                interestFor={`eng-tooltip-${i}`}
+                                paddingBlock="small-400"
+                                paddingInline="small-100"
+                                borderRadius="base"
+                            >
+                                <s-stack
+                                    direction="inline"
+                                    alignItems="center"
+                                    gap="base"
+                                >
+                                    <s-box
+                                        padding="small"
+                                        background="subdued"
+                                        borderRadius="base"
+                                    >
+                                        {card.icon}
+                                    </s-box>
+
+                                    <s-stack gap="small-500">
+                                        <s-heading>{card.title}</s-heading>
+                                        <s-badge tone={card.tone}>
+                                            {card.value}
+                                        </s-badge>
                                     </s-stack>
                                 </s-stack>
                             </s-clickable>,

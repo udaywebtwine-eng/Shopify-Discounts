@@ -1,7 +1,15 @@
+import { getStackUpTracker } from './lib/tracker.js';
+
 /**
  * StackUp Bundles - Storefront Interactivity
  * Supports Single & Multi-Product Bundles with Dynamic Pricing, Variant Changes, Stock Alerts, and Direct Checkout.
  */
+
+function getPairedTrackTarget(widget) {
+  const productId = widget?.dataset?.mainProductId;
+  if (!productId || productId === 'preview') return null;
+  return { productId, offerType: 'PAIRED' };
+}
 
 (function () {
   'use strict';
@@ -240,6 +248,11 @@
       widget.style.removeProperty('display');
       if (widget.dataset.initialized) return;
       widget.dataset.initialized = 'true';
+
+      const pairedTrackTarget = getPairedTrackTarget(widget);
+      if (pairedTrackTarget) {
+        getStackUpTracker().observeOfferView(widget, pairedTrackTarget);
+      }
 
       const mainItem = widget.querySelector('.stackup-main-item');
       const subItems = widget.querySelectorAll('.stackup-sub-item');
@@ -667,6 +680,10 @@
             itemsToAdd.push({ id: mainVariantId, quantity: mainQty });
           }
 
+          if (pairedTrackTarget) {
+            getStackUpTracker().trackCartClick(pairedTrackTarget);
+          }
+
           // Add all currently checked sub items
           if (Array.isArray(addBtn._checkedItems)) {
             for (const item of addBtn._checkedItems) {
@@ -832,6 +849,11 @@
                 if (sectionsUrl) addPayload.sections_url = sectionsUrl;
               }
 
+              const nativeTrackTarget = getPairedTrackTarget(nativeWidget);
+              if (nativeTrackTarget) {
+                getStackUpTracker().trackCartClick(nativeTrackTarget);
+              }
+
               isStackUpInternalFetch = true;
               window._stackupInternalFetch = true;
               const subResponse = await originalFetch(`${rootUrl}cart/add.js`, {
@@ -936,6 +958,10 @@
                     });
                   });
                   try {
+                    const nativeTrackTarget = getPairedTrackTarget(nativeWidget);
+                    if (nativeTrackTarget) {
+                      getStackUpTracker().trackCartClick(nativeTrackTarget);
+                    }
                     isStackUpInternalFetch = true;
                     await originalFetch(`${rootUrl}cart/add.js`, {
                       method: 'POST',
@@ -1009,6 +1035,10 @@
           if (itemsToAdd.length === 0) return;
 
           try {
+            const nativeTrackTarget = getPairedTrackTarget(nativeWidget);
+            if (nativeTrackTarget) {
+              getStackUpTracker().trackCartClick(nativeTrackTarget);
+            }
             isStackUpInternalFetch = true;
             await originalFetch(`${rootUrl}cart/add.js`, {
               method: 'POST',
@@ -1080,6 +1110,10 @@
         buyNowBtn.style.opacity = '0.6';
 
         try {
+          const nativeTrackTarget = getPairedTrackTarget(nativeWidget);
+          if (nativeTrackTarget) {
+            getStackUpTracker().trackCartClick(nativeTrackTarget);
+          }
           const rootUrl = window.Shopify?.routes?.root || '/';
           isStackUpInternalFetch = true;
           const addRes = await originalFetch(`${rootUrl}cart/add.js`, {

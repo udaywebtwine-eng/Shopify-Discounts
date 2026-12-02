@@ -1,8 +1,16 @@
+import { getStackUpTracker } from './lib/tracker.js';
+
 /**
  * StackUp BOGO Deals - Standalone Widget Module
  * Supports Buy X Get Y deals with Native Theme Button Interception, Variant Sync, Quantity Scaling
  * No widget is shared with stack-up.js or any other module
  */
+
+function getBogoTrackTarget(widget) {
+  const productId = widget?.dataset?.mainProductId;
+  if (!productId || productId === 'preview') return null;
+  return { productId, offerType: 'BOGO' };
+}
 
 (function () {
   'use strict';
@@ -239,6 +247,11 @@
     widgets.forEach((widget) => {
       if (widget.dataset.initialized) return;
       widget.dataset.initialized = 'true';
+
+      const bogoTrackTarget = getBogoTrackTarget(widget);
+      if (bogoTrackTarget) {
+        getStackUpTracker().observeOfferView(widget, bogoTrackTarget);
+      }
 
       const buyVariantSelect = widget.querySelector('#stackup-bogo-buy-variant');
       const getVariantSelect = widget.querySelector('#stackup-bogo-get-variant');
@@ -497,6 +510,10 @@
 
           const rootUrl = window.Shopify?.routes?.root || '/';
 
+          if (bogoTrackTarget) {
+            getStackUpTracker().trackCartClick(bogoTrackTarget);
+          }
+
           setInternalFetch(true);
           try {
             fetch(`${rootUrl}cart/add.js`, {
@@ -663,6 +680,10 @@
 
               let subResponse = null;
               if (itemsToAdd.length > 0) {
+                const nativeBogoTarget = getBogoTrackTarget(activeWidget);
+                if (nativeBogoTarget) {
+                  getStackUpTracker().trackCartClick(nativeBogoTarget);
+                }
                 const addPayload = { items: itemsToAdd };
                 if (sections) {
                   addPayload.sections = sections;
@@ -766,6 +787,10 @@
                   });
                 }
                 if (itemsToAdd.length > 0) {
+                  const nativeBogoTarget = getBogoTrackTarget(activeWidget);
+                  if (nativeBogoTarget) {
+                    getStackUpTracker().trackCartClick(nativeBogoTarget);
+                  }
                   setInternalFetch(true);
                   try {
                     await originalFetch(`${rootUrl}cart/add.js`, {
@@ -818,6 +843,10 @@
           } else {
             itemsToAdd.push({ id: parseInt(resolved.buyVariantId, 10) || resolved.buyVariantId, quantity: resolved.targetBuyQty });
             itemsToAdd.push({ id: parseInt(resolved.getVariantId, 10) || resolved.getVariantId, quantity: resolved.targetGetQty });
+          }
+          const nativeBogoTarget = getBogoTrackTarget(activeWidget);
+          if (nativeBogoTarget) {
+            getStackUpTracker().trackCartClick(nativeBogoTarget);
           }
           setInternalFetch(true);
           try {
@@ -873,6 +902,11 @@
 
         buyNowBtn.disabled = true;
         buyNowBtn.style.opacity = '0.6';
+
+        const nativeBogoTarget = getBogoTrackTarget(activeWidget);
+        if (nativeBogoTarget) {
+          getStackUpTracker().trackCartClick(nativeBogoTarget);
+        }
 
         setInternalFetch(true);
         try {

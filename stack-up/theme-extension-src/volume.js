@@ -1,8 +1,16 @@
+import { getStackUpTracker } from './lib/tracker.js';
+
 /**
  * StackUp Volume Discounts - Standalone Widget Module
  * Supports Buy More Save More / Quantity Breaks with Native Theme Button Interception
  * No widget is shared with stack-up.js or any other module
  */
+
+function getVolumeTrackTarget(widget) {
+  const productId = widget?.dataset?.mainProductId || widget?.dataset?.productId;
+  if (!productId || productId === 'preview') return null;
+  return { productId, offerType: 'VOLUME' };
+}
 
 (function () {
   'use strict';
@@ -219,6 +227,11 @@
       if (widget.dataset.initialized) return;
       widget.dataset.initialized = 'true';
 
+      const volumeTrackTarget = getVolumeTrackTarget(widget);
+      if (volumeTrackTarget) {
+        getStackUpTracker().observeOfferView(widget, volumeTrackTarget);
+      }
+
       const cards = widget.querySelectorAll('.stackup-volume-tier-card');
       const atcBtn = widget.querySelector('.stackup-volume-atc-btn');
       const atcText = widget.querySelector('.stackup-atc-text');
@@ -341,6 +354,9 @@
           if (stockAlert) stockAlert.style.display = 'none';
 
           try {
+            if (volumeTrackTarget) {
+              getStackUpTracker().trackCartClick(volumeTrackTarget);
+            }
             const rootUrl = window.Shopify?.routes?.root || '/';
             setInternalFetch(true);
             const res = await originalFetch(`${rootUrl}cart/add.js`, {
@@ -449,6 +465,11 @@
                   return origResponse;
                 }
 
+                const nativeVolumeTarget = getVolumeTrackTarget(activeWidget);
+                if (nativeVolumeTarget) {
+                  getStackUpTracker().trackCartClick(nativeVolumeTarget);
+                }
+
                 let subResponse = null;
                 if (!updated.mutated && targetQty > themeQty && themeMainVariantId) {
                   const addPayload = {
@@ -530,6 +551,10 @@
               const xhrQty = Math.max(1, parseInt(form?.querySelector('[name="quantity"]')?.value || '1', 10) || 1);
 
               if (mainVarId && (mVarIds.length === 0 || mVarIds.includes(mainVarId)) && targetQty > xhrQty) {
+                const nativeVolumeTarget = getVolumeTrackTarget(activeWidget);
+                if (nativeVolumeTarget) {
+                  getStackUpTracker().trackCartClick(nativeVolumeTarget);
+                }
                 setInternalFetch(true);
                 try {
                   await originalFetch(`${rootUrl}cart/add.js`, {
@@ -567,6 +592,10 @@
         setTimeout(async () => {
           if (e.defaultPrevented) return;
           e.preventDefault();
+          const nativeVolumeTarget = getVolumeTrackTarget(activeWidget);
+          if (nativeVolumeTarget) {
+            getStackUpTracker().trackCartClick(nativeVolumeTarget);
+          }
           setInternalFetch(true);
           try {
             await originalFetch(`${rootUrl}cart/add.js`, {
@@ -606,6 +635,11 @@
 
         buyNowBtn.disabled = true;
         buyNowBtn.style.opacity = '0.6';
+
+        const nativeVolumeTarget = getVolumeTrackTarget(activeWidget);
+        if (nativeVolumeTarget) {
+          getStackUpTracker().trackCartClick(nativeVolumeTarget);
+        }
 
         setInternalFetch(true);
         try {

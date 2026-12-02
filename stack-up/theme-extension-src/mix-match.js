@@ -1,8 +1,16 @@
+import { getStackUpTracker } from './lib/tracker.js';
+
 /**
  * StackUp Mix & Match (Build Your Box) - Standalone Widget Module
  * Supports custom bundle builder with tiered bundle discounts, variant selection, and direct checkout
  * No widget is shared with stack-up.js or any other module
  */
+
+function getMixMatchTrackOfferId(widget) {
+  const offerId = widget?.dataset?.offerId || '';
+  if (!offerId || offerId === 'demo_offer' || offerId === 'mix_match_offer') return null;
+  return offerId;
+}
 
 (function () {
   'use strict';
@@ -163,6 +171,10 @@
       }
 
       const offerId = config.offerId || widget.dataset.offerId || '';
+      const trackOfferId = (offerId && offerId !== 'demo_offer' && offerId !== 'mix_match_offer') ? offerId : null;
+      if (trackOfferId) {
+        getStackUpTracker().observeOfferView(widget, trackOfferId);
+      }
       const minItems = Math.max(1, parseInt(config.minItems || widget.dataset.minItems || 3, 10) || 3);
       const maxItems = Math.max(minItems, parseInt(config.maxItems || widget.dataset.maxItems || 6, 10) || 6);
       const allowDuplicates = config.allowDuplicates !== false && widget.dataset.allowDuplicates !== 'false';
@@ -501,6 +513,10 @@
             },
           }));
 
+          if (trackOfferId) {
+            getStackUpTracker().trackCartClick(trackOfferId);
+          }
+
           setInternalFetch(true);
           try {
             originalFetch(`${rootUrl}cart/add.js`, {
@@ -674,6 +690,11 @@
                 payload.sections = sections;
                 if (sectionsUrl) payload.sections_url = sectionsUrl;
               }
+              const nativeMmOfferId = getMixMatchTrackOfferId(activeWidget);
+              if (nativeMmOfferId) {
+                getStackUpTracker().trackCartClick(nativeMmOfferId);
+              }
+
               setInternalFetch(true);
               try {
                 const res = await originalFetch(`${rootUrl}cart/add.js`, {
@@ -733,7 +754,12 @@
             if (isMainProductVariant && itemsToAdd.length > 0) {
               this.addEventListener('load', async () => {
                 if (this.status >= 200 && this.status < 300) {
-                  setInternalFetch(true);
+                  const nativeMmOfferId = getMixMatchTrackOfferId(activeWidget);
+              if (nativeMmOfferId) {
+                getStackUpTracker().trackCartClick(nativeMmOfferId);
+              }
+
+              setInternalFetch(true);
                   try {
                     await originalFetch(`${rootUrl}cart/add.js`, {
                       method: 'POST',
@@ -774,6 +800,11 @@
 
         e.preventDefault();
         (async () => {
+          const nativeMmOfferId = getMixMatchTrackOfferId(activeWidget);
+          if (nativeMmOfferId) {
+            getStackUpTracker().trackCartClick(nativeMmOfferId);
+          }
+
           setInternalFetch(true);
           try {
             await originalFetch(`${rootUrl}cart/add.js`, {
@@ -817,6 +848,11 @@
 
         buyNowBtn.disabled = true;
         buyNowBtn.style.opacity = '0.6';
+
+        const nativeMmOfferId = getMixMatchTrackOfferId(activeWidget);
+        if (nativeMmOfferId) {
+          getStackUpTracker().trackCartClick(nativeMmOfferId);
+        }
 
         setInternalFetch(true);
         try {

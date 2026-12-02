@@ -56,12 +56,13 @@ model Offer {
   configuration   String? // Extensible JSON for future function parameters
 
   // Analytics & performance tracking
-  usageCount          Int          @default(0) // Total times used / orders count
-  totalRevenue        Float        @default(0.0) // Total revenue generated
-  totalDiscountAmount Float        @default(0.0) // Total discount given
+  usageCount          Int                   @default(0) // Total times used / orders count
+  totalRevenue        Float                 @default(0.0) // Total revenue generated
+  totalDiscountAmount Float                 @default(0.0) // Total discount given
   orders              OrderUsage[]
-  createdAt           DateTime     @default(now())
-  updatedAt           DateTime     @updatedAt
+  analyticsDaily      OfferAnalyticsDaily[]
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
 
   @@index([shop, type, status])
   @@index([shop, createdAt])
@@ -84,4 +85,20 @@ model OrderUsage {
   @@unique([orderId, offerId])
   @@index([shop, createdAt])
   @@index([offerId, createdAt])
+}
+
+model OfferAnalyticsDaily {
+  id         String   @id @default(uuid())
+  shop       String
+  offerId    String
+  offer      Offer    @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  date       DateTime @db.Date
+  views      Int      @default(0)
+  cartClicks Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([shop, offerId, date])
+  @@index([shop, date])
+  @@index([offerId, date])
 }
