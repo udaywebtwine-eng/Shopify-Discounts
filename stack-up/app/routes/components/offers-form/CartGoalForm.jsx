@@ -296,13 +296,21 @@ export default function CartGoalForm({
 
   const handleOpenCollectionPicker = async () => {
     try {
+      const selection = selectedCollections.map((c) => ({ id: c.id }));
       const selected = await shopify.resourcePicker({
         type: "collection",
         multiple: true,
         action: "select",
+        selectionIds: selection,
+        initialSelectionIds: selection,
       });
       if (selected && Array.isArray(selected)) {
-        setSelectedCollections(selected.map((c) => ({ id: c.id, title: c.title, handle: c.handle })));
+        setSelectedCollections(selected.map((c) => ({
+          id: c.id,
+          title: c.title,
+          handle: c.handle,
+          image: c.image?.originalSrc || c.image?.url || "",
+        })));
       }
     } catch (err) {
       console.warn("[CartGoalEdit] Error in collection picker:", err);
@@ -734,7 +742,10 @@ export default function CartGoalForm({
                           {idx > 0 && <s-divider />}
                           <s-box padding="small-300">
                             <s-stack direction="inline" justifyContent="space-between" alignItems="center">
-                              <s-text weight="semibold">{c.title}</s-text>
+                              <s-stack direction="inline" gap="base" alignItems="center">
+                                <s-thumbnail src={c.image || undefined} alt={c.title} size="small" />
+                                <s-text weight="semibold">{c.title}</s-text>
+                              </s-stack>
                               <s-button
                                 type="button"
                                 variant="primary"

@@ -46,16 +46,23 @@ export default function MixMatchWidgetPreview({
   // - "ALL_ELIGIBLE": display all products selected in "Select Eligible Product(s)"
   // - "SPECIFIC_PRODUCTS": display the product(s) selected on "Specific product page"
   const activeTargetList = useMemo(() => {
+    const eligiblePool = [
+      ...(eligibleProducts || []).map((p) => ({ ...p, _targetType: "product" })),
+      ...(eligibleCollections || []).map((c) => ({ ...c, _targetType: "collection" })),
+    ];
     if (displayMode === "ALL_ELIGIBLE") {
-      if (eligibleProducts && eligibleProducts.length > 0) return eligibleProducts;
-      if (targetProducts && targetProducts.length > 0) return targetProducts;
+      if (eligiblePool.length > 0) return eligiblePool;
+      if (targetProducts && targetProducts.length > 0) {
+        return targetProducts.map((p) => ({ ...p, _targetType: "product" }));
+      }
       return [];
     }
     // Specific product page(s) (Anchor products)
-    if (targetProducts && targetProducts.length > 0) return targetProducts;
-    if (eligibleProducts && eligibleProducts.length > 0) return eligibleProducts;
-    return [];
-  }, [displayMode, eligibleProducts, targetProducts]);
+    if (targetProducts && targetProducts.length > 0) {
+      return targetProducts.map((p) => ({ ...p, _targetType: "product" }));
+    }
+    return eligiblePool;
+  }, [displayMode, eligibleProducts, eligibleCollections, targetProducts]);
 
   // Reset index when switching displayMode
   useEffect(() => {
@@ -70,7 +77,9 @@ export default function MixMatchWidgetPreview({
 
   const viewOnStoreUrl =
     shopDomain && currentPreviewProduct?.handle
-      ? `https://${shopDomain}/products/${currentPreviewProduct.handle}`
+      ? currentPreviewProduct._targetType === "collection"
+        ? `https://${shopDomain}/collections/${currentPreviewProduct.handle}`
+        : `https://${shopDomain}/products/${currentPreviewProduct.handle}`
       : null;
 
   // Track selected variant per product

@@ -21,6 +21,7 @@ export default function ProductDiscountWidgetPreview({
   discountValue = "20",
   applyTo = "ALL",
   selectedProducts = [],
+  selectedCollections = [],
   showAnnouncementBar = true,
   announcementText = "",
   hasEndDate = false,
@@ -55,16 +56,21 @@ export default function ProductDiscountWidgetPreview({
     showStrikethrough: Boolean(pbRaw.showStrikethrough ?? DEFAULT_PRODUCT_DISCOUNT_WIDGET_SETTINGS.productBadge.showStrikethrough),
   };
 
-  const activeIndex = selectedProductIndex < selectedProducts.length ? selectedProductIndex : 0;
-  const activeProduct = applyTo === "PRODUCTS" && selectedProducts.length > 0
-    ? selectedProducts[activeIndex]
-    : null;
+  const isCollectionMode = applyTo === "COLLECTIONS" && selectedCollections.length > 0;
+  const isProductMode = applyTo === "PRODUCTS" && selectedProducts.length > 0;
+  const pageList = isProductMode ? selectedProducts : (isCollectionMode ? selectedCollections : []);
+
+  const activeIndex = selectedProductIndex < pageList.length ? selectedProductIndex : 0;
+  const activeProduct = isProductMode ? selectedProducts[activeIndex] : null;
+  const activeCollection = isCollectionMode ? selectedCollections[activeIndex] : null;
 
   const cleanDomain = (shopDomain || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
   const viewOnStoreUrl = cleanDomain
     ? activeProduct?.handle
       ? `https://${cleanDomain}/products/${activeProduct.handle}`
-      : `https://${cleanDomain}`
+      : activeCollection?.handle
+        ? `https://${cleanDomain}/collections/${activeCollection.handle}`
+        : `https://${cleanDomain}`
     : null;
 
   const numericDiscount = Math.max(0, parseFloat(discountValue) || 0);
@@ -123,7 +129,11 @@ export default function ProductDiscountWidgetPreview({
             whiteSpace: "nowrap",
           }}
         >
-          {activeProduct?.handle ? `/products/${activeProduct.handle}` : "/products/classic-blazer"}
+          {activeProduct?.handle
+            ? `/products/${activeProduct.handle}`
+            : activeCollection?.handle
+              ? `/collections/${activeCollection.handle}`
+              : "/products/classic-blazer"}
         </div>
       </div>
 
@@ -257,27 +267,27 @@ export default function ProductDiscountWidgetPreview({
       <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
         <s-stack
           direction="inline"
-          alignItems={applyTo === "PRODUCTS" && selectedProducts.length > 1 ? "end" : "center"}
+          alignItems={pageList.length > 1 ? "end" : "center"}
           justifyContent="space-between"
         >
-          {applyTo === "PRODUCTS" && selectedProducts.length > 1 ? (
+          {pageList.length > 1 ? (
             <s-box inlineSize="48%">
               <s-select
                 label="Page:"
                 value={String(activeIndex)}
                 onChange={(e) => setSelectedProductIndex(Number(e.target.value))}
-                accessibilityLabel="Select product page preview"
+                accessibilityLabel="Select preview page"
               >
-                {selectedProducts.map((p, idx) => (
-                  <s-option key={p.id || idx} value={String(idx)}>
-                    {p.title}
+                {pageList.map((item, idx) => (
+                  <s-option key={item.id || idx} value={String(idx)}>
+                    {item.title}
                   </s-option>
                 ))}
               </s-select>
             </s-box>
           ) : (
             <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 500 }}>
-              {activeProduct ? "✨ Live widget preview" : "✨ Showing sample preview"}
+              {activeProduct || activeCollection ? "✨ Live widget preview" : "✨ Showing sample preview"}
             </span>
           )}
 

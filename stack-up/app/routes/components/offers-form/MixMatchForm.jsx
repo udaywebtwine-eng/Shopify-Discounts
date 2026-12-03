@@ -319,10 +319,13 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
   // Collection Picker for Eligible Pool
   const handleOpenCollectionPicker = async () => {
     try {
+      const selection = eligibleCollections.map((c) => ({ id: c.id }));
       const selected = await shopify.resourcePicker({
         type: "collection",
         multiple: true,
         action: "select",
+        selectionIds: selection,
+        initialSelectionIds: selection,
       });
 
       if (selected && Array.isArray(selected)) {

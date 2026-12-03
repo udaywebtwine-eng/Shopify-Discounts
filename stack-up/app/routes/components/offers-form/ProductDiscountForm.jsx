@@ -776,6 +776,7 @@ export default function ProductDiscountForm({
         discountValue={discountValue}
         applyTo={applyTo}
         selectedProducts={selectedProducts}
+        selectedCollections={selectedCollections}
         showAnnouncementBar={showAnnouncementBar}
         announcementText={announcementText}
         hasEndDate={hasEndDate}
