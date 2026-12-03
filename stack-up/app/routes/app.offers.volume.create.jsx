@@ -207,10 +207,7 @@ export const action = async ({ request }) => {
           endsAt: effectiveEndsAt ? new Date(effectiveEndsAt) : null,
           volumeProducts: JSON.stringify(sanitizedProducts),
           volumeTiers: JSON.stringify(compactTiers),
-          configuration: JSON.stringify({
-            volumeProducts: sanitizedProducts,
-            volumeTiers: compactTiers,
-          }),
+          configuration: null,
         },
       });
     } catch (createErr) {

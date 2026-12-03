@@ -1,11 +1,13 @@
 /* eslint-disable react/prop-types */
 import { useMemo } from "react";
-import { useSearchParams } from "react-router";
+import { useSearchParams, useNavigation } from "react-router";
 
 const PAGE_SIZE = 10;
 
 export default function ProductsTable({ productsList = [] }) {
     const [searchParams, setSearchParams] = useSearchParams();
+    const navigation = useNavigation();
+    const isLoading = navigation.state === "loading";
     const parsedPage = parseInt(searchParams.get("ppage") || "1", 10);
     const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
@@ -116,8 +118,8 @@ export default function ProductsTable({ productsList = [] }) {
                                     <s-button
                                         variant="secondary"
                                         icon="chevron-left"
-                                        disabled={safeCurrentPage <= 1 ? true : undefined}
-                                        onClick={safeCurrentPage > 1 ? () => setProductPage(Math.max(1, safeCurrentPage - 1)) : undefined}
+                                        disabled={(safeCurrentPage <= 1 || isLoading) ? true : undefined}
+                                        onClick={safeCurrentPage > 1 && !isLoading ? () => setProductPage(Math.max(1, safeCurrentPage - 1)) : undefined}
                                         accessibilityLabel="Previous page"
                                     />
                                     <s-text weight="medium" size="small">
@@ -126,8 +128,8 @@ export default function ProductsTable({ productsList = [] }) {
                                     <s-button
                                         variant="secondary"
                                         icon="chevron-right"
-                                        disabled={safeCurrentPage >= totalPages ? true : undefined}
-                                        onClick={safeCurrentPage < totalPages ? () => setProductPage(Math.min(totalPages, safeCurrentPage + 1)) : undefined}
+                                        disabled={(safeCurrentPage >= totalPages || isLoading) ? true : undefined}
+                                        onClick={safeCurrentPage < totalPages && !isLoading ? () => setProductPage(Math.min(totalPages, safeCurrentPage + 1)) : undefined}
                                         accessibilityLabel="Next page"
                                     />
                                 </s-stack>

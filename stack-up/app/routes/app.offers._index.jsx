@@ -35,6 +35,25 @@ import { syncRecentOrdersFromShopify } from "../utils/orders.server";
 import { ensureMasterDiscounts, cleanupLegacyDiscounts } from "../utils/masterDiscount.server";
 import { checkAllThemeBlocksStatus } from "../utils/themeBlockStatus.server";
 
+const OFFERS_BG_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
+const offersBgSyncTimestamps = new Map();
+
+async function runSequentialBackgroundSync(admin, shop) {
+    const steps = [
+        () => cleanupLegacyDiscounts(admin),
+        () => syncAllActiveOffersToShopMetafield(admin),
+        () => syncAllActiveSelectedOffersToShopMetafield(admin),
+        () => syncAllActiveVolumeOffersToShopMetafield(admin),
+        () => syncAllActiveBogoOffersToShopMetafield(admin),
+        () => syncAllActiveCartGoalOffersToShopMetafield(admin),
+        () => syncAllActiveMixMatchOffersToShopMetafield(admin),
+        () => syncRecentOrdersFromShopify(admin, shop),
+    ];
+    for (const runStep of steps) {
+        await runStep().catch(() => { });
+    }
+}
+
 export const loader = async ({ request }) => {
     const { admin, session } = await authenticate.admin(request);
     const shopName = session.shop.replace(".myshopify.com", "");
@@ -58,17 +77,13 @@ export const loader = async ({ request }) => {
         checkAllThemeBlocksStatus(admin, session.shop).catch(() => ({})),
     ]);
 
-    // Background syncs and cleanups (fire without cluttering destructuring)
-    Promise.all([
-        cleanupLegacyDiscounts(admin).catch(() => { }),
-        syncAllActiveOffersToShopMetafield(admin).catch(() => { }),
-        syncAllActiveSelectedOffersToShopMetafield(admin).catch(() => { }),
-        syncAllActiveVolumeOffersToShopMetafield(admin).catch(() => { }),
-        syncAllActiveBogoOffersToShopMetafield(admin).catch(() => { }),
-        syncAllActiveCartGoalOffersToShopMetafield(admin).catch(() => { }),
-        syncAllActiveMixMatchOffersToShopMetafield(admin).catch(() => { }),
-        syncRecentOrdersFromShopify(admin, session.shop).catch(() => { }),
-    ]).catch(() => { });
+    // Background syncs and cleanups: throttled (once per 5 mins per shop) and sequential to avoid Shopify GraphQL throttling
+    const nowMs = Date.now();
+    const lastBgSync = offersBgSyncTimestamps.get(session.shop) || 0;
+    if (nowMs - lastBgSync > OFFERS_BG_SYNC_COOLDOWN_MS) {
+        offersBgSyncTimestamps.set(session.shop, nowMs);
+        runSequentialBackgroundSync(admin, session.shop).catch(() => { });
+    }
 
     // Extract the live store-wide combinations directly from master discounts in Shopify
     const masterCombines =
@@ -333,16 +348,24 @@ export const action = async ({ request }) => {
 
             await prisma.offer.deleteMany({ where: whereClause });
 
-            // Resync all metafields immediately to Shopify to prevent any phantom discounts
-            await Promise.all([
-                syncAllActiveOffersToShopMetafield(admin),
-                syncAllActiveSelectedOffersToShopMetafield(admin),
-                syncAllActiveVolumeOffersToShopMetafield(admin),
-                syncAllActiveBogoOffersToShopMetafield(admin),
-                syncAllActiveCartGoalOffersToShopMetafield(admin),
-                syncAllActiveMixMatchOffersToShopMetafield(admin),
-                syncAllActiveProductDiscountOffersToShopMetafield(admin),
-            ]);
+            // Resync affected metafield(s) sequentially to prevent Shopify GraphQL throttling
+            const syncByType = {
+                PAIRED: () => syncAllActiveOffersToShopMetafield(admin),
+                SELECTED: () => syncAllActiveSelectedOffersToShopMetafield(admin),
+                VOLUME: () => syncAllActiveVolumeOffersToShopMetafield(admin),
+                BOGO: () => syncAllActiveBogoOffersToShopMetafield(admin),
+                CART_GOAL: () => syncAllActiveCartGoalOffersToShopMetafield(admin),
+                MIX_MATCH: () => syncAllActiveMixMatchOffersToShopMetafield(admin),
+                PRODUCT_DISCOUNT: () => syncAllActiveProductDiscountOffersToShopMetafield(admin),
+            };
+            const targetSync = offerToDelete?.type && syncByType[offerToDelete.type];
+            if (targetSync) {
+                await targetSync();
+            } else {
+                for (const fn of Object.values(syncByType)) {
+                    await fn();
+                }
+            }
 
             return { success: true };
         } catch (err) {
