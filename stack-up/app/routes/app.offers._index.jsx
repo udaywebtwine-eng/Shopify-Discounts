@@ -421,7 +421,7 @@ export default function AllOffersIndex() {
     const isNavigatingEdit = Boolean(editingId) || (navigation.state === "loading" && navigation.location?.pathname?.includes("/edit/"));
 
     const [isNavigatingCreate, setIsNavigatingCreate] = useState(false);
-    const isCreateLoading = isNavigatingCreate || (navigation.state === "loading" && navigation.location?.pathname?.includes("/offers/new"));
+    const isCreateLoading = isNavigatingCreate || (navigation.state === "loading" && navigation.location?.pathname?.includes("/offers/type"));
     const [offerToDelete, setOfferToDelete] = useState(null);
     const [themeWarningOffer, setThemeWarningOffer] = useState(null);
 
@@ -435,7 +435,7 @@ export default function AllOffersIndex() {
             shopify.loading(true);
         } catch { }
         setIsNavigatingCreate(true);
-        navigate("/app/offers/new");
+        navigate("/app/offers/type");
     };
 
     const handleEditOffer = (offer) => {
@@ -695,7 +695,7 @@ export default function AllOffersIndex() {
                 Home
             </s-link>
 
-            {/* Create Offer Button -> Navigates to dedicated /app/offers/new page */}
+            {/* Create Offer Button -> Navigates to dedicated /app/offers/type page */}
             <s-button
                 slot="primary-action"
                 variant="primary"

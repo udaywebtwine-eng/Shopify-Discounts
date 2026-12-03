@@ -305,7 +305,7 @@ export default function Index() {
       ) : (
         <s-button
           variant="primary"
-          onClick={() => navigate("/app/offers/new")}
+          onClick={() => navigate("/app/offers/type")}
         >
           Create an Offer
         </s-button>
@@ -375,7 +375,7 @@ export default function Index() {
       {/* <s-button
         slot="primary-action"
         variant="primary"
-        onClick={() => navigate("/app/offers/new")}
+        onClick={() => navigate("/app/offers/type")}
       >
         + Create discount
       </s-button>
@@ -675,7 +675,7 @@ export default function Index() {
         <s-section heading="Recommended for you">
           <s-button
             slot="secondary-actions"
-            onClick={() => navigate("/app/offers/new")}
+            onClick={() => navigate("/app/offers/type")}
           >
             See all engines
           </s-button>
