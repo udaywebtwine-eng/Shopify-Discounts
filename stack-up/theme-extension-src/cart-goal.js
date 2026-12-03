@@ -1,4 +1,5 @@
 import { getStackUpTracker } from './lib/tracker.js';
+import { cleanVariantId, checkIsAppEnabled } from './lib/helpers.js';
 
 /**
  * StackUp Cart Goal - Standalone Widget Module
@@ -22,18 +23,6 @@ import { getStackUpTracker } from './lib/tracker.js';
   let isStackUpInternalFetch = false;
   let lastCartGoalSyncTime = 0;
 
-  function cleanVariantId(id) {
-    if (!id) return '';
-    const str = String(id).trim();
-    if (str.startsWith('sample')) return str;
-    if (str.includes('/Product/') && !str.includes('ProductVariant')) {
-      return '';
-    }
-    const varMatch = str.match(/ProductVariant\/(\d+)/i);
-    if (varMatch) return varMatch[1];
-    return str.replace(/\D/g, '');
-  }
-
   function escapeHtml(str) {
     if (str == null) return '';
     return String(str)
@@ -42,15 +31,6 @@ import { getStackUpTracker } from './lib/tracker.js';
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
-  }
-
-  function checkIsAppEnabled() {
-    return !!(
-      document.querySelector('[data-stackup-embed-active]') ||
-      window.StackUpAppEmbedActive === true ||
-      document.documentElement.classList.contains('stackup-active') ||
-      (document.body && document.body.classList.contains('stackup-active'))
-    );
   }
 
   // =========================================================================

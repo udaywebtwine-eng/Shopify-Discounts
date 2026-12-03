@@ -528,8 +528,8 @@ export const loader = async ({ request }) => {
 };
 
 export default function Analytics() {
-    const { range, activePresetLabel, startDate, endDate, currencySymbol, ianaTimezone, kpi, dailyBuckets, intervalType, intervalTitle, offersData, productsList } = useLoaderData();
-    const [searchParams, setSearchParams] = useSearchParams();
+    const { activePresetLabel, startDate, endDate, currencySymbol, kpi, dailyBuckets, intervalType, intervalTitle, offersData, productsList } = useLoaderData();
+    const [, setSearchParams] = useSearchParams();
     const navigation = useNavigation();
     const shopify = useAppBridge();
 
@@ -613,7 +613,7 @@ export default function Analytics() {
 
     const engagementCards = [
         {
-            title: "Widget Views",
+            title: "Offer Views",
             value: totalViews.toLocaleString(),
             subtext: "Unique session views on storefront",
             icon: <s-icon type="view" />,

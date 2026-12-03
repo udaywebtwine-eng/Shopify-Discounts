@@ -192,13 +192,11 @@ export const loader = async ({ request }) => {
 
 export default function Index() {
   const {
-    shopName,
     themeEditorUrl: initialUrl,
     productThemeEditorUrl,
     isAppEmbedEnabled: initialEnabled,
     isAnyBlockAdded,
     counts,
-    recentOffers,
     metrics,
   } = useLoaderData();
 
@@ -214,7 +212,7 @@ export default function Index() {
   const isAppEmbedEnabled = fetcher.data?.isAppEmbedEnabled ?? initialEnabled;
   const themeEditorUrl = fetcher.data?.themeEditorUrl ?? initialUrl;
 
-  const [visible, setVisible] = useState({
+  const [visible] = useState({
     setupGuide: true,
   });
 
@@ -225,8 +223,6 @@ export default function Index() {
     step3: isAppEmbedEnabled && counts.total > 0 && !isAnyBlockAdded,
     step4: false,
   });
-
-  const [dealsFilter, setDealsFilter] = useState("all");
 
   useEffect(() => {
     if (isAppEmbedEnabled) return;
@@ -268,47 +264,6 @@ export default function Index() {
       maximumFractionDigits: 2,
     })}`;
   };
-
-  const getOfferEditUrl = (offer) => {
-    const typeRouteMap = {
-      PAIRED: "paired",
-      SELECTED: "selected",
-      VOLUME: "volume",
-      BOGO: "bogo",
-      CART_GOAL: "cart-goal",
-      MIX_MATCH: "mix-match",
-      PRODUCT_DISCOUNT: "product-discount",
-    };
-    const route = typeRouteMap[offer.type] || "paired";
-    return `/app/offers/${route}/edit/${offer.id}`;
-  };
-
-  const getOfferTypeBadge = (type) => {
-    switch (type) {
-      case "PAIRED":
-        return { label: "Frequently Bought", tone: "info" };
-      case "SELECTED":
-        return { label: "Add-ons", tone: "caution" };
-      case "VOLUME":
-        return { label: "Volume Tier", tone: "success" };
-      case "BOGO":
-        return { label: "BOGO", tone: "magic" };
-      case "CART_GOAL":
-        return { label: "Cart Goal", tone: "success" };
-      case "MIX_MATCH":
-        return { label: "Mix & Match", tone: "warning" };
-      case "PRODUCT_DISCOUNT":
-        return { label: "Product Discount", tone: "info" };
-      default:
-        return { label: type, tone: "neutral" };
-    }
-  };
-
-  const filteredOffers = (recentOffers || []).filter((offer) => {
-    if (dealsFilter === "published") return offer.status === "ACTIVE";
-    if (dealsFilter === "draft") return offer.status !== "ACTIVE";
-    return true;
-  });
 
   const setupSteps = [
     {
