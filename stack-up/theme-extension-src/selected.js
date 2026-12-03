@@ -150,14 +150,18 @@ function getSelectedTrackOfferId(widget) {
             if (select.tagName === 'SELECT') {
               const selectedOpt = select.options[select.selectedIndex];
               unitOrigPrice = parseFloat(selectedOpt?.dataset?.price) || parseFloat(item.dataset.price) || 0;
-              unitDiscPrice = parseFloat(selectedOpt?.dataset?.discountedPrice) || parseFloat(item.dataset.discountedPrice) || Math.round(unitOrigPrice * (1 - discountPercentage / 100));
+              unitDiscPrice = (unitOrigPrice > 0 && discountPercentage > 0)
+                ? Math.round(unitOrigPrice * (1 - discountPercentage / 100))
+                : (parseFloat(selectedOpt?.dataset?.discountedPrice) || parseFloat(item.dataset.discountedPrice) || unitOrigPrice);
               variantId = select.value || item.dataset.variantId;
               if (selectedOpt && selectedOpt.dataset.available === 'false') {
                 isAvailable = false;
               }
             } else {
               unitOrigPrice = parseFloat(select.dataset?.price) || parseFloat(item.dataset.price) || 0;
-              unitDiscPrice = parseFloat(select.dataset?.discountedPrice) || parseFloat(item.dataset.discountedPrice) || Math.round(unitOrigPrice * (1 - discountPercentage / 100));
+              unitDiscPrice = (unitOrigPrice > 0 && discountPercentage > 0)
+                ? Math.round(unitOrigPrice * (1 - discountPercentage / 100))
+                : (parseFloat(select.dataset?.discountedPrice) || parseFloat(item.dataset.discountedPrice) || unitOrigPrice);
               variantId = select.value || item.dataset.variantId;
               if (select.dataset?.available === 'false') {
                 isAvailable = false;
@@ -165,7 +169,9 @@ function getSelectedTrackOfferId(widget) {
             }
           } else {
             unitOrigPrice = parseFloat(item.dataset.price) || 0;
-            unitDiscPrice = parseFloat(item.dataset.discountedPrice) || Math.round(unitOrigPrice * (1 - discountPercentage / 100));
+            unitDiscPrice = (unitOrigPrice > 0 && discountPercentage > 0)
+              ? Math.round(unitOrigPrice * (1 - discountPercentage / 100))
+              : (parseFloat(item.dataset.discountedPrice) || unitOrigPrice);
             variantId = item.dataset.variantId;
           }
 

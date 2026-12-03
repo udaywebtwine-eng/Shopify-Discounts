@@ -369,20 +369,29 @@ import { cleanVariantId, checkIsAppEnabled } from './lib/helpers.js';
 
       function formatCartGoalMoney(amount, currency) {
         const cur = (currency || cartCurrencyCode || sampleWidget?.dataset?.shopCurrency || '').toUpperCase();
+        const numericAmount = Number(amount || 0);
+        if (
+          (!currency || cur === (window.Shopify?.currency?.active || '').toUpperCase()) &&
+          window.Shopify &&
+          typeof window.Shopify.formatMoney === 'function' &&
+          window.Shopify.money_format
+        ) {
+          return window.Shopify.formatMoney(Math.round(numericAmount * subunitDivisor), window.Shopify.money_format);
+        }
         try {
           if (cur) {
             return new Intl.NumberFormat('en-US', {
               style: 'currency',
               currency: cur,
               currencyDisplay: 'narrowSymbol',
-            }).format(amount);
+            }).format(numericAmount);
           }
         } catch { }
         const sym = sampleWidget?.dataset?.cartCurrencySymbol;
         if (sym) {
-          return `${sym}${Number(amount || 0).toFixed(2)}`;
+          return `${sym}${numericAmount.toFixed(2)}`;
         }
-        return `${Number(amount || 0).toFixed(2)}${cur ? ` ${cur}` : ''}`;
+        return `${numericAmount.toFixed(2)}${cur ? ` ${cur}` : ''}`;
       }
 
       let totalCartItemsCount = 0;
@@ -396,7 +405,10 @@ import { cleanVariantId, checkIsAppEnabled } from './lib/helpers.js';
           if (isGift) {
             freeGiftInCart = item;
           } else {
-            const linePrice = (item.original_line_price || item.final_line_price || item.line_price || 0) / subunitDivisor;
+            const rawLineCents = item.original_line_price != null
+              ? item.original_line_price
+              : (item.line_price != null ? item.line_price : (item.final_line_price || 0));
+            const linePrice = rawLineCents / subunitDivisor;
             totalPaidSubtotalDollars += linePrice;
             totalCartItemsCount += (item.quantity || 1);
 

@@ -13,6 +13,9 @@ query CartInput {
       id
       quantity
       cost {
+        amountPerQuantity {
+          amount
+        }
         subtotalAmount {
           amount
         }

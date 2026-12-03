@@ -27,7 +27,10 @@ export const loader = async ({ request }) => {
         masterDiscounts?.bogoMaster?.combinesWith ||
         masterDiscounts?.volumeMaster?.combinesWith ||
         masterDiscounts?.selectedMaster?.combinesWith ||
-        masterDiscounts?.pairedMaster?.combinesWith || {
+        masterDiscounts?.pairedMaster?.combinesWith ||
+        masterDiscounts?.cartGoalMaster?.combinesWith ||
+        masterDiscounts?.mixMatchMaster?.combinesWith ||
+        masterDiscounts?.productDiscountMaster?.combinesWith || {
             orderDiscounts: true,
             productDiscounts: false,
             shippingDiscounts: true,

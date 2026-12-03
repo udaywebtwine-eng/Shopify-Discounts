@@ -58,12 +58,21 @@ export function cartLinesDiscountsGenerateRun(input) {
 
   const productDiscountCandidates = [];
 
-  // Compute overall paid subtotal (excluding free gifts) across cart
+  const getPreDiscountLineAmount = (line) => {
+    const unitAmt = parseFloat(line.cost?.amountPerQuantity?.amount);
+    const qty = Number(line.quantity) || 1;
+    if (!Number.isNaN(unitAmt) && unitAmt > 0) {
+      return unitAmt * qty;
+    }
+    return parseFloat(line.cost?.subtotalAmount?.amount) || 0;
+  };
+
+  // Compute overall pre-discount subtotal (excluding free gifts) across cart
   let totalPaidSubtotal = 0;
   for (const line of input.cart.lines) {
     const isFreeGift = line.attribute?.value === "true";
     if (!isFreeGift) {
-      totalPaidSubtotal += parseFloat(line.cost?.subtotalAmount?.amount) || 0;
+      totalPaidSubtotal += getPreDiscountLineAmount(line);
     }
   }
 
@@ -104,7 +113,7 @@ export function cartLinesDiscountsGenerateRun(input) {
       }
 
       if (isEligible) {
-        const lineAmount = parseFloat(line.cost?.subtotalAmount?.amount) || 0;
+        const lineAmount = getPreDiscountLineAmount(line);
         offerPaidSubtotal += lineAmount;
         qualifyingLines.push(line);
       }

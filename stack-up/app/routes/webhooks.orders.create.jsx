@@ -157,37 +157,49 @@ export const action = async ({ request }) => {
     }
 
     // GATE 3: Title or Master Discount Function Match
-    const title = (off.title || "").toLowerCase().trim();
-    let widgetTitle = "";
-    try {
-      const cfg = typeof off.configuration === "string" ? JSON.parse(off.configuration) : off.configuration;
-      widgetTitle = (cfg?.widgetTitle || "").toLowerCase().trim();
-    } catch {
-      widgetTitle = "";
-    }
+    const getOfferTitles = (offerObj) => {
+      const t = (offerObj.title || "").toLowerCase().trim();
+      let wt = "";
+      try {
+        const cfg = typeof offerObj.configuration === "string" ? JSON.parse(offerObj.configuration) : offerObj.configuration;
+        wt = (cfg?.widgetTitle || "").toLowerCase().trim();
+      } catch {
+        wt = "";
+      }
+      return { t, wt };
+    };
 
-    const titleMatches = Boolean(
-      (title && (appliedTitles.some((t) => t === title || t.includes(title)) || appliedCodes.includes(title))) ||
-      (widgetTitle && appliedTitles.some((t) => t === widgetTitle || t.includes(widgetTitle)))
-    );
+    const doesOfferTitleMatch = (offerObj) => {
+      const { t, wt } = getOfferTitles(offerObj);
+      return Boolean(
+        (t && (appliedTitles.some((at) => at === t || at.includes(t)) || appliedCodes.includes(t))) ||
+        (wt && appliedTitles.some((at) => at === wt || at.includes(wt)))
+      );
+    };
+
+    const { t: title } = getOfferTitles(off);
+    const titleMatches = doesOfferTitleMatch(off);
+    const sameTypeMatchedByTitle = !titleMatches && allOffers.some((o2) => o2.id !== off.id && o2.type === off.type && doesOfferTitleMatch(o2));
 
     let isMatched = false;
     if (titleMatches) {
       isMatched = true;
-    } else if (off.type === "PAIRED" && hasMasterPaired && appliedPercentages.includes(off.percentage)) {
-      isMatched = true;
-    } else if (off.type === "SELECTED" && hasMasterSelected && appliedPercentages.includes(off.percentage)) {
-      isMatched = true;
-    } else if (off.type === "VOLUME" && hasMasterVolume) {
-      isMatched = true;
-    } else if (off.type === "BOGO" && hasMasterBogo) {
-      isMatched = true;
-    } else if (off.type === "MIX_MATCH" && (hasMasterMixMatch || titleMatches)) {
-      isMatched = true;
-    } else if (off.type === "CART_GOAL" && (hasMasterCartGoal || titleMatches)) {
-      isMatched = true;
-    } else if (off.type === "PRODUCT_DISCOUNT" && (hasMasterProductDiscount || titleMatches)) {
-      isMatched = true;
+    } else if (!sameTypeMatchedByTitle) {
+      if (off.type === "PAIRED" && hasMasterPaired && appliedPercentages.includes(off.percentage)) {
+        isMatched = true;
+      } else if (off.type === "SELECTED" && hasMasterSelected && appliedPercentages.includes(off.percentage)) {
+        isMatched = true;
+      } else if (off.type === "VOLUME" && hasMasterVolume) {
+        isMatched = true;
+      } else if (off.type === "BOGO" && hasMasterBogo) {
+        isMatched = true;
+      } else if (off.type === "MIX_MATCH" && hasMasterMixMatch) {
+        isMatched = true;
+      } else if (off.type === "CART_GOAL" && hasMasterCartGoal) {
+        isMatched = true;
+      } else if (off.type === "PRODUCT_DISCOUNT" && hasMasterProductDiscount) {
+        isMatched = true;
+      }
     }
 
     if (!isMatched) {
@@ -199,6 +211,16 @@ export const action = async ({ request }) => {
     let offerAllocatedDiscount = 0;
 
     if (off.type === "CART_GOAL") {
+      const cgMatchedIndices = new Set();
+      if (Array.isArray(payload.discount_applications)) {
+        payload.discount_applications.forEach((app, idx) => {
+          const t = (app.title || app.description || app.code || "")?.toLowerCase().trim();
+          if ((title && (t === title || t.includes(title))) || t.includes("cart goal") || t.includes("free gift")) {
+            cgMatchedIndices.add(idx);
+          }
+        });
+      }
+
       orderLines.forEach((item) => {
         const pid = item.product_id ? String(item.product_id).trim() : "";
         const gid = pid.startsWith("gid://shopify/Product/") ? pid : `gid://shopify/Product/${pid}`;
@@ -208,7 +230,9 @@ export const action = async ({ request }) => {
         let lineDiscount = 0;
         if (Array.isArray(item.discount_allocations)) {
           for (const alloc of item.discount_allocations) {
-            lineDiscount += parseFloat(alloc.amount) || 0;
+            if (cgMatchedIndices.size === 0 || cgMatchedIndices.has(alloc.discount_application_index)) {
+              lineDiscount += parseFloat(alloc.amount) || 0;
+            }
           }
         }
         offerAllocatedDiscount += lineDiscount;
@@ -222,40 +246,7 @@ export const action = async ({ request }) => {
         });
       });
 
-      if (offerAllocatedDiscount === 0) {
-        offerAllocatedDiscount = parseFloat(payload.total_discounts) || 0;
-      }
-    } else if (off.type === "MIX_MATCH") {
-      orderLines.forEach((item) => {
-        const pid = item.product_id ? String(item.product_id).trim() : "";
-        const gid = pid.startsWith("gid://shopify/Product/") ? pid : `gid://shopify/Product/${pid}`;
-        const itemQty = Number(item.quantity) || 1;
-        const unitPrice = parseFloat(item.price) || 0;
-
-        const hasBundleProp = (item.properties || []).some(
-          (p) => (p.name === "_stackup_bundle" || p.key === "_stackup_bundle") && String(p.value).includes("mix_match")
-        );
-
-        let lineDiscount = 0;
-        if (Array.isArray(item.discount_allocations)) {
-          for (const alloc of item.discount_allocations) {
-            lineDiscount += parseFloat(alloc.amount) || 0;
-          }
-        }
-
-        if (hasBundleProp || lineDiscount > 0 || offerProductIds.has(pid) || offerProductIds.has(gid) || offerProductIds.size === 0) {
-          offerAllocatedDiscount += lineDiscount;
-          purchasedItems.push({
-            productId: gid,
-            title: item.title || "Product",
-            quantity: itemQty,
-            price: unitPrice,
-            discountAmount: lineDiscount,
-          });
-        }
-      });
-
-      if (offerAllocatedDiscount === 0) {
+      if (offerAllocatedDiscount === 0 && cgMatchedIndices.size === 0) {
         offerAllocatedDiscount = parseFloat(payload.total_discounts) || 0;
       }
     } else {
@@ -284,34 +275,48 @@ export const action = async ({ request }) => {
 
       orderLines.forEach((item) => {
         const pid = item.product_id ? String(item.product_id).trim() : "";
-        const gid = `gid://shopify/Product/${pid}`;
+        const gid = pid.startsWith("gid://shopify/Product/") ? pid : `gid://shopify/Product/${pid}`;
+        const hasBundleProp = off.type === "MIX_MATCH" && (item.properties || []).some(
+          (p) => (p.name === "_stackup_bundle" || p.key === "_stackup_bundle") && String(p.value).includes("mix_match")
+        );
 
         let lineDiscount = 0;
         let strictMatchedDiscount = 0;
+        let otherOfferDiscount = 0;
         if (Array.isArray(item.discount_allocations)) {
           for (const alloc of item.discount_allocations) {
             const amt = parseFloat(alloc.amount) || 0;
             if (matchedAppIndices.size === 0 || matchedAppIndices.has(alloc.discount_application_index)) {
               lineDiscount += amt;
             }
-            if (matchedAppIndices.size > 0 && matchedAppIndices.has(alloc.discount_application_index)) {
-              strictMatchedDiscount += amt;
+            if (matchedAppIndices.size > 0) {
+              if (matchedAppIndices.has(alloc.discount_application_index)) {
+                strictMatchedDiscount += amt;
+              } else {
+                otherOfferDiscount += amt;
+              }
             }
           }
         }
 
-        if (offerProductIds.has(pid) || offerProductIds.has(gid) || strictMatchedDiscount > 0) {
+        const isOfferProduct = offerProductIds.has(pid) || offerProductIds.has(gid);
+        const includeLine = matchedAppIndices.size > 0
+          ? (strictMatchedDiscount > 0 || (otherOfferDiscount === 0 && (isOfferProduct || hasBundleProp)))
+          : (hasBundleProp || isOfferProduct || (off.type === "MIX_MATCH" && (lineDiscount > 0 || offerProductIds.size === 0)));
+
+        if (includeLine) {
           const itemQty = Number(item.quantity) || 1;
           const unitPrice = parseFloat(item.price) || 0;
+          const attributedDiscount = matchedAppIndices.size > 0 ? strictMatchedDiscount : lineDiscount;
 
-          offerAllocatedDiscount += lineDiscount;
+          offerAllocatedDiscount += attributedDiscount;
 
           purchasedItems.push({
             productId: gid,
             title: item.title || "Product",
             quantity: itemQty,
             price: unitPrice,
-            discountAmount: lineDiscount,
+            discountAmount: attributedDiscount,
           });
         }
       });

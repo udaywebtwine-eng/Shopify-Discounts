@@ -1090,7 +1090,16 @@ export async function updateMasterDiscountCombinations(admin, nodeId, combinatio
  * 5. StackUp Cart Goal (PRODUCT + SHIPPING)
  */
 export async function updateAllMasterDiscountCombinations(admin, combinations) {
-  const { selectedMaster, pairedMaster, volumeMaster, bogoMaster, cartGoalMaster } = await getMasterDiscountsStatus(admin);
+  const {
+    selectedMaster,
+    pairedMaster,
+    volumeMaster,
+    bogoMaster,
+    cartGoalMaster,
+    cartGoalShippingMaster,
+    mixMatchMaster,
+    productDiscountMaster,
+  } = await getMasterDiscountsStatus(admin);
 
   const targets = [
     { master: selectedMaster, title: MASTER_SELECTED_TITLE },
@@ -1098,6 +1107,9 @@ export async function updateAllMasterDiscountCombinations(admin, combinations) {
     { master: volumeMaster, title: MASTER_VOLUME_TITLE },
     { master: bogoMaster, title: MASTER_BOGO_TITLE },
     { master: cartGoalMaster, title: MASTER_CART_GOAL_TITLE },
+    { master: cartGoalShippingMaster, title: MASTER_CART_GOAL_SHIPPING_TITLE },
+    { master: mixMatchMaster, title: MASTER_MIX_MATCH_TITLE },
+    { master: productDiscountMaster, title: MASTER_PRODUCT_DISCOUNT_TITLE },
   ];
 
   const results = [];

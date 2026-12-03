@@ -110,9 +110,13 @@
 {% assign item_qty = item.q | default: item.quantity | default: 1 %}
 {% assign item_price = item.p | default: item.variants[0].price | default: item.price %}
 {% assign item_discount_mult = 100 | minus: discount_pct %}
+{% if item_prod != blank %}
+{% assign item_discounted_price = item_price | times: item_discount_mult | divided_by: 100 %}
+{% else %}
 {% assign item_discounted_price = item.dp | default: item.discountedPrice %}
 {% if item_discounted_price == blank or item_discounted_price == 0 %}
 {% assign item_discounted_price = item_price | times: item_discount_mult | divided_by: 100 %}
+{% endif %}
 {% endif %}
 {% if check_default and item.availableForSale != false %}
 {% assign initial_checked_count = initial_checked_count | plus: 1 %}
@@ -209,9 +213,13 @@ Showing sample add-ons for visual configuration.</span
 | default: item.price
 %}
 {% assign item_discount_mult = 100 | minus: discount_pct %}
+{% if item_prod != blank %}
+{% assign item_discounted_price = item_price | times: item_discount_mult | divided_by: 100 %}
+{% else %}
 {% assign item_discounted_price = item.dp | default: item.discountedPrice %}
 {% if item_discounted_price == blank or item_discounted_price == 0 %}
 {% assign item_discounted_price = item_price | times: item_discount_mult | divided_by: 100 %}
+{% endif %}
 {% endif %}
 {% assign item_available = true %}
 {% if item_prod != blank %}
