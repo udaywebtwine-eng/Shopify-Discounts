@@ -529,7 +529,7 @@ export const loader = async ({ request }) => {
 
 export default function Analytics() {
     const { activePresetLabel, startDate, endDate, currencySymbol, kpi, dailyBuckets, intervalType, intervalTitle, offersData, productsList } = useLoaderData();
-    const [, setSearchParams] = useSearchParams();
+    const [searchParams, setSearchParams] = useSearchParams();
     const navigation = useNavigation();
     const shopify = useAppBridge();
 
@@ -572,6 +572,10 @@ export default function Analytics() {
         }
         setSearchParams(params);
     };
+
+    const isCustomDateSelected =
+        Boolean(searchParams.get("startDate")) ||
+        (Boolean(searchParams.get("range")) && searchParams.get("range") !== "30d");
 
     // 4 KPI Summary Cards Configuration
     const kpiCards = [
@@ -649,6 +653,11 @@ export default function Analytics() {
                         initialStartDate={startDate}
                         initialEndDate={endDate}
                         onApply={handleDatePickerApply}
+                        onClear={
+                            isCustomDateSelected
+                                ? () => setSearchParams(new URLSearchParams())
+                                : undefined
+                        }
                     />
                 </s-stack>
             </s-box>

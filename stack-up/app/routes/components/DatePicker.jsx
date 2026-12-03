@@ -9,6 +9,7 @@ const PRESET_OPTIONS = PRESET_LABELS;
 
 export default function DatePicker({
     onApply,
+    onClear,
     initialPreset = "Last 30 Days",
     initialStartDate,
     initialEndDate,
@@ -134,14 +135,33 @@ export default function DatePicker({
 
     return (
         <s-stack gap="none">
-            {/* Popover trigger button */}
-            <s-button
-                icon="calendar"
-                commandFor="date-range-popover"
-                command="--toggle"
-            >
-                {triggerLabel}
-            </s-button>
+            {/* Popover trigger button (grouped with Clear button when active) */}
+            {onClear ? (
+                <s-button-group gap="none">
+                    <s-button
+                        slot="secondary-actions"
+                        icon="calendar"
+                        commandFor="date-range-popover"
+                        command="--toggle"
+                    >
+                        {triggerLabel}
+                    </s-button>
+                    <s-button
+                        slot="secondary-actions"
+                        icon="x"
+                        accessibilityLabel="Clear date filter"
+                        onClick={onClear}
+                    />
+                </s-button-group>
+            ) : (
+                <s-button
+                    icon="calendar"
+                    commandFor="date-range-popover"
+                    command="--toggle"
+                >
+                    {triggerLabel}
+                </s-button>
+            )}
 
             {/* Popover Container */}
             <s-popover id="date-range-popover" inlineSize="700px">

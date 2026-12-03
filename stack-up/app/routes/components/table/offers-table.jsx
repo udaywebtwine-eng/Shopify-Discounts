@@ -1,13 +1,38 @@
 /* eslint-disable react/prop-types */
-import { useState, useMemo } from "react";
+import { useMemo } from "react";
+import { useSearchParams, useNavigation } from "react-router";
 
 const PAGE_SIZE = 10;
 
 export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
-    const [searchQuery, setSearchQuery] = useState("");
-    const [typeFilter, setTypeFilter] = useState("ALL");
-    const [sortBy, setSortBy] = useState("orders_desc");
-    const [currentPage, setCurrentPage] = useState(1);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const navigation = useNavigation();
+    const isLoading = navigation.state === "loading";
+
+    const searchQuery = searchParams.get("oq") || "";
+    const typeFilter = searchParams.get("otype") || "ALL";
+    const sortBy = searchParams.get("osort") || "orders_desc";
+    const parsedPage = parseInt(searchParams.get("opage") || "1", 10);
+    const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+
+    const updateOfferParams = (updates) => {
+        const next = new URLSearchParams(searchParams);
+        for (const [key, value] of Object.entries(updates)) {
+            if (
+                value === undefined ||
+                value === null ||
+                value === "" ||
+                (key === "otype" && value === "ALL") ||
+                (key === "osort" && value === "orders_desc") ||
+                (key === "opage" && Number(value) <= 1)
+            ) {
+                next.delete(key);
+            } else {
+                next.set(key, String(value));
+            }
+        }
+        setSearchParams(next, { replace: true, preventScrollReset: true });
+    };
 
     // Filtered & sorted offers
     const filteredOffers = useMemo(() => {
@@ -67,42 +92,37 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
         searchQuery.trim() !== "" || typeFilter !== "ALL" || sortBy !== "orders_desc";
 
     const handleSearchChange = (val) => {
-        setSearchQuery(val);
-        setCurrentPage(1);
+        updateOfferParams({ oq: val, opage: 1 });
     };
 
     const handleTypeChange = (val) => {
-        setTypeFilter(val);
-        setCurrentPage(1);
+        updateOfferParams({ otype: val, opage: 1 });
     };
 
     const handleSortChange = (val) => {
-        setSortBy(val);
-        setCurrentPage(1);
+        updateOfferParams({ osort: val, opage: 1 });
     };
 
     const handleClearFilters = () => {
-        setSearchQuery("");
-        setTypeFilter("ALL");
-        setSortBy("orders_desc");
-        setCurrentPage(1);
+        updateOfferParams({ oq: "", otype: "ALL", osort: "orders_desc", opage: 1 });
     };
 
     const toggleColumnSort = (column) => {
-        setCurrentPage(1);
+        let nextSort = sortBy;
         if (column === "orders") {
-            setSortBy((prev) => (prev === "orders_desc" ? "orders_asc" : "orders_desc"));
+            nextSort = sortBy === "orders_desc" ? "orders_asc" : "orders_desc";
         } else if (column === "sales") {
-            setSortBy((prev) => (prev === "sales_desc" ? "sales_asc" : "sales_desc"));
+            nextSort = sortBy === "sales_desc" ? "sales_asc" : "sales_desc";
         } else if (column === "views") {
-            setSortBy((prev) => (prev === "views_desc" ? "views_asc" : "views_desc"));
+            nextSort = sortBy === "views_desc" ? "views_asc" : "views_desc";
         } else if (column === "clicks") {
-            setSortBy((prev) => (prev === "clicks_desc" ? "clicks_asc" : "clicks_desc"));
+            nextSort = sortBy === "clicks_desc" ? "clicks_asc" : "clicks_desc";
         } else if (column === "title") {
-            setSortBy((prev) => (prev === "title_asc" ? "title_desc" : "title_asc"));
+            nextSort = sortBy === "title_asc" ? "title_desc" : "title_asc";
         } else if (column === "id") {
-            setSortBy((prev) => (prev === "newest" ? "oldest" : "newest"));
+            nextSort = sortBy === "newest" ? "oldest" : "newest";
         }
+        updateOfferParams({ osort: nextSort, opage: 1 });
     };
 
     return (
@@ -119,11 +139,13 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                     <s-search-field
                         placeholder="Filter offers by title or ID..."
                         value={searchQuery}
+                        disabled={isLoading ? true : undefined}
                         onInput={(e) => handleSearchChange(e.target.value)}
                     />
 
                     <s-select
                         value={typeFilter}
+                        disabled={isLoading ? true : undefined}
                         onChange={(e) => handleTypeChange(e.target.value)}
                     >
                         <s-option value="ALL">All Types</s-option>
@@ -143,6 +165,7 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                             accessibilityLabel="Sort offers"
                             interestFor="sort-offers-tooltip"
                             commandFor="sort-offers-popover"
+                            disabled={isLoading ? true : undefined}
                         />
                         <s-tooltip id="sort-offers-tooltip">Sort</s-tooltip>
                         <s-popover id="sort-offers-popover">
@@ -219,8 +242,9 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                     <s-box>
                         <s-button
                             variant={isFilteredOrSorted ? "primary" : "secondary"}
-                            disabled={!isFilteredOrSorted}
-                            onClick={isFilteredOrSorted ? handleClearFilters : undefined}
+                            loading={isLoading ? true : undefined}
+                            disabled={(!isFilteredOrSorted || isLoading) ? true : undefined}
+                            onClick={isFilteredOrSorted && !isLoading ? handleClearFilters : undefined}
                             accessibilityLabel="Clear filters"
                             icon="eraser"
                         />
@@ -457,7 +481,7 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
             {totalFilteredOffers > PAGE_SIZE && (
                 <>
                     <s-divider />
-                    <s-box paddingInline="base" paddingBlock="small">
+                    <s-box paddingInline="base" paddingBlockEnd="small">
                         <s-stack direction="inline" justifyContent="space-between" alignItems="center">
                             <s-text tone="subdued" size="small">
                                 Showing {(safeCurrentPage - 1) * PAGE_SIZE + 1} – {Math.min(safeCurrentPage * PAGE_SIZE, totalFilteredOffers)} of {totalFilteredOffers} offers
@@ -467,8 +491,8 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                                     <s-button
                                         variant="secondary"
                                         icon="chevron-left"
-                                        disabled={safeCurrentPage <= 1 ? true : undefined}
-                                        onClick={safeCurrentPage > 1 ? () => setCurrentPage((p) => Math.max(1, p - 1)) : undefined}
+                                        disabled={(safeCurrentPage <= 1 || isLoading) ? true : undefined}
+                                        onClick={safeCurrentPage > 1 && !isLoading ? () => updateOfferParams({ opage: Math.max(1, safeCurrentPage - 1) }) : undefined}
                                         accessibilityLabel="Previous page"
                                     />
                                     <s-text weight="medium" size="small">
@@ -477,8 +501,8 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                                     <s-button
                                         variant="secondary"
                                         icon="chevron-right"
-                                        disabled={safeCurrentPage >= totalPages ? true : undefined}
-                                        onClick={safeCurrentPage < totalPages ? () => setCurrentPage((p) => Math.min(totalPages, p + 1)) : undefined}
+                                        disabled={(safeCurrentPage >= totalPages || isLoading) ? true : undefined}
+                                        onClick={safeCurrentPage < totalPages && !isLoading ? () => updateOfferParams({ opage: Math.min(totalPages, safeCurrentPage + 1) }) : undefined}
                                         accessibilityLabel="Next page"
                                     />
                                 </s-stack>

@@ -1,10 +1,23 @@
 /* eslint-disable react/prop-types */
-import { useState, useMemo } from "react";
+import { useMemo } from "react";
+import { useSearchParams } from "react-router";
 
 const PAGE_SIZE = 10;
 
 export default function ProductsTable({ productsList = [] }) {
-    const [currentPage, setCurrentPage] = useState(1);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const parsedPage = parseInt(searchParams.get("ppage") || "1", 10);
+    const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+
+    const setProductPage = (nextPage) => {
+        const next = new URLSearchParams(searchParams);
+        if (nextPage <= 1) {
+            next.delete("ppage");
+        } else {
+            next.set("ppage", String(nextPage));
+        }
+        setSearchParams(next, { replace: true, preventScrollReset: true });
+    };
 
     const totalProducts = productsList.length;
     const totalPages = Math.max(1, Math.ceil(totalProducts / PAGE_SIZE));
@@ -93,7 +106,7 @@ export default function ProductsTable({ productsList = [] }) {
             {totalProducts > PAGE_SIZE && (
                 <>
                     <s-divider />
-                    <s-box paddingInline="base" paddingBlock="small">
+                    <s-box paddingInline="base" paddingBlockEnd="small">
                         <s-stack direction="inline" justifyContent="space-between" alignItems="center">
                             <s-text tone="subdued" size="small">
                                 Showing {(safeCurrentPage - 1) * PAGE_SIZE + 1} – {Math.min(safeCurrentPage * PAGE_SIZE, totalProducts)} of {totalProducts} products
@@ -104,7 +117,7 @@ export default function ProductsTable({ productsList = [] }) {
                                         variant="secondary"
                                         icon="chevron-left"
                                         disabled={safeCurrentPage <= 1 ? true : undefined}
-                                        onClick={safeCurrentPage > 1 ? () => setCurrentPage((p) => Math.max(1, p - 1)) : undefined}
+                                        onClick={safeCurrentPage > 1 ? () => setProductPage(Math.max(1, safeCurrentPage - 1)) : undefined}
                                         accessibilityLabel="Previous page"
                                     />
                                     <s-text weight="medium" size="small">
@@ -114,7 +127,7 @@ export default function ProductsTable({ productsList = [] }) {
                                         variant="secondary"
                                         icon="chevron-right"
                                         disabled={safeCurrentPage >= totalPages ? true : undefined}
-                                        onClick={safeCurrentPage < totalPages ? () => setCurrentPage((p) => Math.min(totalPages, p + 1)) : undefined}
+                                        onClick={safeCurrentPage < totalPages ? () => setProductPage(Math.min(totalPages, safeCurrentPage + 1)) : undefined}
                                         accessibilityLabel="Next page"
                                     />
                                 </s-stack>
