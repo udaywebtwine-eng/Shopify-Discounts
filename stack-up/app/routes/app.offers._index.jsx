@@ -102,6 +102,7 @@ export const loader = async ({ request }) => {
         let mainCount = 0;
         let subCount = 0;
         let pdSummary = "";
+        let cartGoalDiscountLabel = "";
         try {
             if (dbo.type === "PAIRED") {
                 mainCount = JSON.parse(dbo.mainProducts || "[]").length;
@@ -135,6 +136,25 @@ export const loader = async ({ request }) => {
                 } catch { }
                 mainCount = tiers.length;
                 subCount = tiers.filter((t) => t.freeGift).length;
+
+                const pctVals = tiers
+                    .filter((t) => String(t.discountType).toUpperCase() !== "FIXED_AMOUNT" && parseFloat(t.discountValue) > 0)
+                    .map((t) => parseFloat(t.discountValue));
+                const fixedVals = tiers
+                    .filter((t) => String(t.discountType).toUpperCase() === "FIXED_AMOUNT" && parseFloat(t.discountValue) > 0)
+                    .map((t) => parseFloat(t.discountValue));
+
+                if (pctVals.length > 0) {
+                    const maxPct = Math.max(...pctVals);
+                    cartGoalDiscountLabel = `${maxPct}% OFF`;
+                } else if (fixedVals.length > 0) {
+                    const maxFixed = Math.max(...fixedVals);
+                    cartGoalDiscountLabel = `$${maxFixed} OFF`;
+                } else if (subCount > 0) {
+                    cartGoalDiscountLabel = "Free Gift";
+                } else if (tiers.some((t) => Boolean(t.hasFreeShipping))) {
+                    cartGoalDiscountLabel = "Free Shipping";
+                }
             } else if (dbo.type === "MIX_MATCH") {
                 let poolProds = [];
                 let tiers = [];
@@ -264,6 +284,7 @@ export const loader = async ({ request }) => {
             typeLabel,
             typeBadgeTone,
             discountPercentage: `${dbo.percentage || 0}%`,
+            discountLabel: cartGoalDiscountLabel || `${dbo.percentage || 0}% OFF`,
             productSummary,
             mainProductCount: mainCount,
             subProductCount: subCount,
@@ -996,7 +1017,7 @@ export default function AllOffersIndex() {
 
                                             {/* Discount */}
                                             <s-table-cell>
-                                                <s-badge tone="info">{offer.discountPercentage} OFF</s-badge>
+                                                <s-badge tone="info">{offer.discountLabel || `${offer.discountPercentage} OFF`}</s-badge>
                                             </s-table-cell>
 
                                             {/* Products Summary */}

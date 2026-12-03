@@ -1033,10 +1033,27 @@ export default function CartGoalWidgetPreview({
     </div>
   );
 
+  const cleanDomain = (shopDomain || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const viewOnStoreUrl = cleanDomain ? `https://${cleanDomain}/cart` : null;
+
   if (asSection) {
     return (
       <s-section slot="aside" heading="Widget Preview">
-        {previewContent}
+        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          <s-stack direction="inline" alignItems="center" justifyContent="space-between">
+            <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 500 }}>
+              ✨ Live widget preview (/cart)
+            </span>
+            {viewOnStoreUrl ? (
+              <s-button href={viewOnStoreUrl} target="_blank" icon="view">
+                View on Store
+              </s-button>
+            ) : (
+              ""
+            )}
+          </s-stack>
+          {previewContent}
+        </div>
       </s-section>
     );
   }
