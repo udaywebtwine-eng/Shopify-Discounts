@@ -157,14 +157,25 @@ export const loader = async ({ request }) => {
                 }
             } else if (dbo.type === "MIX_MATCH") {
                 let poolProds = [];
+                let poolCols = [];
                 let tiers = [];
                 try {
                     const cfg = typeof dbo.configuration === "string" ? JSON.parse(dbo.configuration) : dbo.configuration;
                     poolProds = cfg?.eligibleProducts || [];
+                    poolCols = cfg?.eligibleCollections || [];
                     tiers = cfg?.tiers || [];
                 } catch { }
                 mainCount = poolProds.length;
                 subCount = tiers.length;
+                const colCount = poolCols.length;
+                const tierText = `(${subCount} Tier${subCount === 1 ? "" : "s"})`;
+                if (mainCount > 0 && colCount > 0) {
+                    pdSummary = `${mainCount} Product${mainCount === 1 ? "" : "s"}, ${colCount} Collection${colCount === 1 ? "" : "s"} ${tierText}`;
+                } else if (colCount > 0) {
+                    pdSummary = `${colCount} Collection${colCount === 1 ? "" : "s"} ${tierText}`;
+                } else {
+                    pdSummary = `${mainCount} Product${mainCount === 1 ? "" : "s"} ${tierText}`;
+                }
             } else if (dbo.type === "PRODUCT_DISCOUNT") {
                 try {
                     const cfg = typeof dbo.configuration === "string" ? JSON.parse(dbo.configuration) : dbo.configuration;
@@ -246,7 +257,7 @@ export const loader = async ({ request }) => {
         const productSummary = isProductDiscount
             ? (pdSummary || "All Products")
             : isMixMatch
-                ? `${mainCount} Product${mainCount === 1 ? "" : "s"} (${subCount} Tier${subCount === 1 ? "" : "s"})`
+                ? (pdSummary || `${mainCount} Product${mainCount === 1 ? "" : "s"} (${subCount} Tier${subCount === 1 ? "" : "s"})`)
                 : isCartGoal
                     ? `${mainCount} Tier${mainCount === 1 ? "" : "s"}${subCount > 0 ? ` (${subCount} Gift)` : ""}`
                     : isBogo
@@ -665,7 +676,7 @@ export default function AllOffersIndex() {
     }, [offers, searchQuery, typeFilter, statusFilter, sortBy]);
 
     // Pagination calculations (10 offers per page)
-    const ITEMS_PER_PAGE = 10;
+    const ITEMS_PER_PAGE = 15;
     const totalFilteredOffers = sortedAndFilteredOffers.length;
     const totalPages = Math.max(1, Math.ceil(totalFilteredOffers / ITEMS_PER_PAGE));
     const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
@@ -913,11 +924,11 @@ export default function AllOffersIndex() {
                                             : "No offers yet"
                                     }
                                 >
-                                    <s-box slot="graphic" maxInlineSize="200px">
+                                    <s-box slot="graphic" maxInlineSize="160px">
                                         <s-image
-                                            aspectRatio="1/0.5"
-                                            src="https://cdn.shopify.com/static/images/polaris/patterns/callout.png"
-                                            alt="Illustration showing offer creation"
+                                            aspectRatio="16/10"
+                                            src={isFilteredOrSorted ? "/empty-no-results.svg" : "/empty-no-offers.svg"}
+                                            alt={isFilteredOrSorted ? "No offers found" : "No offers yet"}
                                         />
                                     </s-box>
                                     <s-text slot="subheading">
@@ -930,6 +941,7 @@ export default function AllOffersIndex() {
                                             slot="primary-action"
                                             variant="primary"
                                             onClick={handleClearAllFilters}
+                                            icon="search-list"
                                         >
                                             Clear filters
                                         </s-button>
@@ -940,6 +952,7 @@ export default function AllOffersIndex() {
                                             onClick={handleCreateOffer}
                                             loading={isCreateLoading ? true : undefined}
                                             disabled={(isSubmitting || isNavigatingEdit || isCreateLoading) ? true : undefined}
+                                            icon="discount-add"
                                         >
                                             Create offer
                                         </s-button>
@@ -971,7 +984,7 @@ export default function AllOffersIndex() {
 
                                             {/* Type */}
                                             <s-table-cell>
-                                                {offer.type === "MIX_MATCH" || offer.type === "BOGO" || offer.type === "PRODUCT_DISCOUNT" ? (
+                                                {offer.type === "MIX_MATCH" || offer.type === "BOGO" || offer.type === "PRODUCT_DISCOUNT" || offer.type === "VOLUME" ? (
                                                     <span
                                                         style={{
                                                             display: "inline-flex",
@@ -987,13 +1000,17 @@ export default function AllOffersIndex() {
                                                                     ? "#a7f3d0"
                                                                     : offer.type === "PRODUCT_DISCOUNT"
                                                                         ? "#e0e7ff"
-                                                                        : "#e4c7ff",
+                                                                        : offer.type === "VOLUME"
+                                                                            ? "#fde5b8"
+                                                                            : "#e4c7ff",
                                                             color:
                                                                 offer.type === "MIX_MATCH"
                                                                     ? "#065f46"
                                                                     : offer.type === "PRODUCT_DISCOUNT"
                                                                         ? "#3730a3"
-                                                                        : "#3b0764",
+                                                                        : offer.type === "VOLUME"
+                                                                            ? "#78350f"
+                                                                            : "#3b0764",
                                                         }}
                                                     >
                                                         {offer.typeLabel}
@@ -1003,11 +1020,9 @@ export default function AllOffersIndex() {
                                                         tone={
                                                             offer.type === "CART_GOAL"
                                                                 ? "warning"
-                                                                : offer.type === "VOLUME"
-                                                                    ? "success"
-                                                                    : offer.type === "SELECTED"
-                                                                        ? "caution"
-                                                                        : "info"
+                                                                : offer.type === "SELECTED"
+                                                                    ? "caution"
+                                                                    : "info"
                                                         }
                                                     >
                                                         {offer.typeLabel}
@@ -1181,7 +1196,7 @@ export default function AllOffersIndex() {
                     </s-modal>
 
                     {/* Pagination Controls */}
-                    {totalFilteredOffers > 0 && (
+                    {paginatedOffers.length > 0 && (
                         <>
                             <s-divider />
                             <s-box paddingInline="base" paddingBlockEnd="small">

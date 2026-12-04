@@ -231,7 +231,7 @@ export default function Customization() {
                   <s-stack gap="small">
                     <s-stack direction="inline" justifyContent="space-between" alignItems="center">
                       <s-heading size="medium">{item.title}</s-heading>
-                      {item.id === "mix-match" || item.id === "bogo" || item.id === "product-discount" ? (
+                      {item.id === "mix-match" || item.id === "bogo" || item.id === "product-discount" || item.id === "volume" ? (
                         <span
                           style={{
                             display: "inline-flex",
@@ -247,13 +247,17 @@ export default function Customization() {
                                 ? "#a7f3d0"
                                 : item.id === "product-discount"
                                   ? "#e0e7ff"
-                                  : "#e4c7ff",
+                                  : item.id === "volume"
+                                    ? "#fde5b8"
+                                    : "#e4c7ff",
                             color:
                               item.id === "mix-match"
                                 ? "#065f46"
                                 : item.id === "product-discount"
                                   ? "#3730a3"
-                                  : "#3b0764",
+                                  : item.id === "volume"
+                                    ? "#78350f"
+                                    : "#3b0764",
                           }}
                         >
                           {item.badgeLabel}

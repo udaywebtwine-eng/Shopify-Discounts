@@ -139,7 +139,6 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                     <s-search-field
                         placeholder="Filter offers by title or ID..."
                         value={searchQuery}
-                        disabled={isLoading ? true : undefined}
                         onInput={(e) => handleSearchChange(e.target.value)}
                     />
 
@@ -242,7 +241,7 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                     <s-box>
                         <s-button
                             variant={isFilteredOrSorted ? "primary" : "secondary"}
-                            loading={isLoading ? true : undefined}
+                            // loading={isLoading ? true : undefined}
                             disabled={(!isFilteredOrSorted || isLoading) ? true : undefined}
                             onClick={isFilteredOrSorted && !isLoading ? handleClearFilters : undefined}
                             accessibilityLabel="Clear filters"
@@ -333,27 +332,41 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                                     : "No offers yet"
                             }
                         >
-                            <s-box slot="graphic" maxInlineSize="200px">
+                            <s-box slot="graphic" maxInlineSize="160px">
                                 <s-image
-                                    aspectRatio="1/0.5"
-                                    src="https://cdn.shopify.com/static/images/polaris/patterns/callout.png"
-                                    alt="Illustration showing empty state"
+                                    aspectRatio="16/10"
+                                    src={isFilteredOrSorted ? "/empty-no-results.svg" : "/empty-no-offers.svg"}
+                                    alt={isFilteredOrSorted ? "No offers found" : "No offers yet"}
                                 />
                             </s-box>
                             <s-text slot="subheading">
                                 {isFilteredOrSorted
-                                    ? "Try clearing your filters or search query to see more offers."
-                                    : "No top selling offers found for the selected date range."}
+                                    ? "No matching offers found. Clear your filters to see all offers."
+                                    : "Create your first discount offer to start tracking views, clicks, and sales."}
                             </s-text>
-                            {isFilteredOrSorted && (
+                            {isFilteredOrSorted ? (
                                 <s-button
                                     slot="primary-action"
                                     variant="primary"
-                                    onClick={handleClearFilters}
+                                    loading={isLoading ? true : undefined}
+                                    disabled={isLoading ? true : undefined}
+                                    onClick={!isLoading ? handleClearFilters : undefined}
+                                    icon="search-list"
                                 >
                                     Clear filters
                                 </s-button>
-                            )}
+                            ) :
+                                (
+                                    <s-button
+                                        slot="primary-action"
+                                        variant="primary"
+                                        href="/app/offers/type"
+                                        icon="discount-add"
+                                    >
+                                        Create offer
+                                    </s-button>
+                                )
+                            }
                         </s-empty-state>
                     ) : (
                         paginatedOffers.map((offer, index) => {
@@ -401,7 +414,7 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                                         </s-link>
                                     </s-table-cell>
                                     <s-table-cell>
-                                        {isMixMatch || isBogo || isProductDiscount ? (
+                                        {isMixMatch || isBogo || isProductDiscount || isVolume ? (
                                             <span
                                                 style={{
                                                     display: "inline-flex",
@@ -416,12 +429,16 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                                                         ? "#a7f3d0"
                                                         : isProductDiscount
                                                             ? "#e0e7ff"
-                                                            : "#e4c7ff",
+                                                            : isVolume
+                                                                ? "#fde5b8"
+                                                                : "#e4c7ff",
                                                     color: isMixMatch
                                                         ? "#065f46"
                                                         : isProductDiscount
                                                             ? "#3730a3"
-                                                            : "#3b0764",
+                                                            : isVolume
+                                                                ? "#78350f"
+                                                                : "#3b0764",
                                                 }}
                                             >
                                                 {offer.discountType}
@@ -431,11 +448,9 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                                                 tone={
                                                     isCartGoal
                                                         ? "warning"
-                                                        : isVolume
-                                                            ? "success"
-                                                            : isSelected
-                                                                ? "caution"
-                                                                : "info"
+                                                        : isSelected
+                                                            ? "caution"
+                                                            : "info"
                                                 }
                                             >
                                                 {offer.discountType}

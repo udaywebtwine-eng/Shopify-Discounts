@@ -1,0 +1,232 @@
+<svg width="160" height="100" viewBox="0 0 160 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    @keyframes nfScan {
+
+      0%,
+      100% {
+        transform: translate(-16px, -2px) rotate(-4deg);
+      }
+
+      25% {
+        transform: translate(-4px, 10px) rotate(2deg);
+      }
+
+      50% {
+        transform: translate(14px, 4px) rotate(5deg);
+      }
+
+      75% {
+        transform: translate(2px, -8px) rotate(-2deg);
+      }
+    }
+
+    @keyframes nfQuestion {
+
+      0%,
+      100% {
+        transform: translateY(0px) rotate(0deg);
+      }
+
+      50% {
+        transform: translateY(-1.5px) rotate(-6deg);
+      }
+    }
+
+    @keyframes nfRow {
+
+      0%,
+      100% {
+        opacity: 0.55;
+      }
+
+      50% {
+        opacity: 1;
+      }
+    }
+
+    @keyframes nfCard {
+
+      0%,
+      100% {
+        transform: translateY(0px);
+      }
+
+      50% {
+        transform: translateY(-1.5px);
+      }
+    }
+
+    @keyframes nfFloatA {
+
+      0%,
+      100% {
+        transform: translateY(0px);
+        opacity: 0.7;
+      }
+
+      50% {
+        transform: translateY(-5px);
+        opacity: 1;
+      }
+    }
+
+    @keyframes nfTwinkle {
+
+      0%,
+      100% {
+        opacity: 0.35;
+        transform: scale(0.75) rotate(0deg);
+      }
+
+      50% {
+        opacity: 1;
+        transform: scale(1.2) rotate(20deg);
+      }
+    }
+
+    @keyframes nfShadow {
+
+      0%,
+      100% {
+        transform: scale(1);
+        opacity: 0.12;
+      }
+
+      50% {
+        transform: scale(0.8);
+        opacity: 0.06;
+      }
+    }
+
+    .nf-card {
+      animation: nfCard 4s ease-in-out infinite;
+    }
+
+    .nf-glass {
+      animation: nfScan 6s ease-in-out infinite;
+    }
+
+    .nf-q {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: nfQuestion 2s ease-in-out infinite;
+    }
+
+    .nf-r1 {
+      animation: nfRow 3s ease-in-out infinite;
+    }
+
+    .nf-r2 {
+      animation: nfRow 3s ease-in-out infinite 1s;
+    }
+
+    .nf-r3 {
+      animation: nfRow 3s ease-in-out infinite 2s;
+    }
+
+    .nf-d1 {
+      animation: nfFloatA 3s ease-in-out infinite;
+    }
+
+    .nf-d2 {
+      animation: nfFloatA 3.6s ease-in-out infinite 0.8s;
+    }
+
+    .nf-t1 {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: nfTwinkle 2.6s ease-in-out infinite;
+    }
+
+    .nf-t2 {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: nfTwinkle 2.6s ease-in-out infinite 1.2s;
+    }
+
+    .nf-shadow {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: nfShadow 6s ease-in-out infinite;
+    }
+  </style>
+
+  <defs>
+    <linearGradient id="nfRing" x1="68" y1="30" x2="102" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#818CF8" />
+      <stop offset="100%" stop-color="#4F46E5" />
+    </linearGradient>
+    <linearGradient id="nfHandle" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#4338CA" />
+    </linearGradient>
+    <filter id="nfCardShadow" x="34" y="10" width="92" height="82" filterUnits="userSpaceOnUse"
+      color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.1" />
+    </filter>
+    <filter id="nfGlassShadow" x="50" y="20" width="76" height="76" filterUnits="userSpaceOnUse"
+      color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="4" stdDeviation="3.5" flood-color="#4338CA" flood-opacity="0.28" />
+    </filter>
+  </defs>
+
+  <!-- ground shadow -->
+  <ellipse class="nf-shadow" cx="84" cy="88" rx="22" ry="2.6" fill="#312E81" />
+
+  <!-- accents -->
+  <circle class="nf-d1" cx="34" cy="30" r="2.4" fill="#818CF8" />
+  <circle class="nf-d2" cx="127" cy="70" r="2.2" fill="#94A3B8" />
+  <path class="nf-t1" d="M124 20L125 22.8L127.8 23.8L125 24.8L124 27.6L123 24.8L120.2 23.8L123 22.8L124 20Z"
+    fill="#6366F1" />
+  <path class="nf-t2" d="M33 66L33.8 68.2L36 69L33.8 69.8L33 72L32.2 69.8L30 69L32.2 68.2L33 66Z" fill="#A5B4FC" />
+
+  <!-- list card with coupon rows -->
+  <g class="nf-card">
+    <g filter="url(#nfCardShadow)">
+      <rect x="44" y="16" width="72" height="68" rx="10" fill="#FFFFFF" stroke="#EEF2F7" />
+    </g>
+
+    <g class="nf-r1">
+      <rect x="50" y="22" width="60" height="16" rx="5" fill="#F8FAFC" />
+      <circle cx="58" cy="30" r="4.4" fill="#E2E8F0" />
+      <circle cx="56.8" cy="28.8" r="0.8" fill="#FFFFFF" />
+      <circle cx="59.2" cy="31.2" r="0.8" fill="#FFFFFF" />
+      <rect x="66" y="26.6" width="26" height="3" rx="1.5" fill="#CBD5E1" />
+      <rect x="66" y="31.8" width="16" height="2.4" rx="1.2" fill="#E2E8F0" />
+      <rect x="98" y="27.5" width="8" height="5" rx="2.5" fill="#E2E8F0" />
+    </g>
+    <g class="nf-r2">
+      <rect x="50" y="42" width="60" height="16" rx="5" fill="#F8FAFC" />
+      <circle cx="58" cy="50" r="4.4" fill="#E2E8F0" />
+      <circle cx="56.8" cy="48.8" r="0.8" fill="#FFFFFF" />
+      <circle cx="59.2" cy="51.2" r="0.8" fill="#FFFFFF" />
+      <rect x="66" y="46.6" width="22" height="3" rx="1.5" fill="#CBD5E1" />
+      <rect x="66" y="51.8" width="14" height="2.4" rx="1.2" fill="#E2E8F0" />
+      <rect x="98" y="47.5" width="8" height="5" rx="2.5" fill="#E2E8F0" />
+    </g>
+    <g class="nf-r3">
+      <rect x="50" y="62" width="60" height="16" rx="5" fill="#F8FAFC" />
+      <circle cx="58" cy="70" r="4.4" fill="#E2E8F0" />
+      <circle cx="56.8" cy="68.8" r="0.8" fill="#FFFFFF" />
+      <circle cx="59.2" cy="71.2" r="0.8" fill="#FFFFFF" />
+      <rect x="66" y="66.6" width="28" height="3" rx="1.5" fill="#CBD5E1" />
+      <rect x="66" y="71.8" width="12" height="2.4" rx="1.2" fill="#E2E8F0" />
+      <rect x="98" y="67.5" width="8" height="5" rx="2.5" fill="#E2E8F0" />
+    </g>
+  </g>
+
+  <!-- scanning magnifier -->
+  <g class="nf-glass">
+    <g filter="url(#nfGlassShadow)">
+      <line x1="94" y1="56" x2="106" y2="68" stroke="url(#nfHandle)" stroke-width="5" stroke-linecap="round" />
+      <circle cx="85" cy="47" r="15" fill="#FFFFFF" fill-opacity="0.92" stroke="url(#nfRing)" stroke-width="3.2" />
+    </g>
+    <path d="M75.4 41.6C77.2 38.2 80.4 36.6 83.6 36.6" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"
+      opacity="0.9" />
+    <g class="nf-q">
+      <path d="M80.8 44C80.8 41.4 83 40.2 85 40.2C87.2 40.2 89 41.6 89 43.7C89 46.6 85 46.6 85 50" stroke="#6366F1"
+        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+      <circle cx="85" cy="53.6" r="1.3" fill="#6366F1" />
+    </g>
+  </g>
+</svg>
