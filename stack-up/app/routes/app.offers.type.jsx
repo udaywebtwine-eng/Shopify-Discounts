@@ -43,7 +43,7 @@ const OFFER_TYPES = [
     description:
       "Recommend high-converting add-on products with simple checkboxes on the product page. Customers get special discounts only on add-ons.",
     path: "/app/offers/selected/create",
-    buttonLabel: "Create Product Add-on Offer",
+    buttonLabel: "Create Product Add-ons Offer",
   },
   {
     type: "VOLUME",
@@ -52,7 +52,7 @@ const OFFER_TYPES = [
     description:
       "Motivate shoppers to purchase higher quantities with tiered volume discounts. Automatic savings are calculated and applied at checkout.",
     path: "/app/offers/volume/create",
-    buttonLabel: "Create Volume Offer",
+    buttonLabel: "Create Volume Discount Offer",
   },
   {
     type: "BOGO",
@@ -61,7 +61,7 @@ const OFFER_TYPES = [
     description:
       "Reward customers with free items or special deals when purchasing qualifying items. Fully supports Buy 1 Get 1 and tiered gifts.",
     path: "/app/offers/bogo/create",
-    buttonLabel: "Create BOGO Offer",
+    buttonLabel: "Create BOGO & Buy X Get Y Offer",
   },
   {
     type: "CART_GOAL",
@@ -83,12 +83,12 @@ const OFFER_TYPES = [
   },
   {
     type: "PRODUCT_DISCOUNT",
-    title: "Product / Flash Sale Discount",
+    title: "Product Discount",
     image: "/img3.png",
     description:
       "Run storewide, collection, or product-specific percentage and fixed-amount sales with a live countdown announcement bar and sale badges.",
     path: "/app/offers/product-discount/create",
-    buttonLabel: "Create Product Discount",
+    buttonLabel: "Create Product Discount Offer",
   },
 ];
 

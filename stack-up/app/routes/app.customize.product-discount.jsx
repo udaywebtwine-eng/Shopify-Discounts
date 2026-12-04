@@ -198,7 +198,7 @@ export default function ProductDiscountCustomize() {
   }, [actionData, shopify]);
 
   return (
-    <s-page heading="Product / Flash Sale Customization">
+    <s-page heading="Product Discount Customization">
       <s-link slot="breadcrumb-actions" href="/app/customize">
         Customization
       </s-link>

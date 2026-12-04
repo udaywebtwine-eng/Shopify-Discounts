@@ -243,7 +243,7 @@ export default function PairedProductsCustomize() {
   }, [actionData, shopify]);
 
   return (
-    <s-page heading="Paired Products Customization">
+    <s-page heading="Frequently Bought Customization">
       <s-link slot="breadcrumb-actions" href="/app/customize">
         Customization
       </s-link>

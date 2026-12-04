@@ -225,7 +225,7 @@ export default function MixMatchWidgetCustomize() {
   }), [content, styles, display]);
 
   return (
-    <s-page heading="Build a Box (Mix & Match) Customization">
+    <s-page heading="Mix & Match Customization">
       <s-link slot="breadcrumb-actions" href="/app/customize">
         Customization
       </s-link>

@@ -148,7 +148,7 @@ export default function Customization() {
     {
       id: "product-discount",
       filterCategory: "product-discount",
-      title: "Product / Flash Sale Discount",
+      title: "Product Discount",
       badgeLabel: "Product Discount",
       badgeTone: "info",
       description: "Customize the storefront flash sale announcement bar, countdown timer, and product page sale badge & strikethrough pricing.",

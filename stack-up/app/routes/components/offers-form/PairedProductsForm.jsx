@@ -408,7 +408,7 @@ function CreatePairedProductsOffer(props) {
   };
 
   return (
-    <s-page heading="Create Main + Sub Product Offer">
+    <s-page heading="Create Frequently Bought Offer">
       <s-link slot="breadcrumb-actions" href="/app/offers">
         All Discounts
       </s-link>

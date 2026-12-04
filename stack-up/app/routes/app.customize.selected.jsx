@@ -241,7 +241,7 @@ export default function SelectedProductsCustomize() {
   }, [actionData, shopify]);
 
   return (
-    <s-page heading="Special Add-Ons Customization">
+    <s-page heading="Product Add-ons Customization">
       <s-link slot="breadcrumb-actions" href="/app/customize">
         Customization
       </s-link>

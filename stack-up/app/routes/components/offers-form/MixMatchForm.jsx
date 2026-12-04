@@ -790,7 +790,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
         : "attention";
 
   return (
-    <s-page heading={isEdit ? (title || "Edit Build a Box Bundle") : "Create Build a Box (Mix & Match) Bundle"}>
+    <s-page heading={isEdit ? (title || "Edit Mix & Match Offer") : "Create Mix & Match Offer"}>
       <s-link slot="breadcrumb-actions" href="/app/offers">
         All Discounts
       </s-link>

@@ -403,7 +403,7 @@ export default function ProductDiscountForm({
       : `${shopCurrency} ${discountValue || 0} OFF each`;
 
   return (
-    <s-page heading={isEdit ? `Edit: ${offer?.title || ""}` : "Create Product / Flash Sale Discount"}>
+    <s-page heading={isEdit ? `Edit: ${offer?.title || ""}` : "Create Product Discount Offer"}>
       <s-link slot="breadcrumb-actions" href="/app/offers">
         All Discounts
       </s-link>

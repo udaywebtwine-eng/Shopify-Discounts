@@ -524,7 +524,7 @@ export default function VolumeDiscountForm({
         : "attention";
 
   return (
-    <s-page heading={isEdit ? title || "Edit Volume Discount" : "Create Volume Discount (Quantity Breaks)"}>
+    <s-page heading={isEdit ? title || "Edit Volume Discount Offer" : "Create Volume Discount Offer"}>
       <s-link slot="breadcrumb-actions" href="/app/offers">
         All Discounts
       </s-link>
