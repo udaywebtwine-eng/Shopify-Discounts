@@ -14,13 +14,13 @@ import {
   */
 
 export function cartDeliveryOptionsDiscountsGenerateRun(input) {
-  const firstDeliveryGroup = input.cart.deliveryGroups[0];
+  const firstDeliveryGroup = input?.cart?.deliveryGroups?.[0];
   if (!firstDeliveryGroup) {
     return {operations: []};
   }
 
-  const hasShippingDiscountClass = input.discount.discountClasses.includes(
-    DiscountClass.Shipping,
+  const hasShippingDiscountClass = Boolean(
+    input?.discount?.discountClasses?.includes(DiscountClass.Shipping)
   );
 
   if (!hasShippingDiscountClass) {

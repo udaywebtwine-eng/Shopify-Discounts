@@ -15,8 +15,8 @@ import {
   */
 
 export function cartDeliveryOptionsDiscountsGenerateRun(input) {
-  const hasShippingDiscountClass = input.discount.discountClasses.includes(
-    DiscountClass.Shipping,
+  const hasShippingDiscountClass = Boolean(
+    input?.discount?.discountClasses?.includes(DiscountClass.Shipping)
   );
 
   if (!hasShippingDiscountClass) {
@@ -24,7 +24,7 @@ export function cartDeliveryOptionsDiscountsGenerateRun(input) {
   }
 
   // Discount only the groups with shipping options.
-  const targets = input.cart.deliveryGroups
+  const targets = (input?.cart?.deliveryGroups || [])
     // If you also want to apply a discount for other delivery methods (e.g. LOCAL), ensure to account for that here.
     .filter(({deliveryOptions}) =>
       deliveryOptions.some(

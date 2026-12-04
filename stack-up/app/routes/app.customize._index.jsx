@@ -169,13 +169,12 @@ export default function Customization() {
       {/* App Embed Alert (only shown if embed is NOT enabled) */}
       {!isAppEmbedEnabled && (
         <s-box paddingBlockEnd="base">
-          <s-banner heading="Theme App Embed Required" tone="caution">
+          <s-banner heading="Theme App Embed Required" tone="warning">
             <s-paragraph>
               To ensure your customized widgets and live discount calculations render seamlessly on your product pages, activate the StackUp App Embed in your theme.
             </s-paragraph>
             <s-button
-              slot="action"
-              variant="primary"
+              slot="secondary-actions"
               href={themeEditorUrl}
               target="_blank"
             >

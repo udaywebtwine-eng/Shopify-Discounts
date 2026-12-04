@@ -34,6 +34,7 @@ import {
 import { syncRecentOrdersFromShopify } from "../utils/orders.server";
 import { ensureMasterDiscounts, cleanupLegacyDiscounts } from "../utils/masterDiscount.server";
 import { checkAllThemeBlocksStatus } from "../utils/themeBlockStatus.server";
+import { syncAppStatusMetafield } from "../utils/appStatus.server";
 
 const OFFERS_BG_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
 const offersBgSyncTimestamps = new Map();
@@ -58,7 +59,10 @@ export const loader = async ({ request }) => {
     const { admin, session } = await authenticate.admin(request);
     const shopName = session.shop.replace(".myshopify.com", "");
 
-    const [shopTimezone, dbOffers, masterDiscounts, themeBlocksStatus] = await Promise.all([
+    // eslint-disable-next-line no-undef
+    const clientId = process.env.SHOPIFY_API_KEY || "";
+
+    const [shopTimezone, dbOffers, masterDiscounts, themeBlocksStatus, appStatusResult] = await Promise.all([
         getShopTimezone(admin, session.shop).catch(() => "UTC"),
         prisma.offer.findMany({
             where: {
@@ -75,7 +79,11 @@ export const loader = async ({ request }) => {
         }),
         ensureMasterDiscounts(admin).catch(() => null),
         checkAllThemeBlocksStatus(admin, session.shop).catch(() => ({})),
+        syncAppStatusMetafield(admin).catch(() => null),
     ]);
+
+    const isAppEmbedEnabled = Boolean(appStatusResult?.isAppEmbedEnabled);
+    const activeThemeId = appStatusResult?.numericThemeId || null;
 
     // Background syncs and cleanups: throttled (once per 5 mins per shop) and sequential to avoid Shopify GraphQL throttling
     const nowMs = Date.now();
@@ -313,7 +321,7 @@ export const loader = async ({ request }) => {
         };
     });
 
-    return { shopName, offers: formattedOffers };
+    return { shopName, offers: formattedOffers, isAppEmbedEnabled, activeThemeId, clientId };
 };
 
 export const action = async ({ request }) => {
@@ -436,7 +444,10 @@ function MetricCard({ label, value, iconType, onClick, disabled }) {
 }
 
 export default function AllOffersIndex() {
-    const { offers } = useLoaderData();
+    const { offers, shopName, isAppEmbedEnabled, activeThemeId, clientId } = useLoaderData();
+    const themeEditorUrl = activeThemeId && clientId
+        ? `https://${shopName}.myshopify.com/admin/themes/${activeThemeId}/editor?context=apps&activateAppId=${clientId}/app-embed`
+        : `https://${shopName}.myshopify.com/admin/themes/current/editor`;
     const actionData = useActionData();
     const submit = useSubmit();
     const navigation = useNavigation();
@@ -771,6 +782,22 @@ export default function AllOffersIndex() {
                     Build a Box Widget
                 </s-button>
             </s-menu>
+            {!isAppEmbedEnabled && (
+                <s-box paddingBlockEnd="base">
+                    <s-banner heading="Theme App Embed Required" tone="warning">
+                        <s-paragraph>
+                            To ensure your customized widgets and live discount calculations render seamlessly on your product pages, activate the StackUp App Embed in your theme.
+                        </s-paragraph>
+                        <s-button
+                            slot="secondary-actions"
+                            href={themeEditorUrl}
+                            target="_blank"
+                        >
+                            Activate in Theme Editor
+                        </s-button>
+                    </s-banner>
+                </s-box>
+            )}
             {/* KPI Metric Cards */}
             <s-section border="small" borderRadius="base" padding="small">
                 <s-grid
