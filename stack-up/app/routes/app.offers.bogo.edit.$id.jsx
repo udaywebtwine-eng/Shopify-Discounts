@@ -16,7 +16,7 @@ import {
   removeBogoMetafieldFromProducts,
   getBogoBuyProducts,
 } from "../utils/bogoMetafields.server";
-import { getActiveMainProductsMap, checkMainProductConflicts } from "../utils/productConflicts.server";
+import { getActiveMainProductsMap, checkMainProductConflicts, validateAndPrepareOfferActivation } from "../utils/productConflicts.server";
 import { checkThemeBlockStatus } from "../utils/themeBlockStatus.server";
 import BogoForm from "./components/offers-form/BogoForm";
 
@@ -339,7 +339,7 @@ export const action = async ({ request, params }) => {
         await removeBogoMetafieldFromProducts(admin, buyProducts);
       }
       await syncAllActiveBogoOffersToShopMetafield(admin);
-      return redirect(`/app/offers/bogo/edit/${numericId}?deactivated=true`);
+      return { success: "deactivated" };
     } catch (err) {
       console.error("[BogoEdit:DeactivateAction] Error:", err);
       return { error: err instanceof Error ? err.message : "Failed to deactivate offer." };
@@ -349,12 +349,16 @@ export const action = async ({ request, params }) => {
   // Handle Activate
   if (intent === "activate") {
     try {
+      const check = await validateAndPrepareOfferActivation({ shop, admin, offer });
+      if (!check.ok) {
+        return { error: check.error };
+      }
       await prisma.offer.update({
         where: { id: offer.id },
-        data: { status: "ACTIVE" },
+        data: check.updateData,
       });
       await syncAllActiveBogoOffersToShopMetafield(admin);
-      return redirect(`/app/offers/bogo/edit/${numericId}?activated=true`);
+      return { success: "activated" };
     } catch (err) {
       console.error("[BogoEdit:ActivateAction] Error:", err);
       return { error: err instanceof Error ? err.message : "Failed to activate offer." };
@@ -424,21 +428,23 @@ export const action = async ({ request, params }) => {
     }
   }
 
-  // Conflict Check
-  const conflictCheck = await checkMainProductConflicts({
-    products: buyProducts,
-    shop: session?.shop,
-    offerType: "BOGO",
-    excludeNumericId: numericId,
-    excludeDiscountId: offer.discountId,
-  });
-  if (conflictCheck.hasConflict) {
-    const names = conflictCheck.conflictingProducts
-      .map((cp) => `"${cp.title || cp.numericId}" (in offer: "${cp.offerTitle}")`)
-      .join(", ");
-    return {
-      error: `${names} already has an active promotion. A product can only have one active promotion at a time.`,
-    };
+  // Conflict Check (allow draft saves for EXPIRED/DEACTIVATED offers)
+  if (offer.status !== "EXPIRED" && offer.status !== "DEACTIVATED") {
+    const conflictCheck = await checkMainProductConflicts({
+      products: buyProducts,
+      shop: session?.shop,
+      offerType: "BOGO",
+      excludeNumericId: numericId,
+      excludeDiscountId: offer.discountId,
+    });
+    if (conflictCheck.hasConflict) {
+      const names = conflictCheck.conflictingProducts
+        .map((cp) => `"${cp.title || cp.numericId}" (in offer: "${cp.offerTitle}")`)
+        .join(", ");
+      return {
+        error: `${names} already has an active promotion. A product can only have one active promotion at a time.`,
+      };
+    }
   }
 
   if (!startsAtDate) {
@@ -502,7 +508,7 @@ export const action = async ({ request, params }) => {
     // Sync active offers
     await syncAllActiveBogoOffersToShopMetafield(admin);
 
-    return redirect(`/app/offers/bogo/edit/${numericId}?saved=true`);
+    return { success: "saved" };
   } catch (err) {
     console.error("[BogoEdit:UpdateAction] Error:", err);
     return { error: "Failed to update promotion. " + (err.message || "") };

@@ -17,7 +17,7 @@ import {
   removeVolumeMetafieldFromProducts,
   getVolumeProductsFromOffer,
 } from "../utils/volumeMetafields.server";
-import { getActiveMainProductsMap, checkMainProductConflicts } from "../utils/productConflicts.server";
+import { getActiveMainProductsMap, checkMainProductConflicts, validateAndPrepareOfferActivation } from "../utils/productConflicts.server";
 import { checkThemeBlockStatus } from "../utils/themeBlockStatus.server";
 import VolumeDiscountForm from "./components/offers-form/VolumeDiscountForm";
 
@@ -270,7 +270,7 @@ export const action = async ({ request, params }) => {
       }
       await syncAllActiveVolumeOffersToShopMetafield(admin);
 
-      return redirect(`/app/offers/volume/edit/${numericId}?deactivated=true`);
+      return { success: "deactivated" };
     } catch (err) {
       return { error: err instanceof Error ? err.message : "Failed to deactivate offer." };
     }
@@ -279,13 +279,17 @@ export const action = async ({ request, params }) => {
   // Activate
   if (intent === "activate") {
     try {
+      const check = await validateAndPrepareOfferActivation({ shop, admin, offer: existingOffer });
+      if (!check.ok) {
+        return { error: check.error };
+      }
       await prisma.offer.updateMany({
         where: offerWhere,
-        data: { status: "ACTIVE" },
+        data: check.updateData,
       });
       await syncAllActiveVolumeOffersToShopMetafield(admin);
 
-      return redirect(`/app/offers/volume/edit/${numericId}?activated=true`);
+      return { success: "activated" };
     } catch (err) {
       return { error: err instanceof Error ? err.message : "Failed to activate offer." };
     }
@@ -369,21 +373,23 @@ export const action = async ({ request, params }) => {
     }
   }
 
-  // Check product conflicts excluding current offer
-  const conflictCheck = await checkMainProductConflicts({
-    products,
-    shop: session?.shop,
-    offerType: "VOLUME",
-    excludeNumericId: numericId,
-    excludeDiscountId: existingOffer.discountId,
-  });
-  if (conflictCheck.hasConflict) {
-    const names = conflictCheck.conflictingProducts
-      .map((cp) => `"${cp.title || cp.numericId}" (in offer: "${cp.offerTitle}")`)
-      .join(", ");
-    return {
-      error: `${names} already has an active volume offer. Please remove it from the other offer first.`,
-    };
+  // Check product conflicts excluding current offer (allow draft saves for EXPIRED/DEACTIVATED offers)
+  if (existingOffer.status !== "EXPIRED" && existingOffer.status !== "DEACTIVATED") {
+    const conflictCheck = await checkMainProductConflicts({
+      products,
+      shop: session?.shop,
+      offerType: "VOLUME",
+      excludeNumericId: numericId,
+      excludeDiscountId: existingOffer.discountId,
+    });
+    if (conflictCheck.hasConflict) {
+      const names = conflictCheck.conflictingProducts
+        .map((cp) => `"${cp.title || cp.numericId}" (in offer: "${cp.offerTitle}")`)
+        .join(", ");
+      return {
+        error: `${names} already has an active volume offer. Please remove it from the other offer first.`,
+      };
+    }
   }
 
   if (!startsAtDate) {
@@ -465,7 +471,7 @@ export const action = async ({ request, params }) => {
 
     await syncAllActiveVolumeOffersToShopMetafield(admin);
 
-    return redirect(`/app/offers/volume/edit/${numericId}?saved=true`);
+    return { success: "saved" };
   } catch (err) {
     console.error("[Volume:UpdateAction] Error updating offer:", err);
     return { error: err instanceof Error ? err.message : "Failed to update volume offer." };

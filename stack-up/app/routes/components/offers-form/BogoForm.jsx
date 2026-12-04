@@ -58,37 +58,46 @@ export default function BogoForm({
   // Handle toast notifications & modal hides based on query params
   useEffect(() => {
     if (!isEdit) return;
-    if (searchParams.get("deactivated") === "true") {
+    if (actionData?.success === "deactivated" || searchParams.get("deactivated") === "true") {
       shopify.toast.show("Offer deactivated successfully!");
       shopify.modal.hide("deactivate-offer-modal");
       const modal = document.getElementById("deactivate-offer-modal");
       if (modal?.hideOverlay) {
         modal.hideOverlay();
       }
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("deactivated");
-        return next;
-      }, { replace: true });
+      if (searchParams.has("deactivated")) {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("deactivated");
+          return next;
+        }, { replace: true });
+      }
     }
-    if (searchParams.get("activated") === "true") {
+    if (actionData?.success === "activated" || searchParams.get("activated") === "true") {
+      setHasEndDate(Boolean(offer?.hasEndDate));
+      setEndsAtDate(offer?.endsAtDate || "");
+      setEndsAtTime(offer?.endsAtTime || "23:59:59");
       shopify.toast.show("Offer activated successfully!");
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("activated");
-        return next;
-      }, { replace: true });
+      if (searchParams.has("activated")) {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("activated");
+          return next;
+        }, { replace: true });
+      }
     }
-    if (searchParams.get("saved") === "true" || searchParams.get("updated") === "true") {
+    if (actionData?.success === "saved" || searchParams.get("saved") === "true" || searchParams.get("updated") === "true") {
       shopify.toast.show("Offer updated successfully!");
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("saved");
-        next.delete("updated");
-        return next;
-      }, { replace: true });
+      if (searchParams.has("saved") || searchParams.has("updated")) {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("saved");
+          next.delete("updated");
+          return next;
+        }, { replace: true });
+      }
     }
-  }, [isEdit, searchParams, shopify, setSearchParams]);
+  }, [isEdit, actionData, searchParams, shopify, setSearchParams, offer]);
 
   const [title, setTitle] = useState(isEdit ? (offer?.title || "") : createDefaultTitle);
   const [widgetTitle, setWidgetTitle] = useState(isEdit ? (offer?.widgetTitle || "") : "");
@@ -141,11 +150,16 @@ export default function BogoForm({
         const conflictingItems = [];
         const validSelected = [];
 
+        const isExpiredOffer = isEdit && (offer?.computedStatus === "EXPIRED" || offer?.status === "EXPIRED" || offer?.status === "DEACTIVATED");
+
         selected.forEach((p) => {
           const numId = String(p.id).split("/").pop();
           if (usedIdMap.has(numId)) {
             const conflict = usedIdMap.get(numId);
             conflictingItems.push(`"${p.title}" (in offer: "${conflict.offerTitle}")`);
+            if (isExpiredOffer) {
+              validSelected.push(p);
+            }
           } else {
             validSelected.push(p);
           }

@@ -975,3 +975,239 @@ export async function checkProductDiscountConflicts({
   return { hasConflict: false, error: null };
 }
 
+function safeParseJsonField(raw, fallback) {
+  if (!raw) return fallback;
+  if (typeof raw !== "string") return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function formatConflictNames(conflictingProducts) {
+  const names = conflictingProducts.map((c) => `"${c.title || `#${c.numericId}`}"`);
+  if (names.length <= 2) return names.join(" and ");
+  const remaining = names.length - 2;
+  return `${names[0]}, ${names[1]}, and ${remaining} more ${remaining === 1 ? "product" : "products"}`;
+}
+
+/**
+ * Validates whether an offer can be activated without conflicting with another
+ * ACTIVE or SCHEDULED offer, and prepares the DB update payload (clearing any
+ * expired `endsAt` so reactivated offers remain ACTIVE).
+ *
+ * @param {object} params
+ * @param {string} params.shop
+ * @param {object|null} [params.admin]
+ * @param {object|null} params.offer
+ * @returns {Promise<{ ok: boolean, error?: string, updateData?: { status: string, endsAt?: null } }>}
+ */
+export async function validateAndPrepareOfferActivation({ shop, admin = null, offer }) {
+  if (!offer) {
+    return { ok: false, error: "Offer not found." };
+  }
+
+  const cleanShop = String(shop || "").replace(".myshopify.com", "");
+  const shopCondition = {
+    OR: [
+      { shop },
+      { shop: cleanShop },
+      { shop: `${cleanShop}.myshopify.com` },
+    ],
+  };
+
+  const offerType = offer.type;
+  const excludeNumericId = offer.numericId;
+  const cfg = safeParseJsonField(offer.configuration, {});
+
+  if (offerType === "PAIRED" || offerType === "BOGO") {
+    const prods = safeParseJsonField(offer.mainProducts, []);
+    const { hasConflict, conflictingProducts } = await checkMainProductConflicts({
+      products: Array.isArray(prods) ? prods : [],
+      shop,
+      admin,
+      offerType,
+      excludeNumericId,
+    });
+    if (hasConflict) {
+      const first = conflictingProducts[0];
+      const names = formatConflictNames(conflictingProducts);
+      return {
+        ok: false,
+        error: `Cannot activate: ${names} ${conflictingProducts.length === 1 ? "is" : "are"} already active in "${first.offerTitle}". Deactivate or edit that offer first.`,
+        conflictItems: conflictingProducts.map((c) => `"${c.title || `#${c.numericId}`}" (in offer: "${c.offerTitle}")`),
+        conflictUrl: first.editUrl || null,
+      };
+    }
+  } else if (offerType === "SELECTED") {
+    const prods = safeParseJsonField(offer.targetProducts, []);
+    const { hasConflict, conflictingProducts } = await checkMainProductConflicts({
+      products: Array.isArray(prods) ? prods : [],
+      shop,
+      admin,
+      offerType: "SELECTED",
+      excludeNumericId,
+    });
+    if (hasConflict) {
+      const first = conflictingProducts[0];
+      const names = formatConflictNames(conflictingProducts);
+      return {
+        ok: false,
+        error: `Cannot activate: ${names} ${conflictingProducts.length === 1 ? "is" : "are"} already active in "${first.offerTitle}". Deactivate or edit that offer first.`,
+        conflictItems: conflictingProducts.map((c) => `"${c.title || `#${c.numericId}`}" (in offer: "${c.offerTitle}")`),
+        conflictUrl: first.editUrl || null,
+      };
+    }
+  } else if (offerType === "VOLUME") {
+    const prods = offer.volumeProducts
+      ? safeParseJsonField(offer.volumeProducts, [])
+      : (cfg?.volumeProducts || []);
+    const { hasConflict, conflictingProducts } = await checkMainProductConflicts({
+      products: Array.isArray(prods) ? prods : [],
+      shop,
+      admin,
+      offerType: "VOLUME",
+      excludeNumericId,
+    });
+    if (hasConflict) {
+      const first = conflictingProducts[0];
+      const names = formatConflictNames(conflictingProducts);
+      return {
+        ok: false,
+        error: `Cannot activate: ${names} ${conflictingProducts.length === 1 ? "is" : "are"} already active in "${first.offerTitle}". Deactivate or edit that offer first.`,
+        conflictItems: conflictingProducts.map((c) => `"${c.title || `#${c.numericId}`}" (in offer: "${c.offerTitle}")`),
+        conflictUrl: first.editUrl || null,
+      };
+    }
+  } else if (offerType === "MIX_MATCH") {
+    const displayMode = cfg?.displayMode || "SPECIFIC_PRODUCTS";
+    if (displayMode === "ALL_ELIGIBLE") {
+      const eligProds = Array.isArray(cfg?.eligibleProducts) ? cfg.eligibleProducts : [];
+      const eligCols = Array.isArray(cfg?.eligibleCollections) ? cfg.eligibleCollections : [];
+      const prodCheck = await checkMainProductConflicts({
+        products: eligProds,
+        shop,
+        admin,
+        offerType: "MIX_MATCH",
+        excludeNumericId,
+      });
+      if (prodCheck.hasConflict) {
+        const first = prodCheck.conflictingProducts[0];
+        return {
+          ok: false,
+          error: "These selected items already have an active Mix & Match offer:",
+          conflictItems: prodCheck.conflictingProducts.map((c) => `"${c.title || `#${c.numericId}`}" (in offer: "${c.offerTitle}")`),
+          conflictUrl: first.editUrl || null,
+        };
+      }
+      const colCheck = await checkMixMatchCollectionConflicts({
+        collections: eligCols,
+        shop,
+        excludeNumericId,
+      });
+      if (colCheck.hasConflict) {
+        const first = colCheck.conflictingCollections[0];
+        return {
+          ok: false,
+          error: "These selected collections already have an active Mix & Match offer:",
+          conflictItems: colCheck.conflictingCollections.map((c) => `"${c.title}" (in offer: "${c.offerTitle}")`),
+          conflictUrl: first.editUrl || null,
+        };
+      }
+      const overlapCheck = await checkCollectionAnchorProductOverlaps({
+        collections: eligCols,
+        shop,
+        admin,
+        excludeNumericId,
+      });
+      if (overlapCheck.hasConflict) {
+        const first = overlapCheck.overlaps[0];
+        return {
+          ok: false,
+          error: `Cannot activate: Collection "${first.collectionTitle}" contains "${first.productTitle}", which is already active in "${first.offerTitle}".`,
+          conflictItems: overlapCheck.overlaps.map((o) => `"${o.productTitle}" in "${o.collectionTitle}" (offer: "${o.offerTitle}")`),
+          conflictUrl: first.editUrl || null,
+        };
+      }
+    } else {
+      const tProds = offer.targetProducts
+        ? safeParseJsonField(offer.targetProducts, [])
+        : (cfg?.targetProducts || []);
+      const prodCheck = await checkMainProductConflicts({
+        products: Array.isArray(tProds) ? tProds : [],
+        shop,
+        admin,
+        offerType: "MIX_MATCH",
+        excludeNumericId,
+      });
+      if (prodCheck.hasConflict) {
+        const first = prodCheck.conflictingProducts[0];
+        return {
+          ok: false,
+          error: "These selected items already have an active Mix & Match offer:",
+          conflictItems: prodCheck.conflictingProducts.map((c) => `"${c.title || `#${c.numericId}`}" (in offer: "${c.offerTitle}")`),
+          conflictUrl: first.editUrl || null,
+        };
+      }
+      const colOverlap = await checkAnchorProductCollectionOverlaps({
+        products: Array.isArray(tProds) ? tProds : [],
+        shop,
+        admin,
+        excludeNumericId,
+      });
+      if (colOverlap.hasConflict) {
+        const first = colOverlap.overlaps[0];
+        return {
+          ok: false,
+          error: `Cannot activate: "${first.productTitle}" belongs to collection "${first.collectionTitle}", which is already active in "${first.offerTitle}".`,
+        };
+      }
+    }
+  } else if (offerType === "CART_GOAL") {
+    const cgOffers = await prisma.offer.findMany({
+      where: {
+        ...shopCondition,
+        type: "CART_GOAL",
+        id: { not: offer.id },
+        status: { not: "EXPIRED" },
+      },
+      select: { id: true, title: true, status: true, startsAt: true, endsAt: true },
+    }).catch(() => []);
+
+    const activeOther = cgOffers.find((o) => {
+      const s = computeOfferStatus({ startsAt: o.startsAt, endsAt: o.endsAt, status: o.status });
+      return s === "ACTIVE" || s === "SCHEDULED";
+    });
+    if (activeOther) {
+      return {
+        ok: false,
+        error: `Cannot activate: Only 1 Cart Goal can be active at a time. "${activeOther.title}" is already active.`,
+      };
+    }
+  } else if (offerType === "PRODUCT_DISCOUNT") {
+    const pdCheck = await checkProductDiscountConflicts({
+      shop,
+      admin,
+      applyTo: cfg?.applyTo || "ALL",
+      products: cfg?.products || [],
+      collections: cfg?.collections || [],
+      excludedProductIds: cfg?.excludedProductIds || [],
+      excludeNumericId,
+    });
+    if (pdCheck.hasConflict) {
+      return { ok: false, error: pdCheck.error };
+    }
+  }
+
+  const updateData = { status: "ACTIVE" };
+  if (offer.endsAt) {
+    const endMs = offer.endsAt instanceof Date ? offer.endsAt.getTime() : new Date(offer.endsAt).getTime();
+    if (!Number.isNaN(endMs) && endMs <= Date.now()) {
+      updateData.endsAt = null;
+    }
+  }
+
+  return { ok: true, updateData };
+}
+

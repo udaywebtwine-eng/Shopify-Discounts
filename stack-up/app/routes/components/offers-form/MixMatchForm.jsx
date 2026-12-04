@@ -105,36 +105,45 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
   // Toast notifications for redirect actions
   useEffect(() => {
     if (!isEdit) return;
-    if (searchParams.get("deactivated") === "true") {
+    if (actionData?.success === "deactivated" || searchParams.get("deactivated") === "true") {
       shopify.toast.show("Offer deactivated successfully!");
       shopify.modal.hide("deactivate-offer-modal");
       const modal = document.getElementById("deactivate-offer-modal");
       if (modal?.hideOverlay) {
         modal.hideOverlay();
       }
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("deactivated");
-        return next;
-      }, { replace: true });
+      if (searchParams.has("deactivated")) {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("deactivated");
+          return next;
+        }, { replace: true });
+      }
     }
-    if (searchParams.get("activated") === "true") {
+    if (actionData?.success === "activated" || searchParams.get("activated") === "true") {
+      setHasEndDate(Boolean(offer?.hasEndDate));
+      setEndsAtDate(offer?.endsAtDate || "");
+      setEndsAtTime(offer?.endsAtTime || "23:59:59");
       shopify.toast.show("Offer activated successfully!");
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("activated");
-        return next;
-      }, { replace: true });
+      if (searchParams.has("activated")) {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("activated");
+          return next;
+        }, { replace: true });
+      }
     }
-    if (searchParams.get("saved") === "true") {
+    if (actionData?.success === "saved" || searchParams.get("saved") === "true") {
       shopify.toast.show("Mix & Match offer updated successfully!");
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("saved");
-        return next;
-      }, { replace: true });
+      if (searchParams.has("saved")) {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("saved");
+          return next;
+        }, { replace: true });
+      }
     }
-  }, [isEdit, searchParams, shopify, setSearchParams]);
+  }, [isEdit, actionData, searchParams, shopify, setSearchParams, offer]);
 
   // Initial State derived from loader offer
   const initialTiers = useMemo(() => {
@@ -268,7 +277,9 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
 
           if (conflictingItems.length > 0) {
             setConflictBanner({
-              message: `${conflictingItems.join(", ")} already has an active bundle offer. A product can only have one active bundle at a time. To use it here, please remove or deactivate it from the other offer first.`,
+              heading: "Item already targeted in an active offer",
+              message: "These selected products already have an active Mix & Match offer:",
+              items: conflictingItems,
               url: firstConflictLink,
             });
           } else {
@@ -426,7 +437,8 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
         if (conflictingItems.length > 0) {
           setConflictBanner({
             heading: "Product already has an active offer",
-            message: `${conflictingItems.join(", ")} already has an active bundle offer. A product can only have one active bundle at a time. To use it here, please remove or deactivate it from the other offer first.`,
+            message: "These selected products already have an active Mix & Match offer:",
+            items: conflictingItems,
             url: firstConflictLink,
           });
         } else {
@@ -504,7 +516,8 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
         const allItems = [...conflictingProducts, ...conflictingCols];
         setConflictBanner({
           heading: "Item already targeted in an active offer",
-          message: `${allItems.join(", ")} already has an active bundle offer with "All eligible product pages". A product or collection can only be targeted by one active offer at a time. Please remove or deactivate the other offer first.`,
+          message: "These selected items already have an active Mix & Match offer:",
+          items: allItems,
           url: firstConflictLink,
         });
       } else {
@@ -797,107 +810,107 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
 
       {isEdit && (
         <>
-      {/* Polaris Web Component More Actions Menu */}
-      <s-button
-        slot="secondary-actions"
-        commandFor="offer-actions"
-        loading={isActivating ? "true" : undefined}
-        disabled={isSubmitting ? "true" : undefined}
-      >
-        More actions
-      </s-button>
-
-      <s-menu id="offer-actions" accessibilityLabel="Offer actions">
-        {isDeactivatedOrExpired ? (
-          <s-button onClick={handleActivateOffer} loading={isActivating ? "true" : undefined} disabled={isSubmitting ? "true" : undefined}>
-            Activate
-          </s-button>
-        ) : (
+          {/* Polaris Web Component More Actions Menu */}
           <s-button
-            commandFor="deactivate-offer-modal"
-            command="--show"
+            slot="secondary-actions"
+            commandFor="offer-actions"
+            loading={isActivating ? "true" : undefined}
             disabled={isSubmitting ? "true" : undefined}
           >
-            Deactivate
+            More actions
           </s-button>
-        )}
 
-        <s-button
-          tone="critical"
-          commandFor="delete-offer-modal"
-          command="--show"
-          disabled={isSubmitting ? "true" : undefined}
-        >
-          Delete
-        </s-button>
-      </s-menu>
+          <s-menu id="offer-actions" accessibilityLabel="Offer actions">
+            {isDeactivatedOrExpired ? (
+              <s-button onClick={handleActivateOffer} loading={isActivating ? "true" : undefined} disabled={isSubmitting ? "true" : undefined}>
+                Activate
+              </s-button>
+            ) : (
+              <s-button
+                commandFor="deactivate-offer-modal"
+                command="--show"
+                disabled={isSubmitting ? "true" : undefined}
+              >
+                Deactivate
+              </s-button>
+            )}
 
-      {/* Deactivate Confirmation Modal */}
-      <s-modal id="deactivate-offer-modal" heading="Deactivate offer?">
-        <s-stack gap="base">
-          <s-paragraph>
-            Are you sure you want to deactivate <b>&ldquo;{title || offer.title}&rdquo;</b>? Customers will no longer receive this discount at checkout.
-          </s-paragraph>
-          {isDirty && (
-            <s-paragraph tone="caution">
-              Note: Any unsaved changes you made will be discarded.
-            </s-paragraph>
-          )}
-        </s-stack>
+            <s-button
+              tone="critical"
+              commandFor="delete-offer-modal"
+              command="--show"
+              disabled={isSubmitting ? "true" : undefined}
+            >
+              Delete
+            </s-button>
+          </s-menu>
 
-        <s-button
-          slot="primary-action"
-          variant="primary"
-          onClick={handleDeactivateOffer}
-          loading={isDeactivating ? "true" : undefined}
-          disabled={isSubmitting ? "true" : undefined}
-        >
-          Deactivate
-        </s-button>
-        <s-button
-          slot="secondary-actions"
-          variant="secondary"
-          commandFor="deactivate-offer-modal"
-          command="--hide"
-          disabled={isSubmitting ? "true" : undefined}
-        >
-          Cancel
-        </s-button>
-      </s-modal>
+          {/* Deactivate Confirmation Modal */}
+          <s-modal id="deactivate-offer-modal" heading="Deactivate offer?">
+            <s-stack gap="base">
+              <s-paragraph>
+                Are you sure you want to deactivate <b>&ldquo;{title || offer.title}&rdquo;</b>? Customers will no longer receive this discount at checkout.
+              </s-paragraph>
+              {isDirty && (
+                <s-paragraph tone="caution">
+                  Note: Any unsaved changes you made will be discarded.
+                </s-paragraph>
+              )}
+            </s-stack>
 
-      {/* Delete Confirmation Modal */}
-      <s-modal id="delete-offer-modal" heading="Delete offer?">
-        <s-stack gap="base">
-          <s-paragraph>
-            Are you sure you want to delete <b>&ldquo;{title || offer.title}&rdquo;</b>?
-          </s-paragraph>
-          <s-paragraph tone="critical">
-            This action cannot be undone.
-          </s-paragraph>
-        </s-stack>
+            <s-button
+              slot="primary-action"
+              variant="primary"
+              onClick={handleDeactivateOffer}
+              loading={isDeactivating ? "true" : undefined}
+              disabled={isSubmitting ? "true" : undefined}
+            >
+              Deactivate
+            </s-button>
+            <s-button
+              slot="secondary-actions"
+              variant="secondary"
+              commandFor="deactivate-offer-modal"
+              command="--hide"
+              disabled={isSubmitting ? "true" : undefined}
+            >
+              Cancel
+            </s-button>
+          </s-modal>
 
-        <s-button
-          slot="primary-action"
-          variant="primary"
-          tone="critical"
-          commandFor="delete-offer-modal"
-          command="--hide"
-          onClick={handleDeleteOffer}
-          loading={isDeleting ? "true" : undefined}
-          disabled={isSubmitting ? "true" : undefined}
-        >
-          Delete offer
-        </s-button>
-        <s-button
-          slot="secondary-actions"
-          variant="secondary"
-          commandFor="delete-offer-modal"
-          command="--hide"
-          disabled={isSubmitting ? "true" : undefined}
-        >
-          Cancel
-        </s-button>
-      </s-modal>
+          {/* Delete Confirmation Modal */}
+          <s-modal id="delete-offer-modal" heading="Delete offer?">
+            <s-stack gap="base">
+              <s-paragraph>
+                Are you sure you want to delete <b>&ldquo;{title || offer.title}&rdquo;</b>?
+              </s-paragraph>
+              <s-paragraph tone="critical">
+                This action cannot be undone.
+              </s-paragraph>
+            </s-stack>
+
+            <s-button
+              slot="primary-action"
+              variant="primary"
+              tone="critical"
+              commandFor="delete-offer-modal"
+              command="--hide"
+              onClick={handleDeleteOffer}
+              loading={isDeleting ? "true" : undefined}
+              disabled={isSubmitting ? "true" : undefined}
+            >
+              Delete offer
+            </s-button>
+            <s-button
+              slot="secondary-actions"
+              variant="secondary"
+              commandFor="delete-offer-modal"
+              command="--hide"
+              disabled={isSubmitting ? "true" : undefined}
+            >
+              Cancel
+            </s-button>
+          </s-modal>
         </>
       )}
 
@@ -937,8 +950,23 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
           )}
 
           {actionData?.error && (
-            <s-banner tone="critical" heading={isEdit ? "Could not update offer" : "Could not create offer"}>
+            <s-banner tone="critical" heading={isEdit ? "Could not activate or update offer" : "Could not create offer"}>
               <s-paragraph>{actionData.error}</s-paragraph>
+              {Array.isArray(actionData.conflictItems) && actionData.conflictItems.length > 0 && (
+                <ul style={{ margin: "6px 0 4px 18px", padding: 0, lineHeight: 1.5 }}>
+                  {actionData.conflictItems.slice(0, 5).map((itemText, idx) => (
+                    <li key={idx}>{itemText}</li>
+                  ))}
+                  {actionData.conflictItems.length > 5 && (
+                    <li>and {actionData.conflictItems.length - 5} more...</li>
+                  )}
+                </ul>
+              )}
+              {actionData.conflictUrl && (
+                <s-button slot="secondary-actions" href={actionData.conflictUrl}>
+                  View conflicting offer
+                </s-button>
+              )}
             </s-banner>
           )}
 
@@ -952,6 +980,16 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
               <s-paragraph>
                 {typeof conflictBanner === "object" ? conflictBanner.message : conflictBanner}
               </s-paragraph>
+              {typeof conflictBanner === "object" && Array.isArray(conflictBanner.items) && conflictBanner.items.length > 0 && (
+                <ul style={{ margin: "6px 0 4px 18px", padding: 0, lineHeight: 1.5 }}>
+                  {conflictBanner.items.slice(0, 5).map((itemText, idx) => (
+                    <li key={idx}>{itemText}</li>
+                  ))}
+                  {conflictBanner.items.length > 5 && (
+                    <li>and {conflictBanner.items.length - 5} more...</li>
+                  )}
+                </ul>
+              )}
               {typeof conflictBanner === "object" && conflictBanner.url && (
                 <s-button slot="secondary-actions" href={conflictBanner.url}>
                   View conflicting offer

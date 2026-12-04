@@ -16,7 +16,7 @@ import {
     getMainProductsFromOffer,
     toProductGid,
 } from "../utils/bundleMetafields.server";
-import { getActiveMainProductsMap, checkMainProductConflicts } from "../utils/productConflicts.server";
+import { getActiveMainProductsMap, checkMainProductConflicts, validateAndPrepareOfferActivation } from "../utils/productConflicts.server";
 import { syncRecentOrdersFromShopify } from "../utils/orders.server";
 import { checkThemeBlockStatus } from "../utils/themeBlockStatus.server";
 
@@ -398,7 +398,7 @@ export const action = async ({ request, params }) => {
                 ).catch(() => { });
             }
 
-            return redirect(`/app/offers/paired/edit/${numericId}?deactivated=true`);
+            return { success: "deactivated" };
         } catch (err) {
             console.error("-------------------> [EditAction] Error deactivating offer:", err);
             return { error: err instanceof Error ? err.message : "Failed to deactivate offer." };
@@ -408,9 +408,14 @@ export const action = async ({ request, params }) => {
     // Handle Activate
     if (intent === "activate") {
         try {
+            const existing = await prisma.offer.findFirst({ where: offerWhere });
+            const check = await validateAndPrepareOfferActivation({ shop, admin, offer: existing });
+            if (!check.ok) {
+                return { error: check.error };
+            }
             await prisma.offer.updateMany({
                 where: offerWhere,
-                data: { status: "ACTIVE" },
+                data: check.updateData,
             });
             await syncAllActiveOffersToShopMetafield(admin);
 
@@ -428,7 +433,7 @@ export const action = async ({ request, params }) => {
                 ).catch(() => { });
             }
 
-            return redirect(`/app/offers/paired/edit/${numericId}?activated=true`);
+            return { success: "activated" };
         } catch (err) {
             console.error("-------------------> [EditAction] Error activating offer:", err);
             return { error: err instanceof Error ? err.message : "Failed to activate offer." };
@@ -522,21 +527,24 @@ export const action = async ({ request, params }) => {
         return { error: "Please select at least one Sub / Add-on Product." };
     }
 
-    // Conflict Guard: Ensure main products are not already used in other active offers
-    const conflictCheck = await checkMainProductConflicts({
-        products: mainProducts,
-        shop: session?.shop,
-        offerType: "PAIRED",
-        excludeDiscountId: `gid://shopify/DiscountAutomaticNode/${numericId}`,
-        excludeNumericId: numericId,
-    });
-    if (conflictCheck.hasConflict) {
-        const names = conflictCheck.conflictingProducts
-            .map((cp) => `"${cp.title || cp.numericId}" (in offer: "${cp.offerTitle}")`)
-            .join(", ");
-        return {
-            error: `${names} already has an active bundle offer. To use it in this offer, please deactivate or remove it from the existing offer first.`,
-        };
+    // Conflict Guard: Ensure main products are not already used in other active offers (allow draft saves for EXPIRED/DEACTIVATED offers)
+    const currentOffer = await prisma.offer.findFirst({ where: offerWhere, select: { status: true } });
+    if (currentOffer?.status !== "EXPIRED" && currentOffer?.status !== "DEACTIVATED") {
+        const conflictCheck = await checkMainProductConflicts({
+            products: mainProducts,
+            shop: session?.shop,
+            offerType: "PAIRED",
+            excludeDiscountId: `gid://shopify/DiscountAutomaticNode/${numericId}`,
+            excludeNumericId: numericId,
+        });
+        if (conflictCheck.hasConflict) {
+            const names = conflictCheck.conflictingProducts
+                .map((cp) => `"${cp.title || cp.numericId}" (in offer: "${cp.offerTitle}")`)
+                .join(", ");
+            return {
+                error: `${names} already has an active bundle offer. To use it in this offer, please deactivate or remove it from the existing offer first.`,
+            };
+        }
     }
 
     if (!startsAtDate) {

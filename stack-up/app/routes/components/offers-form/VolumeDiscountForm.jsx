@@ -93,36 +93,45 @@ export default function VolumeDiscountForm({
 
   useEffect(() => {
     if (!isEdit) return;
-    if (searchParams.get("deactivated") === "true") {
+    if (actionData?.success === "deactivated" || searchParams.get("deactivated") === "true") {
       shopify.toast.show("Offer deactivated successfully!");
       shopify.modal.hide("deactivate-offer-modal");
       const modal = document.getElementById("deactivate-offer-modal");
       if (modal?.hideOverlay) {
         modal.hideOverlay();
       }
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("deactivated");
-        return next;
-      }, { replace: true });
+      if (searchParams.has("deactivated")) {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("deactivated");
+          return next;
+        }, { replace: true });
+      }
     }
-    if (searchParams.get("activated") === "true") {
+    if (actionData?.success === "activated" || searchParams.get("activated") === "true") {
+      setHasEndDate(Boolean(offer?.hasEndDate));
+      setEndsAtDate(offer?.endsAtDate || "");
+      setEndsAtTime(offer?.endsAtTime || "23:59:59");
       shopify.toast.show("Offer activated successfully!");
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("activated");
-        return next;
-      }, { replace: true });
+      if (searchParams.has("activated")) {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("activated");
+          return next;
+        }, { replace: true });
+      }
     }
-    if (searchParams.get("saved") === "true") {
+    if (actionData?.success === "saved" || searchParams.get("saved") === "true") {
       shopify.toast.show("Volume offer updated successfully!");
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("saved");
-        return next;
-      }, { replace: true });
+      if (searchParams.has("saved")) {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("saved");
+          return next;
+        }, { replace: true });
+      }
     }
-  }, [isEdit, searchParams, shopify, setSearchParams]);
+  }, [isEdit, actionData, searchParams, shopify, setSearchParams, offer]);
 
   const initialTiers = useMemo(() => {
     if (isEdit && offer?.tiers && offer.tiers.length > 0) {

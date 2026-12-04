@@ -18,6 +18,7 @@ import {
 import {
   getActiveProductDiscountConflicts,
   checkProductDiscountConflicts,
+  validateAndPrepareOfferActivation,
 } from "../utils/productConflicts.server";
 import ProductDiscountForm from "./components/offers-form/ProductDiscountForm";
 
@@ -145,24 +146,17 @@ export const action = async ({ request, params }) => {
 
   if (intent === "toggleStatus") {
     const nextStatus = existing.status === "ACTIVE" ? "DEACTIVATED" : "ACTIVE";
+    let updateData = { status: nextStatus };
     if (nextStatus === "ACTIVE") {
-      const existingCfg = getProductDiscountConfiguration(existing);
-      const conflictCheck = await checkProductDiscountConflicts({
-        shop,
-        admin,
-        applyTo: existingCfg.applyTo || "ALL",
-        products: existingCfg.products || [],
-        collections: existingCfg.collections || [],
-        excludedProductIds: existingCfg.excludedProductIds || [],
-        excludeNumericId: numericId,
-      });
-      if (conflictCheck.hasConflict) {
-        return { error: conflictCheck.error };
+      const check = await validateAndPrepareOfferActivation({ shop, admin, offer: existing });
+      if (!check.ok) {
+        return { error: check.error };
       }
+      updateData = check.updateData;
     }
     await prisma.offer.update({
       where: { id: existing.id },
-      data: { status: nextStatus },
+      data: updateData,
     });
     await syncAllActiveProductDiscountOffersToShopMetafield(admin);
     return { success: true, toggledStatus: nextStatus };

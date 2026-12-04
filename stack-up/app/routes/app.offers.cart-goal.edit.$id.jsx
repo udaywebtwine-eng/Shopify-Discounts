@@ -14,6 +14,7 @@ import {
 import { ensureMasterDiscounts } from "../utils/masterDiscount.server";
 import { syncAllActiveCartGoalOffersToShopMetafield, getCartGoalConfiguration } from "../utils/cartGoalMetafields.server";
 import { checkThemeBlockStatus } from "../utils/themeBlockStatus.server";
+import { validateAndPrepareOfferActivation } from "../utils/productConflicts.server";
 import CartGoalForm from "./components/offers-form/CartGoalForm";
 
 export const loader = async ({ request, params }) => {
@@ -167,7 +168,7 @@ export const action = async ({ request, params }) => {
         data: { status: "EXPIRED" },
       });
       await syncAllActiveCartGoalOffersToShopMetafield(admin);
-      return redirect(`/app/offers/cart-goal/edit/${idOrNumericId}?deactivated=true`);
+      return { success: "deactivated" };
     } catch (err) {
       console.error("[CartGoalEdit:DeactivateAction] Error:", err);
       return { error: err instanceof Error ? err.message : "Failed to deactivate offer." };
@@ -177,12 +178,16 @@ export const action = async ({ request, params }) => {
   // Handle Activate
   if (intent === "activate") {
     try {
+      const check = await validateAndPrepareOfferActivation({ shop, admin, offer: existingOffer });
+      if (!check.ok) {
+        return { error: check.error };
+      }
       await prisma.offer.update({
         where: { id: existingOffer.id },
-        data: { status: "ACTIVE" },
+        data: check.updateData,
       });
       await syncAllActiveCartGoalOffersToShopMetafield(admin);
-      return redirect(`/app/offers/cart-goal/edit/${idOrNumericId}?activated=true`);
+      return { success: "activated" };
     } catch (err) {
       console.error("[CartGoalEdit:ActivateAction] Error:", err);
       return { error: err instanceof Error ? err.message : "Failed to activate offer." };
@@ -302,7 +307,7 @@ export const action = async ({ request, params }) => {
       console.warn("[CartGoalEdit:Action] ensureMasterDiscounts non-blocking error:", e.message);
     });
 
-    return redirect(`/app/offers/cart-goal/edit/${idOrNumericId}?saved=true`);
+    return { success: "saved" };
   } catch (err) {
     console.error("[CartGoalEdit:Action] Error updating offer:", err);
     return { error: `Failed to update Cart Goal campaign: ${err.message}` };

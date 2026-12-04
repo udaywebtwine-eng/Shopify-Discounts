@@ -177,37 +177,46 @@ export default function CartGoalForm({
   // Toast notifications & modal cleanup based on query params
   useEffect(() => {
     if (!isEdit) return;
-    if (searchParams.get("deactivated") === "true") {
+    if (actionData?.success === "deactivated" || searchParams.get("deactivated") === "true") {
       shopify.toast.show("Offer deactivated successfully!");
       shopify.modal.hide("deactivate-offer-modal");
       const modal = document.getElementById("deactivate-offer-modal");
       if (modal?.hideOverlay) {
         modal.hideOverlay();
       }
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("deactivated");
-        return next;
-      }, { replace: true });
+      if (searchParams.has("deactivated")) {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("deactivated");
+          return next;
+        }, { replace: true });
+      }
     }
-    if (searchParams.get("activated") === "true") {
+    if (actionData?.success === "activated" || searchParams.get("activated") === "true") {
+      setHasEndDate(Boolean(offer?.hasEndDate));
+      setEndsAtDate(offer?.endsAtDate || "");
+      setEndsAtTime(offer?.endsAtTime || "23:59:59");
       shopify.toast.show("Offer activated successfully!");
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("activated");
-        return next;
-      }, { replace: true });
+      if (searchParams.has("activated")) {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("activated");
+          return next;
+        }, { replace: true });
+      }
     }
-    if (searchParams.get("saved") === "true") {
+    if (actionData?.success === "saved" || searchParams.get("saved") === "true") {
       shopify.toast.show("Cart Goal offer updated successfully!");
       shopify.saveBar?.hide(isEdit ? "edit-cart-goal-save-bar" : "create-cart-goal-save-bar");
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("saved");
-        return next;
-      }, { replace: true });
+      if (searchParams.has("saved")) {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("saved");
+          return next;
+        }, { replace: true });
+      }
     }
-  }, [isEdit, searchParams, setSearchParams, shopify]);
+  }, [isEdit, actionData, searchParams, setSearchParams, shopify, offer]);
 
   // Active Tier helper
   const currentTier = tiers[activeTierTab] || tiers[0];

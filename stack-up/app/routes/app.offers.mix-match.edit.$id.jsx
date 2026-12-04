@@ -26,6 +26,7 @@ import {
   checkMixMatchCollectionConflicts,
   checkAnchorProductCollectionOverlaps,
   checkCollectionAnchorProductOverlaps,
+  validateAndPrepareOfferActivation,
 } from "../utils/productConflicts.server";
 import { checkThemeBlockStatus } from "../utils/themeBlockStatus.server";
 import { syncRecentOrdersFromShopify } from "../utils/orders.server";
@@ -277,7 +278,7 @@ export const action = async ({ request, params }) => {
         return { error: `Offer deactivated in database, but Shopify sync failed: ${syncRes.error}` };
       }
 
-      return redirect(`/app/offers/mix-match/edit/${numericId}?deactivated=true`);
+      return { success: "deactivated" };
     } catch (err) {
       console.error("[MixMatchEdit:Action] Error deactivating offer:", err);
       return { error: err instanceof Error ? err.message : "Failed to deactivate offer." };
@@ -287,16 +288,24 @@ export const action = async ({ request, params }) => {
   // Handle Activate
   if (intent === "activate") {
     try {
+      const check = await validateAndPrepareOfferActivation({ shop, admin, offer: existingOffer });
+      if (!check.ok) {
+        return {
+          error: check.error,
+          conflictItems: check.conflictItems || [],
+          conflictUrl: check.conflictUrl || null,
+        };
+      }
       await prisma.offer.updateMany({
         where: offerWhere,
-        data: { status: "ACTIVE" },
+        data: check.updateData,
       });
       const syncRes = await syncAllActiveMixMatchOffersToShopMetafield(admin);
       if (!syncRes.success) {
         return { error: `Offer activated in database, but Shopify sync failed: ${syncRes.error}` };
       }
 
-      return redirect(`/app/offers/mix-match/edit/${numericId}?activated=true`);
+      return { success: "activated" };
     } catch (err) {
       console.error("[MixMatchEdit:Action] Error activating offer:", err);
       return { error: err instanceof Error ? err.message : "Failed to activate offer." };
@@ -631,7 +640,7 @@ export const action = async ({ request, params }) => {
       return { error: `Offer updated in database, but Shopify metafield sync failed: ${syncRes.error}. Please re-save to sync.` };
     }
 
-    return redirect(`/app/offers/mix-match/edit/${numericId}?saved=true`);
+    return { success: "saved" };
   } catch (err) {
     console.error("[MixMatchEdit:Action] Error saving offer:", err);
     return { error: err instanceof Error ? err.message : "Failed to update Mix & Match offer." };

@@ -795,30 +795,37 @@ function EditSelectedProductOffer(props) {
     const [searchParams, setSearchParams] = useSearchParams();
     const shopify = useAppBridge();
 
-    // Handle toast notifications & modal hides based on query params
+    // Handle toast notifications & modal hides based on actionData or query params
     useEffect(() => {
-        if (searchParams.get("deactivated") === "true") {
+        if (actionData?.success === "deactivated" || searchParams.get("deactivated") === "true") {
             shopify.toast.show("Offer deactivated successfully!");
             shopify.modal.hide("deactivate-offer-modal");
             const modal = document.getElementById("deactivate-offer-modal");
             if (modal?.hideOverlay) {
                 modal.hideOverlay();
             }
-            setSearchParams((prev) => {
-                const next = new URLSearchParams(prev);
-                next.delete("deactivated");
-                return next;
-            }, { replace: true });
+            if (searchParams.has("deactivated")) {
+                setSearchParams((prev) => {
+                    const next = new URLSearchParams(prev);
+                    next.delete("deactivated");
+                    return next;
+                }, { replace: true });
+            }
         }
-        if (searchParams.get("activated") === "true") {
+        if (actionData?.success === "activated" || searchParams.get("activated") === "true") {
+            setHasEndDate(Boolean(data.hasEndDate));
+            setEndsAtDate(data.endsAtDate || data.endsAt || "");
+            setEndsAtTime(data.endsAtTime || "23:59:59");
             shopify.toast.show("Offer activated successfully!");
-            setSearchParams((prev) => {
-                const next = new URLSearchParams(prev);
-                next.delete("activated");
-                return next;
-            }, { replace: true });
+            if (searchParams.has("activated")) {
+                setSearchParams((prev) => {
+                    const next = new URLSearchParams(prev);
+                    next.delete("activated");
+                    return next;
+                }, { replace: true });
+            }
         }
-    }, [searchParams, shopify, setSearchParams]);
+    }, [actionData, searchParams, shopify, setSearchParams, data]);
 
     const [title, setTitle] = useState(data.title);
     const [widgetTitle, setWidgetTitle] = useState(data.widgetTitle || "");
@@ -968,6 +975,8 @@ function EditSelectedProductOffer(props) {
                 const validSelected = [];
                 let firstConflictLink = null;
 
+                const isExpiredOffer = data.computedStatus === "EXPIRED" || data.status === "EXPIRED" || data.status === "DEACTIVATED";
+
                 selected.forEach((p) => {
                     const numId = String(p.id).split("/").pop();
                     if (usedIdMap.has(numId)) {
@@ -975,6 +984,9 @@ function EditSelectedProductOffer(props) {
                         conflictingItems.push(`"${p.title}" (in offer: "${conflict.offerTitle}")`);
                         if (!firstConflictLink && conflict.editUrl) {
                             firstConflictLink = conflict.editUrl;
+                        }
+                        if (isExpiredOffer) {
+                            validSelected.push(p);
                         }
                     } else {
                         validSelected.push(p);
