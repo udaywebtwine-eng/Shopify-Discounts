@@ -1258,8 +1258,8 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
    Responsive & Drawer Specific Layout (Fits cleanly in 320px-360px drawers)
    ========================================================================== */
 .stackup-cart-goal-in-drawer {
-  margin: 8px 0 14px 0;
-  width: 100%;
+  margin: 10px;
+  width: 95%;
   box-sizing: border-box;
 }
 

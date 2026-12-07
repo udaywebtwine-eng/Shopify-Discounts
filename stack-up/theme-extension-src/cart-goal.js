@@ -28,6 +28,8 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
     coordinator?.setInternalFetch?.(active);
   }
   let lastCartGoalSyncTime = 0;
+  let lastRenderedCartGoalOffer = null;
+  let lastDrawerWidgetEl = null;
 
   function escapeHtml(str) {
     if (str == null) return '';
@@ -130,12 +132,17 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
 
   const CART_DRAWER_SELECTORS = [
     'cart-drawer .drawer__inner',
+    'cart-drawer-component .cart-drawer__inner',
+    '.cart-drawer__dialog .cart-drawer__inner',
     'cart-drawer .cart-drawer__content',
     'cart-drawer .cart-drawer__body',
     'cart-drawer [class*="inner"]',
     'cart-drawer',
+    'cart-drawer-component',
     '#CartDrawer .drawer__inner',
     '#CartDrawer',
+    '.cart-drawer__inner',
+    '.cart-drawer__dialog',
     '.drawer__inner',
     '.cart-drawer__content',
     '.cart-drawer__body',
@@ -206,7 +213,7 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
       return null;
     }
 
-    let widget = document.getElementById('stackup-cart-goal-bar-drawer');
+    let widget = document.getElementById('stackup-cart-goal-bar-drawer') || lastDrawerWidgetEl;
 
     const customSelector = (customSettings?.display?.customDrawerSelector || '').trim();
     const selectors = customSelector ? [customSelector, ...CART_DRAWER_SELECTORS] : CART_DRAWER_SELECTORS;
@@ -223,15 +230,15 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
 
     if (!drawer) return null;
 
-    const drawerInner = drawer.classList.contains('drawer__inner')
+    const drawerInner = drawer.matches('.drawer__inner, .cart-drawer__inner, .cart-drawer__content, .cart-drawer__body')
       ? drawer
-      : (drawer.querySelector('.drawer__inner') || drawer);
+      : (drawer.querySelector('.drawer__inner, .cart-drawer__inner, .cart-drawer__content, .cart-drawer__body, .cart-drawer__dialog') || drawer);
 
     const drawerHeader = drawerInner.querySelector('.drawer__header, .cart-drawer__header, .drawer-header, header.drawer__header') ||
       document.querySelector('cart-drawer .drawer__header, #CartDrawer .drawer__header, .drawer__header');
 
-    const drawerItems = drawerInner.querySelector('cart-drawer-items, .cart-drawer__items, .cart__items, form[action^="/cart"], .drawer__contents') ||
-      document.querySelector('cart-drawer cart-drawer-items, #CartDrawer cart-drawer-items');
+    const drawerItems = drawerInner.querySelector('cart-drawer-items, cart-items-component, .cart-drawer__items, .cart__items, form[action^="/cart"], .drawer__contents') ||
+      document.querySelector('cart-drawer cart-drawer-items, cart-drawer-component cart-items-component, #CartDrawer cart-drawer-items');
 
     if (!widget) {
       const existingInDrawer = drawer.querySelector('.stackup-cart-goal-wrapper');
@@ -242,6 +249,10 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
         widget.classList.add('stackup-cart-goal-in-drawer');
       }
     }
+    if (checkIsAppEnabled()) {
+      widget.classList.add('stackup-visible');
+    }
+    lastDrawerWidgetEl = widget;
 
     if (drawerHeader) {
       if (drawerHeader.nextElementSibling !== widget) {
@@ -297,6 +308,7 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
     if (!offers || offers.length === 0) return;
 
     const offer = offers[0];
+    lastRenderedCartGoalOffer = offer;
     const tiers = Array.isArray(offer.tiers) ? offer.tiers : [];
     if (tiers.length === 0) return;
 
@@ -873,7 +885,7 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
                 getStackUpTracker().trackCartClick({ offerId, scope: 'session' });
               }
 
-              isStackUpInternalFetch = true;
+              setInternalFetch(true);
               const res = await fetch(`${rootUrl}cart/add.js`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -890,7 +902,7 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
             } catch (err) {
               console.error('Error adding cart goal item:', err);
             } finally {
-              isStackUpInternalFetch = false;
+              setInternalFetch(false);
               if (!isCartPage()) {
                 btn.innerHTML = origHtml;
                 btn.disabled = false;
@@ -936,12 +948,12 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
           }
 
           const sectionsQuery = Array.from(sectionsToFetch).join(',');
-          isStackUpInternalFetch = true;
+          setInternalFetch(true);
           let res;
           try {
             res = await fetch(`${rootUrl}cart?sections=${encodeURIComponent(sectionsQuery)}`);
           } finally {
-            isStackUpInternalFetch = false;
+            setInternalFetch(false);
           }
           if (res.ok) {
             const sectionsData = await res.json();
@@ -1123,14 +1135,15 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
   function queueCartGoalSync(delay = 150) {
     if (isCartGoalUpdating) return;
     const now = Date.now();
-    if (now - lastCartGoalSyncTime < 600) {
-      return;
-    }
+    const drawerMissing = !isCartPage() && !document.getElementById('stackup-cart-goal-bar-drawer');
+    const waitMs = drawerMissing
+      ? Math.max(20, Math.min(delay, 80))
+      : Math.max(delay, now - lastCartGoalSyncTime < 250 ? 250 - (now - lastCartGoalSyncTime) : delay);
     if (cartGoalSyncTimeout) clearTimeout(cartGoalSyncTimeout);
     cartGoalSyncTimeout = setTimeout(() => {
       lastCartGoalSyncTime = Date.now();
       updateCartGoalUI();
-    }, delay);
+    }, waitMs);
   }
 
   function initStackUpCartGoal() {
@@ -1177,10 +1190,49 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
 
       // 4. Listen to user clicking cart drawer trigger buttons or links
       document.addEventListener('click', (e) => {
-        if (e.target && e.target.closest && e.target.closest('a[href*="/cart"], cart-drawer, #CartDrawer, [aria-controls*="CartDrawer"], [data-cart-drawer-trigger], .header__icon--cart')) {
+        if (e.target && e.target.closest && e.target.closest('a[href*="/cart"], cart-drawer, cart-drawer-component, #CartDrawer, [aria-controls*="CartDrawer"], [data-cart-drawer-trigger], .header__icon--cart')) {
           if (typeof queueCartGoalSync === 'function') queueCartGoalSync(250);
         }
       }, true);
+    }
+
+    // 5. Watch for theme Section Rendering swaps that wipe `#stackup-cart-goal-bar-drawer`
+    if (!window._stackupCartGoalDrawerObserverAttached && typeof MutationObserver !== 'undefined') {
+      window._stackupCartGoalDrawerObserverAttached = true;
+      let drawerSyncTimer = null;
+      const drawerMatchSelector = 'cart-drawer, cart-drawer-component, #CartDrawer, .cart-drawer, .cart-drawer__dialog, .drawer__inner';
+      const obsTarget = document.body || document.documentElement;
+      if (obsTarget) {
+        const obs = new MutationObserver((mutations) => {
+          if (isCartPage()) return;
+          const touchesDrawer = mutations.some((m) => {
+            if (m.target?.closest?.('.stackup-cart-goal-wrapper')) return false;
+            if (m.target?.closest?.(drawerMatchSelector)) return true;
+            for (const n of m.addedNodes) {
+              if (n.nodeType === 1 && (n.matches?.(drawerMatchSelector) || n.querySelector?.(drawerMatchSelector))) {
+                return true;
+              }
+            }
+            return false;
+          });
+          if (!touchesDrawer) return;
+          // Synchronously re-attach cached drawer widget immediately so there is zero hide/flicker frame
+          if (!document.getElementById('stackup-cart-goal-bar-drawer')) {
+            const activeOffer = lastRenderedCartGoalOffer || getCartGoalOffers()?.[0];
+            if (activeOffer) {
+              ensureCartGoalInDrawer(activeOffer);
+            }
+          }
+          if (isCartGoalUpdating) return;
+          if (!document.getElementById('stackup-cart-goal-bar-drawer') || mutations.some((m) => m.addedNodes.length > 0)) {
+            if (drawerSyncTimer) clearTimeout(drawerSyncTimer);
+            drawerSyncTimer = setTimeout(() => {
+              if (typeof queueCartGoalSync === 'function') queueCartGoalSync(40);
+            }, 40);
+          }
+        });
+        obs.observe(obsTarget, { childList: true, subtree: true });
+      }
     }
   }
 

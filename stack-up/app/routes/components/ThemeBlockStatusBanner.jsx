@@ -16,26 +16,22 @@ export default function ThemeBlockStatusBanner({
 
   return (
     <s-banner
-      tone="warning"
+      tone="info"
       heading={`Add the "${blockName}" block to your theme`}
     >
-      <s-stack gap="small-200">
-        <s-paragraph>
-          To display this {description} on your storefront, please add the app block to your theme in the Theme Editor (under <strong>Template → Add block → Apps → {blockName}</strong>).
-        </s-paragraph>
-        {deepLinkUrl && (
-          <s-stack direction="inline" gap="small-200">
-            <s-button
-              variant="primary"
-              href={deepLinkUrl}
-              target="_blank"
-              icon="external"
-            >
-              Add Block in Theme Editor
-            </s-button>
-          </s-stack>
-        )}
-      </s-stack>
+      <s-paragraph>
+        To display this {description} on your storefront, please add the app block to your theme in the Theme Editor (under <strong>Template → Add block → Apps → {blockName}</strong>).
+      </s-paragraph>
+      {deepLinkUrl && (
+        <s-button
+          slot="secondary-actions"
+          href={deepLinkUrl}
+          target="_blank"
+          icon="external"
+        >
+          Add Block in Theme Editor
+        </s-button>
+      )}
     </s-banner>
   );
 }

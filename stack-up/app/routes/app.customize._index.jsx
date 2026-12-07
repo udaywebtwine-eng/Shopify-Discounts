@@ -1,301 +1,420 @@
 import { useState } from "react";
-import { useLoaderData, useNavigate, useNavigation } from "react-router";
+import {
+  useLoaderData,
+  useNavigate,
+  useNavigation,
+} from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { syncAppStatusMetafield } from "../utils/appStatus.server";
 
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
+
   const shopName = session.shop.replace(".myshopify.com", "");
 
   // eslint-disable-next-line no-undef
   const clientId = process.env.SHOPIFY_API_KEY || "";
 
-  // 1. Check accurate theme app embed status and active theme ID
   let isAppEmbedEnabled = false;
   let activeThemeId = null;
 
   try {
-    const statusResult = await syncAppStatusMetafield(admin);
-    isAppEmbedEnabled = Boolean(statusResult?.isAppEmbedEnabled);
-    activeThemeId = statusResult?.numericThemeId || null;
-  } catch (err) {
-    console.error("[Customization] Error checking app embed status:", err);
+    const status = await syncAppStatusMetafield(admin);
+
+    isAppEmbedEnabled = Boolean(status?.isAppEmbedEnabled);
+    activeThemeId = status?.numericThemeId || null;
+  } catch (error) {
+    console.error("[Customization] App embed status error:", error);
   }
 
-  // 2. Count active offers per type
-  let counts = { paired: 0, selected: 0, volume: 0, bogo: 0, cartGoal: 0, mixMatch: 0, productDiscount: 0, total: 0 };
+  let counts = {
+    paired: 0,
+    selected: 0,
+    volume: 0,
+    bogo: 0,
+    cartGoal: 0,
+    mixMatch: 0,
+    productDiscount: 0,
+    total: 0,
+  };
+
   try {
-    const [pairedCount, selectedCount, volumeCount, bogoCount, cartGoalCount, mixMatchCount, productDiscountCount] = await Promise.all([
-      db.offer.count({ where: { shop: session.shop, type: "PAIRED", status: "ACTIVE" } }),
-      db.offer.count({ where: { shop: session.shop, type: "SELECTED", status: "ACTIVE" } }),
-      db.offer.count({ where: { shop: session.shop, type: "VOLUME", status: "ACTIVE" } }),
-      db.offer.count({ where: { shop: session.shop, type: "BOGO", status: "ACTIVE" } }),
-      db.offer.count({ where: { shop: session.shop, type: "CART_GOAL", status: "ACTIVE" } }),
-      db.offer.count({ where: { shop: session.shop, type: "MIX_MATCH", status: "ACTIVE" } }),
-      db.offer.count({ where: { shop: session.shop, type: "PRODUCT_DISCOUNT", status: "ACTIVE" } }),
-    ]);
+    const types = [
+      ["paired", "PAIRED"],
+      ["selected", "SELECTED"],
+      ["volume", "VOLUME"],
+      ["bogo", "BOGO"],
+      ["cartGoal", "CART_GOAL"],
+      ["mixMatch", "MIX_MATCH"],
+      ["productDiscount", "PRODUCT_DISCOUNT"],
+    ];
+
+    const results = await Promise.all(
+      types.map(([, type]) =>
+        db.offer.count({
+          where: {
+            shop: session.shop,
+            type,
+            status: "ACTIVE",
+          },
+        }),
+      ),
+    );
 
     counts = {
-      paired: pairedCount,
-      selected: selectedCount,
-      volume: volumeCount,
-      bogo: bogoCount,
-      cartGoal: cartGoalCount,
-      mixMatch: mixMatchCount,
-      productDiscount: productDiscountCount,
-      total: pairedCount + selectedCount + volumeCount + bogoCount + cartGoalCount + mixMatchCount + productDiscountCount,
+      ...Object.fromEntries(
+        types.map(([key], index) => [key, results[index]]),
+      ),
+      total: results.reduce((total, count) => total + count, 0),
     };
-  } catch (dbErr) {
-    console.error("[Customization] DB count error:", dbErr);
+  } catch (error) {
+    console.error("[Customization] Offer count error:", error);
   }
 
   return {
     shopName,
-    activeThemeId,
     clientId,
+    activeThemeId,
     isAppEmbedEnabled,
     counts,
   };
 };
 
 export default function Customization() {
-  const { shopName, activeThemeId, clientId, isAppEmbedEnabled, counts } = useLoaderData();
+  const {
+    shopName,
+    clientId,
+    activeThemeId,
+    isAppEmbedEnabled,
+    counts,
+  } = useLoaderData();
+
   const navigate = useNavigate();
   const navigation = useNavigation();
 
-  const [navigatingId, setNavigatingId] = useState(null);
+  const [activeFilter, setActiveFilter] = useState("all");
 
-  const isNavigating = navigation.state === "loading";
+  const themeEditorUrl =
+    activeThemeId && clientId
+      ? `https://${shopName}.myshopify.com/admin/themes/${activeThemeId}/editor?context=apps&activateAppId=${clientId}/app-embed`
+      : `https://${shopName}.myshopify.com/admin/themes/current/editor`;
 
-  const themeEditorUrl = activeThemeId && clientId
-    ? `https://${shopName}.myshopify.com/admin/themes/${activeThemeId}/editor?context=apps&activateAppId=${clientId}/app-embed`
-    : `https://${shopName}.myshopify.com/admin/themes/current/editor`;
-
-  const widgetItems = [
+  const items = [
     {
       id: "paired",
-      filterCategory: "paired",
+      icon: "discount",
       title: "Frequently Bought",
-      badgeLabel: "Frequently Bought",
-      badgeTone: "info",
-      description: "Customize bundle widget layout, heading text, bundle discount badges, and 'Add Both to Cart' button styling.",
+      description:
+        "Personalize bundle headings, product cards, discount badges, and the Add Both to Cart button.",
       image: "/img1.png",
-      alt: "Frequently Bought Together Widget Preview",
+      alt: "Frequently bought together widget preview",
       activeOffers: counts.paired,
       customizeUrl: "/app/customize/paired",
     },
     {
       id: "selected",
-      filterCategory: "selected",
+      icon: "product-add",
       title: "Product Add-ons",
-      badgeLabel: "Product Add-ons",
-      badgeTone: "caution",
-      description: "Customize add-on product recommendation checkboxes, upgrade discount pills, and dynamic subtotal calculations.",
+      description:
+        "Style add-on checkboxes, upgrade discounts, borders, and live subtotals to match your storefront.",
       image: "/img2.png",
-      alt: "Product Add-ons Widget Preview",
+      alt: "Product add-ons widget preview",
       activeOffers: counts.selected,
       customizeUrl: "/app/customize/selected",
     },
     {
       id: "volume",
-      filterCategory: "volume",
       title: "Volume Discount",
-      badgeLabel: "Volume Discount",
-      badgeTone: "success",
-      description: "Customize tiered pricing tables, 'Most Popular' / 'Best Value' badges, quantity selectors, and instant cart discounts.",
+      icon: "cart-discount",
+      description:
+        "Customize quantity tiers, selection borders, table colors, and Most Popular or Best Value badges.",
       image: "/img3.png",
-      alt: "Volume Discount Preview",
+      alt: "Volume discount widget preview",
       activeOffers: counts.volume,
       customizeUrl: "/app/customize/volume",
     },
     {
       id: "bogo",
-      filterCategory: "bogo",
       title: "BOGO & Buy X Get Y",
-      badgeLabel: "BOGO & Buy X Get Y",
-      badgeTone: "magic",
-      description: "Customize Buy X Get Y promotional cards, free gift reward badges, equal or lesser value notice, and single CTA button.",
+      icon: "gift-card",
+      description:
+        "Make promotional cards, free gift badges, reward messages, and action buttons feel like your brand.",
       image: "/img4.png",
-      alt: "Automatic BOGO & Buy X Get Y Preview",
+      alt: "BOGO and Buy X Get Y widget preview",
       activeOffers: counts.bogo,
       customizeUrl: "/app/customize/bogo",
     },
     {
       id: "cart-goal",
-      filterCategory: "cart-goal",
       title: "Cart Goal",
-      badgeLabel: "Cart Goal",
-      badgeTone: "warning",
-      description: "Customize animated progress bar colors, milestone marker icons, motivational copy templates, and cart drawer placement.",
+      icon: "cart-sale",
+      description:
+        "Design your cart progress bar with custom colors, milestone icons, and motivational messages.",
       image: "/img5.png",
-      alt: "Cart Goal Progress Bar Preview",
+      alt: "Cart goal progress bar preview",
       activeOffers: counts.cartGoal,
       customizeUrl: "/app/customize/cart-goal",
     },
     {
       id: "mix-match",
-      filterCategory: "mix-match",
       title: "Mix & Match",
-      badgeLabel: "Mix & Match",
-      badgeTone: "magic",
-      description: "Customize box slots, tier badge, interactive progress bar colors, product card selectors, and 'Add Box to Cart' button styling.",
+      icon: "metaobject-list",
+      description:
+        "Personalize bundle slots, tier badges, progress indicators, product cards, and the Add Box to Cart button.",
       image: "/img6.png",
-      alt: "Mix & Match Bundle Preview",
+      alt: "Mix and match bundle widget preview",
       activeOffers: counts.mixMatch,
       customizeUrl: "/app/customize/mix-match",
     },
     {
       id: "product-discount",
-      filterCategory: "product-discount",
+      icon: "order",
       title: "Product Discount",
-      badgeLabel: "Product Discount",
-      badgeTone: "info",
-      description: "Customize the storefront flash sale announcement bar, countdown timer, and product page sale badge & strikethrough pricing.",
+      description:
+        "Style sale announcements, countdown timers, promotional pricing, and product page discount badges.",
       image: "/img3.png",
-      alt: "Product Discount Preview",
+      alt: "Product discount widget preview",
       activeOffers: counts.productDiscount,
       customizeUrl: "/app/customize/product-discount",
     },
   ];
 
-  const handleCustomizeClick = (item) => {
-    setNavigatingId(item.id);
-    navigate(item.customizeUrl);
-  };
+  const filtered =
+    activeFilter === "all"
+      ? items
+      : items.filter((item) => item.id === activeFilter);
 
   return (
-    <s-page heading="Customization">
-      {/* App Embed Alert (only shown if embed is NOT enabled) */}
-      {!isAppEmbedEnabled && (
-        <s-box paddingBlockEnd="base">
-          <s-banner heading="Theme App Embed Required" tone="warning">
-            <s-paragraph>
-              To ensure your customized widgets and live discount calculations render seamlessly on your product pages, activate the StackUp App Embed in your theme.
-            </s-paragraph>
-            <s-button
-              slot="secondary-actions"
-              href={themeEditorUrl}
-              target="_blank"
-            >
-              Activate in Theme Editor
-            </s-button>
+    <s-page heading="Customization" >
+      <s-button
+        slot="secondary-actions"
+        href={themeEditorUrl}
+        target="_blank"
+      >
+        Open theme editor
+      </s-button>
+
+      <s-stack >
+        {!isAppEmbedEnabled && (
+          <s-banner
+            heading="Activate your storefront widgets"
+            tone="warning"
+          >
+            <s-stack gap="base">
+              <s-paragraph>
+                Enable the StackUp app embed in your theme to display
+                your widgets.
+              </s-paragraph>
+
+              <s-button href={themeEditorUrl} target="_blank">
+                Activate app embed
+              </s-button>
+            </s-stack>
           </s-banner>
-        </s-box>
-      )}
+        )}
 
-      {/* Title and Description */}
-      <s-box paddingBlockEnd="base">
-        <s-stack gap="small-500">
-          <s-heading>Customize Storefront Widgets</s-heading>
-          <s-paragraph color="subdued">
-            Personalize the colors, text, badges, and button styling for each StackUp widget to match your store’s theme.
-          </s-paragraph>
-        </s-stack>
-      </s-box>
-
-      {/* Polaris Web Component Grid for Widget Customization Cards */}
-      <s-grid gridTemplateColumns="repeat(auto-fit, minmax(250px, 1fr))" gap="base">
-        {widgetItems.map((item) => {
-          const isThisLoading = navigatingId === item.id || (isNavigating && navigatingId === item.id);
-          const isAnyDisabled = Boolean(navigatingId) || isNavigating;
-
-          return (
-            <s-box
-              key={item.id}
-              background="surface"
-              border="base"
-              borderRadius="base"
-              padding="base"
+        {/* Introduction */}
+        <s-section>
+          <s-query-container>
+            <s-stack
+              direction="inline"
+              justifyContent="space-between"
+              alignItems="center"
+              gap="large"
             >
-              <s-stack gap="base" justifyContent="space-between">
-                <s-stack gap="base">
-                  {/* Visual Preview Banner */}
-                  <s-box
-                    borderRadius="base"
-                    overflow="hidden"
-                    border="base"
-                    background="subdued"
-                  >
-                    <s-image
-                      src={item.image}
-                      alt={item.alt}
-                      aspectRatio="16/9"
-                      objectFit="contain"
-                      inlineSize="fill"
-                    />
-                  </s-box>
+              <s-stack direction="inline" alignItems="center" gap="base">
+                <s-box
+                  padding="base"
+                  background="subdued"
+                  borderRadius="large"
+                >
+                  <s-icon type="paint-brush-flat" size="base" />
+                </s-box>
 
-                  {/* Badge, Title & Description */}
-                  <s-stack gap="small">
-                    <s-stack direction="inline" justifyContent="space-between" alignItems="center">
-                      <s-heading size="medium">{item.title}</s-heading>
-                      {item.id === "mix-match" || item.id === "bogo" || item.id === "product-discount" || item.id === "volume" ? (
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            padding: "2px 8px",
-                            borderRadius: "8px",
-                            fontSize: "12px",
-                            fontWeight: 500,
-                            lineHeight: "16px",
-                            whiteSpace: "nowrap",
-                            backgroundColor:
-                              item.id === "mix-match"
-                                ? "#a7f3d0"
-                                : item.id === "product-discount"
-                                  ? "#e0e7ff"
-                                  : item.id === "volume"
-                                    ? "#fde5b8"
-                                    : "#e4c7ff",
-                            color:
-                              item.id === "mix-match"
-                                ? "#065f46"
-                                : item.id === "product-discount"
-                                  ? "#3730a3"
-                                  : item.id === "volume"
-                                    ? "#78350f"
-                                    : "#3b0764",
-                          }}
-                        >
-                          {item.badgeLabel}
-                        </span>
-                      ) : (
-                        <s-badge tone={item.badgeTone}>{item.badgeLabel}</s-badge>
-                      )}
-                    </s-stack>
-                    <s-text tone="subdued">{item.description}</s-text>
-                  </s-stack>
-                </s-stack>
+                <s-stack>
+                  <s-heading>
+                    Make every offer feel like your brand
+                  </s-heading>
 
-                {/* Status and Action Buttons */}
-                <s-stack gap="small">
-                  <s-divider />
-                  <s-stack direction="inline" justifyContent="space-between" alignItems="center">
-                    <s-badge tone={item.activeOffers > 0 ? "success" : "neutral"}
-                      icon={item.activeOffers > 0 ? "status-active" : ""}
-                    >
-                      {item.activeOffers > 0
-                        ? `${item.activeOffers} Active Offer${item.activeOffers === 1 ? "" : "s"}`
-                        : "0 Active Offers"}
-                    </s-badge>
-                    <s-button
-                      variant="primary"
-                      loading={isThisLoading}
-                      disabled={isAnyDisabled}
-                      onClick={() => handleCustomizeClick(item)}
-                      icon="image-magic"
-                    >
-                      Customize Widget
-                    </s-button>
-                  </s-stack>
+                  <s-paragraph color="subdued">
+                    Personalize colors, text, badges, and buttons for a
+                    seamless shopping experience.
+                  </s-paragraph>
                 </s-stack>
               </s-stack>
-            </s-box>
-          );
-        })}
-      </s-grid>
+
+              <s-badge tone={counts.total > 0 ? "success" : "neutral"}>
+                {counts.total} Active offers
+              </s-badge>
+            </s-stack>
+          </s-query-container>
+        </s-section>
+
+        {/* Responsive sidebar and gallery */}
+        <s-query-container>
+          <s-grid
+            gridTemplateColumns="@container (inline-size > 900px) 230px 1fr, 1fr"
+            gap="large"
+            alignItems="start"
+          >
+            <div style={{ position: "sticky", top: "0" }}>
+              <s-section heading="Widget library">
+                <s-stack gap="small">
+                  <s-button
+                    icon="apps"
+                    variant={
+                      activeFilter === "all" ? "primary" : "tertiary"
+                    }
+                    onClick={() => setActiveFilter("all")}
+                  >
+                    All widgets ({items.length})
+                  </s-button>
+
+                  {items.map((item) => (
+                    <s-button
+                      key={item.id}
+                      icon={item.icon}
+                      variant={
+                        activeFilter === item.id
+                          ? "primary"
+                          : "tertiary"
+                      }
+                      onClick={() => setActiveFilter(item.id)}
+                    >
+                      {item.title}
+                    </s-button>
+                  ))}
+
+                  <s-divider />
+
+                  <s-box>
+                    <s-stack gap="small">
+                      <s-text type="strong">
+                        Keep your brand consistent
+                      </s-text>
+
+                      <s-paragraph color="subdued">
+                        Match widget colors and buttons to your
+                        storefront theme.
+                      </s-paragraph>
+                    </s-stack>
+                  </s-box>
+                </s-stack>
+              </s-section>
+            </div>
+
+
+            <s-stack gap="base">
+              <s-stack
+                direction="inline"
+                justifyContent="space-between"
+                alignItems="center"
+                gap="base"
+                paddingBlockStart="large"
+              >
+                <s-heading>Your storefront widgets</s-heading>
+
+                <s-badge>
+                  {filtered.length} widgets
+                </s-badge>
+              </s-stack>
+
+              <s-query-container>
+                <s-grid
+                  gridTemplateColumns="@container (inline-size > 600px) 1fr 1fr, 1fr"
+                  gap="base"
+                >
+                  {filtered.map((item) => (
+                    <s-box
+                      key={item.id}
+                      border="base"
+                      borderRadius="large"
+                      overflow="hidden"
+                      background="base"
+                    >
+                      {/* Widget preview */}
+                      <s-box
+                        background="subdued"
+                        padding="base"
+                      >
+                        <s-image
+                          src={item.image}
+                          alt={item.alt}
+                          aspectRatio="16/9"
+                          objectFit="contain"
+                        />
+                      </s-box>
+
+                      <s-divider />
+
+                      {/* Widget details */}
+                      <s-box padding="large">
+                        <s-stack gap="base">
+                          <s-stack
+                            direction="inline"
+                            justifyContent="space-between"
+                            alignItems="center"
+                            gap="small"
+                          >
+                            <s-heading>{item.title}</s-heading>
+
+                            <s-badge
+                              tone={
+                                item.activeOffers > 0
+                                  ? "success"
+                                  : "neutral"
+                              }
+                            >
+                              {item.activeOffers} active
+                            </s-badge>
+                          </s-stack>
+
+                          <s-paragraph color="subdued">
+                            {item.description}
+                          </s-paragraph>
+
+                          <s-divider />
+
+                          <s-stack
+                            direction="inline"
+                            justifyContent="space-between"
+                            alignItems="center"
+                            gap="small"
+                          >
+                            <s-text color="subdued">
+                              Design & appearance
+                            </s-text>
+
+                            <s-button
+                              variant="secondary"
+                              accessibilityLabel={`Customize ${item.title}`}
+                              loading={
+                                navigation.state !== "idle" &&
+                                navigation.location?.pathname ===
+                                item.customizeUrl
+                              }
+                              disabled={
+                                navigation.state !== "idle"
+                              }
+                              onClick={() =>
+                                navigate(item.customizeUrl)
+                              }
+                            >
+                              Customize
+                            </s-button>
+                          </s-stack>
+                        </s-stack>
+                      </s-box>
+                    </s-box>
+                  ))}
+                </s-grid>
+              </s-query-container>
+            </s-stack>
+
+          </s-grid>
+        </s-query-container>
+      </s-stack>
     </s-page>
   );
 }

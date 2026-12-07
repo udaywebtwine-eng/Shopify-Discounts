@@ -687,7 +687,7 @@ export default function AllOffersIndex() {
     }, [offers, searchQuery, typeFilter, statusFilter, sortBy]);
 
     // Pagination calculations (10 offers per page)
-    const ITEMS_PER_PAGE = 15;
+    const ITEMS_PER_PAGE = 10;
     const totalFilteredOffers = sortedAndFilteredOffers.length;
     const totalPages = Math.max(1, Math.ceil(totalFilteredOffers / ITEMS_PER_PAGE));
     const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
@@ -916,7 +916,7 @@ export default function AllOffersIndex() {
 
                             <s-box>
                                 <s-button
-                                    variant="secondary"
+                                    variant={isFilteredOrSorted ? "primary" : "secondary"}
                                     disabled={!isFilteredOrSorted}
                                     onClick={isFilteredOrSorted ? handleClearAllFilters : undefined}
                                     icon="eraser"
