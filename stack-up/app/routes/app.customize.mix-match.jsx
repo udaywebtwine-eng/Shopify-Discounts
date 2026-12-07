@@ -55,9 +55,8 @@ export const loader = async ({ request }) => {
   }
 
   const themeEditorUrl = activeThemeId
-    ? `https://admin.shopify.com/store/${shopName}/themes/${activeThemeId}/editor?context=apps${
-        clientId ? `&activateAppId=${encodeURIComponent(`${clientId}/mix-match`)}` : ""
-      }`
+    ? `https://admin.shopify.com/store/${shopName}/themes/${activeThemeId}/editor?context=apps${clientId ? `&activateAppId=${encodeURIComponent(`${clientId}/mix-match`)}` : ""
+    }`
     : `https://admin.shopify.com/store/${shopName}/themes/current/editor?context=apps`;
 
   const [themeBlocksStatus, appStatusResult] = await Promise.all([
@@ -267,7 +266,7 @@ export default function MixMatchWidgetCustomize() {
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 }}>
           {/* App Embed Alert (hidden when embed is enabled) */}
           {!isAppEmbedEnabled && (
-            <s-banner tone="caution" heading="Theme App Embed Required">
+            <s-banner tone="warning" heading="Theme App Embed Required">
               <s-paragraph>
                 Activate the StackUp App Embed in your theme so your widgets and discounts work on the storefront.
               </s-paragraph>
@@ -283,7 +282,7 @@ export default function MixMatchWidgetCustomize() {
 
           {/* Top Banner / Theme Integration Alert (hidden when block is already added) */}
           {!isBlockAdded && (
-            <s-banner tone="warning" heading="Widget block not added to theme">
+            <s-banner tone="info" heading="Widget block not added to theme">
               <s-paragraph>
                 The &ldquo;StackUp Mix &amp; Match Box&rdquo; block has not been added to your theme yet. Add it in the Theme Editor so customers can see your Build a Box widget on product pages.
               </s-paragraph>

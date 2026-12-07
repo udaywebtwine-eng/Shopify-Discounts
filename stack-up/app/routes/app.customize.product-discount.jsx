@@ -229,7 +229,7 @@ export default function ProductDiscountCustomize() {
         {/* LEFT COLUMN: POLARIS WEB COMPONENT ACCORDIONS */}
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 }}>
           {!isAppEmbedEnabled && (
-            <s-banner tone="caution" heading="Theme App Embed Required">
+            <s-banner tone="warning" heading="Theme App Embed Required">
               <s-paragraph>
                 Activate the StackUp App Embed in your theme so your announcement bar and sale badges appear on the storefront.
               </s-paragraph>
