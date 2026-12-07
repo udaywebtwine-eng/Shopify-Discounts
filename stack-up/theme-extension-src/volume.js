@@ -3,9 +3,8 @@ import {
   formatMoney,
   cleanVariantId,
   checkIsAppEnabled,
-  extractVariantIdFromFetch,
-  extractSectionsFromFetch,
 } from './lib/helpers.js';
+import { getStackUpCoordinator } from './lib/cartCoordinator.js';
 
 /**
  * StackUp Volume Discounts - Standalone Widget Module
@@ -26,95 +25,10 @@ function getVolumeTrackTarget(widget) {
   // Shared Helpers
   // =========================================================================
 
-  const originalFetch = typeof window !== 'undefined' && typeof window.fetch === 'function'
-    ? window.fetch
-    : null;
-  let isStackUpInternalFetch = false;
+  const coordinator = getStackUpCoordinator();
 
   function setInternalFetch(active) {
-    isStackUpInternalFetch = active;
-    window._stackupInternalFetch = active;
-  }
-
-  function extractQuantityFromFetch(input, init) {
-    let qty = 1;
-    try {
-      const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-      if (typeof url === 'string' && url.includes('quantity=')) {
-        const parsedUrl = new URL(url, window.location.origin);
-        qty = parseInt(parsedUrl.searchParams.get('quantity') || '1', 10);
-      }
-      const body = init?.body || (input && typeof input !== 'string' ? input.body : null);
-      if (body) {
-        if (typeof FormData !== 'undefined' && body instanceof FormData) {
-          qty = qty || parseInt(body.get('quantity') || '1', 10);
-        } else if (typeof URLSearchParams !== 'undefined' && body instanceof URLSearchParams) {
-          qty = qty || parseInt(body.get('quantity') || '1', 10);
-        } else if (typeof body === 'string') {
-          try {
-            const parsed = JSON.parse(body);
-            qty = qty || parseInt(parsed.quantity || parsed.items?.[0]?.quantity || '1', 10);
-          } catch {
-            const match = body.match(/(?:^|&)quantity=(\d+)/);
-            if (match) qty = parseInt(match[1], 10);
-          }
-        }
-      }
-    } catch { }
-    return Math.max(1, qty);
-  }
-
-  function withUpdatedFetchQuantity(input, init, targetQty, variantId) {
-    try {
-      const body = init?.body || (input && typeof input !== 'string' ? input.body : null);
-      if (!body) return { input, init, mutated: false };
-
-      let newBody = body;
-      let mutated = false;
-      if (typeof FormData !== 'undefined' && body instanceof FormData) {
-        newBody = new FormData();
-        for (const [k, v] of body.entries()) {
-          newBody.append(k, v);
-        }
-        if (variantId) newBody.set('id', String(variantId));
-        newBody.set('quantity', String(targetQty));
-        mutated = true;
-      } else if (typeof URLSearchParams !== 'undefined' && body instanceof URLSearchParams) {
-        newBody = new URLSearchParams(body);
-        if (variantId) newBody.set('id', String(variantId));
-        newBody.set('quantity', String(targetQty));
-        mutated = true;
-      } else if (typeof body === 'string') {
-        try {
-          const parsed = JSON.parse(body);
-          if (Array.isArray(parsed.items) && parsed.items.length > 0) {
-            if (variantId) parsed.items[0].id = parseInt(String(variantId), 10);
-            parsed.items[0].quantity = targetQty;
-          } else {
-            if (variantId) parsed.id = parseInt(String(variantId), 10);
-            parsed.quantity = targetQty;
-          }
-          newBody = JSON.stringify(parsed);
-          mutated = true;
-        } catch {
-          let updated = body;
-          if (variantId) {
-            updated = updated.replace(/id=[^&]*/i, `id=${encodeURIComponent(String(variantId))}`);
-          }
-          if (/quantity=/i.test(updated)) {
-            updated = updated.replace(/quantity=[^&]*/i, `quantity=${targetQty}`);
-          } else {
-            updated = `${updated}&quantity=${targetQty}`;
-          }
-          newBody = updated;
-          mutated = true;
-        }
-      }
-      return { input, init: { ...init, body: newBody }, mutated };
-    } catch (e) {
-      console.warn('[StackUp:Volume] withUpdatedFetchQuantity error:', e);
-      return { input, init, mutated: false };
-    }
+    coordinator?.setInternalFetch?.(active);
   }
 
   // =========================================================================
@@ -148,7 +62,6 @@ function getVolumeTrackTarget(widget) {
       const activeBorder = widget.getAttribute('data-active-border') || '#111827';
       const activeWidth = widget.getAttribute('data-active-border-width') || '2';
       const normalBorder = widget.getAttribute('data-normal-border') || '#e5e7eb';
-      const showAtc = widget.dataset.showAtc !== 'false';
 
       let activeCard =
         widget.querySelector(".stackup-volume-tier-card[data-is-default='true']") ||
@@ -218,10 +131,12 @@ function getVolumeTrackTarget(widget) {
           }
         }
 
-        const formQtyInput = document.querySelector('form[action*="/cart/add"] input[name="quantity"]');
-        if (formQtyInput) {
-          formQtyInput.value = qty;
-          formQtyInput.dispatchEvent(new Event('change', { bubbles: true }));
+        if (widget.dataset.showAtc === 'false') {
+          const formQtyInput = document.querySelector('form[action*="/cart/add"] input[name="quantity"]');
+          if (formQtyInput) {
+            formQtyInput.value = qty;
+            formQtyInput.dispatchEvent(new Event('change', { bubbles: true }));
+          }
         }
       }
 
@@ -254,33 +169,23 @@ function getVolumeTrackTarget(widget) {
           if (stockAlert) stockAlert.style.display = 'none';
 
           try {
-            if (volumeTrackTarget) {
-              getStackUpTracker().trackCartClick(volumeTrackTarget);
-            }
-            const rootUrl = window.Shopify?.routes?.root || '/';
-            setInternalFetch(true);
-            const res = await originalFetch(`${rootUrl}cart/add.js`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-              body: JSON.stringify({
-                items: [{ id: parseInt(variantId, 10), quantity: qty }],
-              }),
+            const offerId = widget.dataset.offerId || widget.dataset.productId || 'volume';
+            const bundleInstanceId = coordinator?.generateBundleInstanceId?.() || `${Date.now()}`;
+            const bundleTag = `volume_${offerId}_${bundleInstanceId}`;
+
+            await coordinator.handleCustomWidgetAddToCart({
+              items: [
+                {
+                  id: parseInt(variantId, 10) || cleanVariantId(variantId),
+                  quantity: qty,
+                  properties: { _stackup_bundle: bundleTag },
+                },
+              ],
+              trackFn: volumeTrackTarget
+                ? () => getStackUpTracker().trackCartClick(volumeTrackTarget)
+                : null,
+              redirectToCheckout: true,
             });
-
-            setInternalFetch(false);
-
-            const responseData = await res.json().catch(() => ({}));
-
-            if (!res.ok) {
-              throw new Error(
-                responseData.description || responseData.message || 'This product is out of stock, not available.'
-              );
-            }
-
-            document.dispatchEvent(new CustomEvent('cart:updated', { bubbles: true }));
-            document.dispatchEvent(new CustomEvent('cart:refresh', { bubbles: true }));
-
-            window.location.href = `${rootUrl}checkout`;
           } catch (e) {
             console.error('[StackUp Volume] Error adding to cart:', e);
             setInternalFetch(false);
@@ -298,307 +203,104 @@ function getVolumeTrackTarget(widget) {
         });
       }
 
-      // Native theme button interception (when show_atc=false)
-      if (!showAtc && originalFetch) {
-        setupNativeThemeInterception();
-      }
+      // Register widget with unified StackUp coordinator
+      coordinator?.registerWidget?.({
+        element: widget,
+        type: 'volume',
+        offerId: widget.dataset.offerId || '',
+        isActiveOnPage: () => checkIsAppEnabled() || widget.dataset.isEditor === 'true',
+        getMainVariantIds: () =>
+          (widget.dataset.mainVariantIds || widget.dataset.defaultVariantId || '')
+            .split(',')
+            .map(cleanVariantId)
+            .filter(Boolean),
+        onOwnershipChange: (usesCustomButton) => {
+          if (!usesCustomButton) {
+            updateUI();
+          }
+        },
+        prepareNativeAdd: ({ variantId }) => {
+          const mVarIds = (widget.dataset.mainVariantIds || '')
+            .split(',')
+            .map(cleanVariantId)
+            .filter(Boolean);
+          const fallbackVarId = cleanVariantId(
+            document.querySelector('form[action*="/cart/add"] [name="id"]')?.value ||
+              widget.dataset.defaultVariantId ||
+              ''
+          );
+          const resolvedVarId = cleanVariantId(variantId) || fallbackVarId;
+          if (!resolvedVarId) return null;
+          if (mVarIds.length > 0 && !mVarIds.includes(resolvedVarId)) return null;
+
+          const targetQty = Math.max(1, parseInt(widget._volumeState?.selectedQty || '1', 10) || 1);
+          const offerId = widget.dataset.offerId || widget.dataset.productId || 'volume';
+          const bundleTag = `volume_${offerId}_${coordinator.generateBundleInstanceId()}`;
+
+          return {
+            bundleTag,
+            items: [
+              {
+                id: parseInt(resolvedVarId, 10) || resolvedVarId,
+                quantity: targetQty,
+                properties: { _stackup_bundle: bundleTag },
+              },
+            ],
+            onTrack: () => {
+              const target = getVolumeTrackTarget(widget);
+              if (target) getStackUpTracker().trackCartClick(target);
+            },
+          };
+        },
+      });
 
       updateUI();
     });
   }
 
-  function setupNativeThemeInterception() {
-    const rootUrl = window.Shopify?.routes?.root || '/';
-
-    function getActiveVolumeContext(activeWidget) {
-      const mVarIds = (activeWidget.dataset.mainVariantIds || '').split(',').map(cleanVariantId).filter(Boolean);
-      const targetQty = Math.max(1, parseInt(activeWidget._volumeState?.selectedQty || '1', 10) || 1);
-      const formVar = document.querySelector('form[action*="/cart/add"] [name="id"]')?.value || activeWidget.dataset.defaultVariantId || '';
-      const fallbackVarId = cleanVariantId(formVar);
-      return { mVarIds, targetQty, fallbackVarId };
-    }
-
-    function dispatchCartUpdate(cartData) {
-      document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart: cartData }, bubbles: true }));
-      document.dispatchEvent(new CustomEvent('cart:refresh', { detail: { cart: cartData }, bubbles: true }));
-      document.documentElement.dispatchEvent(new CustomEvent('theme:cart:update', { detail: { cart: cartData }, bubbles: true }));
-      if (window.Shopify && typeof window.Shopify.onCartUpdate === 'function') {
-        window.Shopify.onCartUpdate(cartData);
-      }
-    }
-
-    // 1. Intercept window.fetch for /cart/add
-    if (!window._stackupVolumeFetchIntercepted) {
-      window._stackupVolumeFetchIntercepted = true;
-      const baseFetch = originalFetch;
-
-      window.fetch = async function () {
-        const input = arguments[0];
-        const init = arguments[1];
-        const url = typeof input === 'string' ? input : (input?.url || '');
-        const isCartAddUrl = typeof url === 'string' && (
-          url.includes('/cart/add.js') ||
-          url.includes('/cart/add.json') ||
-          url.endsWith('/cart/add') ||
-          url.includes('/cart/add?')
-        );
-
-        if (isCartAddUrl && !isStackUpInternalFetch && !window._stackupInternalFetch) {
-          const activeWidget = document.querySelector('.stackup-volume-widget[data-show-atc="false"]');
-          if (activeWidget) {
-            const { mVarIds, targetQty, fallbackVarId } = getActiveVolumeContext(activeWidget);
-            const themeMainVariantId = extractVariantIdFromFetch(input, init) || fallbackVarId;
-            const themeQty = extractQuantityFromFetch(input, init);
-
-            const isMainProductVariant = !themeMainVariantId || mVarIds.length === 0 || mVarIds.includes(cleanVariantId(themeMainVariantId));
-
-            if (isMainProductVariant && targetQty !== themeQty) {
-              try {
-                const { sections, sectionsUrl } = extractSectionsFromFetch(input, init);
-                const updated = withUpdatedFetchQuantity(input, init, targetQty, themeMainVariantId);
-
-                const origResponse = updated.mutated
-                  ? await baseFetch.call(window, updated.input, updated.init)
-                  : await baseFetch.apply(window, arguments);
-
-                if (!origResponse.ok) {
-                  return origResponse;
-                }
-
-                const nativeVolumeTarget = getVolumeTrackTarget(activeWidget);
-                if (nativeVolumeTarget) {
-                  getStackUpTracker().trackCartClick(nativeVolumeTarget);
-                }
-
-                let subResponse = null;
-                if (!updated.mutated && targetQty > themeQty && themeMainVariantId) {
-                  const addPayload = {
-                    items: [{ id: parseInt(themeMainVariantId, 10) || themeMainVariantId, quantity: targetQty - themeQty }],
-                  };
-                  if (sections) {
-                    addPayload.sections = sections;
-                    if (sectionsUrl) addPayload.sections_url = sectionsUrl;
-                  }
-                  setInternalFetch(true);
-                  try {
-                    subResponse = await originalFetch(`${rootUrl}cart/add.js`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                      body: JSON.stringify(addPayload),
-                    });
-                  } finally {
-                    setInternalFetch(false);
-                  }
-                }
-
-                try {
-                  const cartRes = await originalFetch(`${rootUrl}cart.js`);
-                  if (cartRes.ok) {
-                    dispatchCartUpdate(await cartRes.json());
-                  }
-                } catch { }
-
-                if (sections && subResponse && subResponse.ok) {
-                  try {
-                    const origJson = await origResponse.clone().json();
-                    const subJson = await subResponse.json();
-                    const mergedJson = Object.assign({}, origJson, {
-                      sections: subJson.sections || origJson.sections,
-                    });
-                    const safeHeaders = new Headers();
-                    safeHeaders.set('Content-Type', 'application/json');
-                    return new Response(JSON.stringify(mergedJson), {
-                      status: origResponse.status,
-                      statusText: origResponse.statusText,
-                      headers: safeHeaders,
-                    });
-                  } catch {
-                    return origResponse;
-                  }
-                }
-
-                return origResponse;
-              } catch (e) {
-                setInternalFetch(false);
-                console.warn('[StackUp:Volume] Fetch interception error:', e);
-              }
-            }
-          }
-        }
-
-        return baseFetch.apply(this, arguments);
-      };
-    }
-
-    // 2. XMLHttpRequest Interceptor
-    if (!window._stackupVolumeXHRIntercepted && window.XMLHttpRequest) {
-      window._stackupVolumeXHRIntercepted = true;
-      const originalOpen = XMLHttpRequest.prototype.open;
-      const originalSend = XMLHttpRequest.prototype.send;
-      XMLHttpRequest.prototype.open = function (method, url) {
-        this._stackupVolumeUrl = url;
-        return originalOpen.apply(this, arguments);
-      };
-      XMLHttpRequest.prototype.send = function () {
-        if (this._stackupVolumeUrl && typeof this._stackupVolumeUrl === 'string' && this._stackupVolumeUrl.includes('/cart/add')) {
-          this.addEventListener('load', async () => {
-            if (this.status >= 200 && this.status < 300 && !isStackUpInternalFetch && !window._stackupInternalFetch) {
-              const activeWidget = document.querySelector('.stackup-volume-widget[data-show-atc="false"]');
-              if (!activeWidget) return;
-              const { mVarIds, targetQty, fallbackVarId } = getActiveVolumeContext(activeWidget);
-              const form = document.querySelector('form[action*="/cart/add"]');
-              const mainVarId = cleanVariantId(form?.querySelector('[name="id"]')?.value || fallbackVarId);
-              const xhrQty = Math.max(1, parseInt(form?.querySelector('[name="quantity"]')?.value || '1', 10) || 1);
-
-              if (mainVarId && (mVarIds.length === 0 || mVarIds.includes(mainVarId)) && targetQty > xhrQty) {
-                const nativeVolumeTarget = getVolumeTrackTarget(activeWidget);
-                if (nativeVolumeTarget) {
-                  getStackUpTracker().trackCartClick(nativeVolumeTarget);
-                }
-                setInternalFetch(true);
-                try {
-                  await originalFetch(`${rootUrl}cart/add.js`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                    body: JSON.stringify({
-                      items: [{ id: parseInt(mainVarId, 10) || mainVarId, quantity: targetQty - xhrQty }],
-                    }),
-                  });
-                  const cartRes = await originalFetch(`${rootUrl}cart.js`);
-                  if (cartRes.ok) dispatchCartUpdate(await cartRes.json());
-                } catch { } finally {
-                  setInternalFetch(false);
-                }
-              }
-            }
-          });
-        }
-        return originalSend.apply(this, arguments);
-      };
-    }
-
-    // 3. Non-AJAX Form Submission Interceptor
-    if (!window._stackupVolumeFormSubmitAttached) {
-      window._stackupVolumeFormSubmitAttached = true;
-      document.addEventListener('submit', function (e) {
-        const form = e.target;
-        if (!form || !form.action || !form.action.includes('/cart/add')) return;
-        const activeWidget = document.querySelector('.stackup-volume-widget[data-show-atc="false"]');
-        if (!activeWidget) return;
-        const { mVarIds, targetQty, fallbackVarId } = getActiveVolumeContext(activeWidget);
-        const formVarId = cleanVariantId(form.querySelector('[name="id"]')?.value || fallbackVarId);
-        if (!formVarId || (mVarIds.length > 0 && !mVarIds.includes(formVarId))) return;
-
-        setTimeout(async () => {
-          if (e.defaultPrevented) return;
-          e.preventDefault();
-          const nativeVolumeTarget = getVolumeTrackTarget(activeWidget);
-          if (nativeVolumeTarget) {
-            getStackUpTracker().trackCartClick(nativeVolumeTarget);
-          }
-          setInternalFetch(true);
-          try {
-            await originalFetch(`${rootUrl}cart/add.js`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-              body: JSON.stringify({ items: [{ id: parseInt(formVarId, 10) || formVarId, quantity: targetQty }] }),
-            });
-            const returnTo = form.querySelector('[name="return_to"]')?.value;
-            const safeReturnTo = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : `${rootUrl}cart`;
-            window.location.href = safeReturnTo;
-          } catch {
-            form.submit();
-          } finally {
-            setInternalFetch(false);
-          }
-        }, 0);
-      }, false);
-    }
-
-    // 4. Buy It Now (Shopify Payment Button) Capture-Phase Interceptor
-    if (!window._stackupVolumeBuyNowAttached) {
-      window._stackupVolumeBuyNowAttached = true;
-      document.addEventListener('click', async function (e) {
-        const buyNowBtn = e.target && e.target.closest && e.target.closest('.shopify-payment-button button, [data-testid="Checkout-button"]');
-        if (!buyNowBtn) return;
-
-        const activeWidget = document.querySelector('.stackup-volume-widget[data-show-atc="false"]');
-        if (!activeWidget) return;
-        const { mVarIds, targetQty, fallbackVarId } = getActiveVolumeContext(activeWidget);
-        const form = buyNowBtn.closest('form') || document.querySelector('form[action*="/cart/add"]');
-        const formVarId = cleanVariantId(form?.querySelector('[name="id"]')?.value || fallbackVarId);
-        if (!formVarId || (mVarIds.length > 0 && !mVarIds.includes(formVarId))) return;
-
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-
-        buyNowBtn.disabled = true;
-        buyNowBtn.style.opacity = '0.6';
-
-        const nativeVolumeTarget = getVolumeTrackTarget(activeWidget);
-        if (nativeVolumeTarget) {
-          getStackUpTracker().trackCartClick(nativeVolumeTarget);
-        }
-
-        setInternalFetch(true);
-        try {
-          const addRes = await originalFetch(`${rootUrl}cart/add.js`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({ items: [{ id: parseInt(formVarId, 10) || formVarId, quantity: targetQty }] }),
-          });
-          if (!addRes.ok) throw new Error('Add to cart failed');
-          window.location.href = `${rootUrl}checkout`;
-        } catch {
-          buyNowBtn.disabled = false;
-          buyNowBtn.style.opacity = '1';
-        } finally {
-          setInternalFetch(false);
-        }
-      }, true);
-    }
-
-    // Handle bfcache reset on page show
-    if (!window._stackupVolumePageshowAttached) {
-      window._stackupVolumePageshowAttached = true;
-      window.addEventListener('pageshow', () => {
-        document.querySelectorAll('.stackup-volume-atc-btn').forEach((volumeBtn) => {
-          volumeBtn.disabled = false;
-          volumeBtn.style.opacity = '1';
-          volumeBtn.style.cursor = 'pointer';
-        });
-        const themeBtn = document.querySelector('.shopify-payment-button button, [data-testid="Checkout-button"]');
-        if (themeBtn) {
-          themeBtn.disabled = false;
-          themeBtn.style.opacity = '1';
-          themeBtn.style.cursor = 'pointer';
-        }
+  // Handle bfcache reset on page show
+  if (!window._stackupVolumePageshowAttached) {
+    window._stackupVolumePageshowAttached = true;
+    window.addEventListener('pageshow', () => {
+      document.querySelectorAll('.stackup-volume-atc-btn').forEach((volumeBtn) => {
+        volumeBtn.disabled = false;
+        volumeBtn.style.opacity = '1';
+        volumeBtn.style.cursor = 'pointer';
       });
-    }
+    });
   }
 
   // =========================================================================
   // Auto-init on Document Ready
   // =========================================================================
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      if (checkIsAppEnabled()) {
-        initStackUpVolumeWidgets();
-      }
-    });
-  } else {
-    if (checkIsAppEnabled()) {
-      initStackUpVolumeWidgets();
+  function initVolumeModule() {
+    const isEmbedActive = checkIsAppEnabled();
+    const widgets = document.querySelectorAll('.stackup-volume-widget');
+    if (!isEmbedActive) {
+      widgets.forEach((w) => {
+        if (w.dataset.isEditor === 'true') return;
+        w.classList.remove('stackup-visible');
+        w.style.setProperty('display', 'none', 'important');
+      });
+      return;
     }
+    widgets.forEach((w) => {
+      w.classList.add('stackup-visible');
+      w.style.removeProperty('display');
+    });
+    initStackUpVolumeWidgets();
+    coordinator?.scheduleReconcile?.();
   }
 
-  // Also re-init if dynamic content is loaded
-  document.addEventListener('shopify:section:load', () => {
-    if (checkIsAppEnabled()) {
-      initStackUpVolumeWidgets();
-    }
-  });
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initVolumeModule);
+  } else {
+    initVolumeModule();
+  }
 
+  window.addEventListener('load', initVolumeModule);
+  document.addEventListener('shopify:section:load', initVolumeModule);
+  document.addEventListener('shopify:section:select', initVolumeModule);
+  document.addEventListener('shopify:block:select', initVolumeModule);
 })();

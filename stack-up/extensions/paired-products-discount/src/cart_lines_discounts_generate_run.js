@@ -162,42 +162,54 @@ export function cartLinesDiscountsGenerateRun(input) {
     return { operations: [] };
   }
 
-  // Scan products currently in the customer's cart and accumulate quantities
-  const cartProductIds = new Set();
-  const cartProductQuantities = new Map();
-  const cartLinesByProduct = [];
+  // Group strictly storefront-tagged paired bundle lines (`_stackup_bundle: paired_*`)
+  const pairedBundleGroups = new Map();
 
   for (const line of input.cart.lines) {
-    if (line.merchandise?.__typename === 'ProductVariant') {
-      const product = line.merchandise.product;
-      if (product?.id) {
-        const fullId = String(product.id).trim();
-        const numId = getNumericId(fullId);
-        cartProductIds.add(fullId);
-        cartProductIds.add(numId);
-        const currentQty = cartProductQuantities.get(fullId) || cartProductQuantities.get(numId) || 0;
-        const newQty = currentQty + (line.quantity || 1);
-        cartProductQuantities.set(fullId, newQty);
-        cartProductQuantities.set(numId, newQty);
-        cartLinesByProduct.push({
-          lineId: line.id,
-          productId: fullId,
-          numericId: numId,
-          suggestedMetafieldIds: parseSuggestedProductIds(product.suggestedProducts?.value),
-        });
-      }
+    if (line.merchandise?.__typename !== 'ProductVariant') continue;
+    const bundleTag = line.attribute?.value ? String(line.attribute.value).trim() : '';
+    if (!bundleTag.startsWith('paired_')) continue;
+
+    const product = line.merchandise.product;
+    if (!product?.id) continue;
+
+    const fullId = String(product.id).trim();
+    const numId = getNumericId(fullId);
+    const varId = line.merchandise.id ? String(line.merchandise.id).trim() : '';
+
+    if (!pairedBundleGroups.has(bundleTag)) {
+      pairedBundleGroups.set(bundleTag, []);
     }
+    pairedBundleGroups.get(bundleTag).push({
+      lineId: line.id,
+      productId: fullId,
+      numericId: numId,
+      variantId: varId,
+      variantNumericId: getNumericId(varId),
+      quantity: Number(line.quantity) || 1,
+      suggestedMetafieldIds: parseSuggestedProductIds(product.suggestedProducts?.value),
+    });
+  }
+
+  if (pairedBundleGroups.size === 0) {
+    return { operations: [] };
   }
 
   const candidates = [];
 
   for (const offer of offers) {
-    const percentage = Number(offer.percentage);
-    if (isNaN(percentage) || percentage <= 0) continue;
+    const rawPercentage = Number(offer.percentage);
+    if (isNaN(rawPercentage) || rawPercentage <= 0) continue;
+    const percentage = Math.min(100, Math.max(0, rawPercentage));
+
+    const offerIdCandidates = new Set(
+      [offer.id, offer.numericId, offer.offerId]
+        .filter(Boolean)
+        .map((v) => getNumericId(v))
+    );
 
     // Build main products set & requirements
     const mainProductIds = new Set();
-    const mainProductQuantities = {};
     const mainVariantIds = new Set();
     let hasSpecificMainVariants = false;
 
@@ -211,11 +223,8 @@ export function cartLinesDiscountsGenerateRun(input) {
       if (item?.id) {
         const fullId = String(item.id).trim();
         const numId = getNumericId(fullId);
-        const qty = Number(item.quantity) || 1;
         mainProductIds.add(fullId);
         mainProductIds.add(numId);
-        mainProductQuantities[fullId] = qty;
-        mainProductQuantities[numId] = qty;
 
         const specificMainVids = item.vids || (Array.isArray(item.variants) && item.variants.length > 0 && typeof item.variants[0] === 'string' ? item.variants : null);
         if (Array.isArray(specificMainVids) && specificMainVids.length > 0) {
@@ -231,7 +240,6 @@ export function cartLinesDiscountsGenerateRun(input) {
 
     // Build sub products set & requirements
     const subProductIds = new Set();
-    const subProductQuantities = {};
     const subVariantIds = new Set();
     let hasSpecificSubVariants = false;
 
@@ -245,13 +253,9 @@ export function cartLinesDiscountsGenerateRun(input) {
       if (item?.id) {
         const fullId = String(item.id).trim();
         const numId = getNumericId(fullId);
-        const qty = Number(item.quantity || item.q) || 1;
         subProductIds.add(fullId);
         subProductIds.add(numId);
-        subProductQuantities[fullId] = qty;
-        subProductQuantities[numId] = qty;
 
-        // Variant restriction: Check specific vids (only populated if merchant restricted to specific variants)
         const specificVids = item.vids || (Array.isArray(item.variants) && item.variants.length > 0 && typeof item.variants[0] === 'string' ? item.variants : null);
         if (Array.isArray(specificVids) && specificVids.length > 0) {
           hasSpecificSubVariants = true;
@@ -264,102 +268,114 @@ export function cartLinesDiscountsGenerateRun(input) {
       }
     });
 
-    // Check if Main Product is in cart with required quantity (strictly respecting variant restrictions)
-    const hasMainProduct = rawMains.some((item) => {
-      const fullId = String(item.id).trim();
-      const numId = getNumericId(fullId);
-      const requiredQty = Number(item.quantity) || 1;
-      const specificVids = item.vids || (Array.isArray(item.variants) && item.variants.length > 0 && typeof item.variants[0] === 'string' ? item.variants : null);
-      const vidsSet = Array.isArray(specificVids) && specificVids.length > 0
-        ? new Set(specificVids.flatMap((v) => [String(typeof v === 'object' ? v.id : v).trim(), getNumericId(typeof v === 'object' ? v.id : v)]))
-        : null;
+    const qualifiedLineIdsForOffer = new Set();
 
-      let matchingQty = 0;
-      for (const line of input.cart?.lines || []) {
-        if (line.merchandise?.__typename === 'ProductVariant') {
-          const prodId = String(line.merchandise.product?.id || '').trim();
-          const varId = String(line.merchandise.id || '').trim();
-          if (prodId === fullId || getNumericId(prodId) === numId) {
-            if (!vidsSet || vidsSet.has(varId) || vidsSet.has(getNumericId(varId))) {
-              matchingQty += Number(line.quantity) || 1;
+    for (const [bundleTag, groupLines] of pairedBundleGroups.entries()) {
+      const tagOfferSeg = bundleTag.slice('paired_'.length).split('_')[0] || '';
+      if (
+        offerIdCandidates.size > 0 &&
+        tagOfferSeg &&
+        tagOfferSeg !== 'sample-offer' &&
+        tagOfferSeg !== 'sample' &&
+        tagOfferSeg !== 'paired' &&
+        !offerIdCandidates.has(tagOfferSeg) &&
+        !mainProductIds.has(tagOfferSeg)
+      ) {
+        continue;
+      }
+
+      const groupProductIds = new Set();
+      for (const entry of groupLines) {
+        groupProductIds.add(entry.productId);
+        groupProductIds.add(entry.numericId);
+      }
+
+      const hasMainProduct = rawMains.some((item) => {
+        const fullId = String(item.id).trim();
+        const numId = getNumericId(fullId);
+        const requiredQty = Number(item.quantity) || 1;
+        const specificVids = item.vids || (Array.isArray(item.variants) && item.variants.length > 0 && typeof item.variants[0] === 'string' ? item.variants : null);
+        const vidsSet = Array.isArray(specificVids) && specificVids.length > 0
+          ? new Set(specificVids.flatMap((v) => [String(typeof v === 'object' ? v.id : v).trim(), getNumericId(typeof v === 'object' ? v.id : v)]))
+          : null;
+
+        let matchingQty = 0;
+        for (const entry of groupLines) {
+          if (entry.productId === fullId || entry.numericId === numId) {
+            if (!vidsSet || vidsSet.has(entry.variantId) || vidsSet.has(entry.variantNumericId)) {
+              matchingQty += entry.quantity;
+            }
+          }
+        }
+        return matchingQty >= requiredQty;
+      });
+
+      let hasSubProduct = rawSubs.some((item) => {
+        const fullId = String(item.id).trim();
+        const numId = getNumericId(fullId);
+        const requiredQty = Number(item.quantity || item.q) || 1;
+        const specificVids = item.vids || (Array.isArray(item.variants) && item.variants.length > 0 && typeof item.variants[0] === 'string' ? item.variants : null);
+        const vidsSet = Array.isArray(specificVids) && specificVids.length > 0
+          ? new Set(specificVids.flatMap((v) => [String(typeof v === 'object' ? v.id : v).trim(), getNumericId(typeof v === 'object' ? v.id : v)]))
+          : null;
+
+        let matchingQty = 0;
+        for (const entry of groupLines) {
+          if (entry.productId === fullId || entry.numericId === numId) {
+            if (!vidsSet || vidsSet.has(entry.variantId) || vidsSet.has(entry.variantNumericId)) {
+              matchingQty += entry.quantity;
+            }
+          }
+        }
+        return matchingQty >= requiredQty;
+      });
+
+      if (!hasSubProduct && subProductIds.size === 0) {
+        for (const item of groupLines) {
+          if (mainProductIds.has(item.productId) || mainProductIds.has(item.numericId)) {
+            if (item.suggestedMetafieldIds.some((id) => groupProductIds.has(id) || groupProductIds.has(getNumericId(id)))) {
+              hasSubProduct = true;
+              break;
             }
           }
         }
       }
-      return matchingQty >= requiredQty;
-    });
 
-    // Check if Sub Product is in cart with required quantity (strictly respecting variant restrictions)
-    let hasSubProduct = rawSubs.some((item) => {
-      const fullId = String(item.id).trim();
-      const numId = getNumericId(fullId);
-      const requiredQty = Number(item.quantity || item.q) || 1;
-      const specificVids = item.vids || (Array.isArray(item.variants) && item.variants.length > 0 && typeof item.variants[0] === 'string' ? item.variants : null);
-      const vidsSet = Array.isArray(specificVids) && specificVids.length > 0
-        ? new Set(specificVids.flatMap((v) => [String(typeof v === 'object' ? v.id : v).trim(), getNumericId(typeof v === 'object' ? v.id : v)]))
-        : null;
+      if (!hasMainProduct || !hasSubProduct) continue;
 
-      let matchingQty = 0;
-      for (const line of input.cart?.lines || []) {
-        if (line.merchandise?.__typename === 'ProductVariant') {
-          const prodId = String(line.merchandise.product?.id || '').trim();
-          const varId = String(line.merchandise.id || '').trim();
-          if (prodId === fullId || getNumericId(prodId) === numId) {
-            if (!vidsSet || vidsSet.has(varId) || vidsSet.has(getNumericId(varId))) {
-              matchingQty += Number(line.quantity) || 1;
+      for (const entry of groupLines) {
+        const matchesMainVariant = !hasSpecificMainVariants ||
+          (entry.variantId && (mainVariantIds.has(entry.variantId) || mainVariantIds.has(entry.variantNumericId)));
+        const isMain = (mainProductIds.has(entry.productId) || mainProductIds.has(entry.numericId)) && matchesMainVariant;
+
+        const matchesSubVariant = !hasSpecificSubVariants ||
+          (entry.variantId && (subVariantIds.has(entry.variantId) || subVariantIds.has(entry.variantNumericId)));
+        let isSub = (subProductIds.has(entry.productId) || subProductIds.has(entry.numericId)) && matchesSubVariant;
+
+        if (!isSub && subProductIds.size === 0) {
+          for (const mEntry of groupLines) {
+            if (
+              (mainProductIds.has(mEntry.productId) || mainProductIds.has(mEntry.numericId)) &&
+              (mEntry.suggestedMetafieldIds.includes(entry.productId) || mEntry.suggestedMetafieldIds.includes(entry.numericId))
+            ) {
+              isSub = true;
+              break;
             }
           }
         }
-      }
-      return matchingQty >= requiredQty;
-    });
 
-    // Fallback: If no explicit sub products chosen, check product's suggested_products metafield
-    if (!hasSubProduct && subProductIds.size === 0) {
-      for (const item of cartLinesByProduct) {
-        if (mainProductIds.has(item.productId) || mainProductIds.has(item.numericId)) {
-          if (item.suggestedMetafieldIds.some((id) => cartProductIds.has(id) || cartProductIds.has(getNumericId(id)))) {
-            hasSubProduct = true;
-            break;
-          }
+        if (isMain || isSub) {
+          qualifiedLineIdsForOffer.add(entry.lineId);
         }
       }
     }
 
-    // Both Main and Sub products must be in cart to qualify
-    if (!hasMainProduct || !hasSubProduct) continue;
+    if (qualifiedLineIdsForOffer.size === 0) continue;
 
-    // Identify Paired lines and Non-Paired lines (excluded from order discount)
-    const excludedCartLineIds = [];
-    for (const line of input.cart.lines) {
-      const isVariant = line.merchandise?.__typename === 'ProductVariant';
-      const productId = isVariant ? line.merchandise.product?.id : null;
-      const variantId = isVariant && line.merchandise.id ? String(line.merchandise.id).trim() : null;
-      const variantNumId = variantId ? getNumericId(variantId) : null;
-      const numId = getNumericId(productId);
-
-      const matchesMainVariant = !hasSpecificMainVariants ||
-        (variantId && (mainVariantIds.has(variantId) || mainVariantIds.has(variantNumId)));
-      const isMain = productId && (mainProductIds.has(productId) || mainProductIds.has(numId)) && matchesMainVariant;
-
-      const matchesSubVariant = !hasSpecificSubVariants ||
-        (variantId && (subVariantIds.has(variantId) || subVariantIds.has(variantNumId)));
-      let isSub = productId && (subProductIds.has(productId) || subProductIds.has(numId)) && matchesSubVariant;
-
-      if (!isSub && subProductIds.size === 0 && productId) {
-        for (const item of cartLinesByProduct) {
-          if ((mainProductIds.has(item.productId) || mainProductIds.has(item.numericId)) &&
-              (item.suggestedMetafieldIds.includes(productId) || item.suggestedMetafieldIds.includes(numId))) {
-            isSub = true;
-            break;
-          }
-        }
-      }
-
-      if (!isMain && !isSub) {
-        excludedCartLineIds.push(line.id);
-      }
-    }
+    // Exclude ALL cart lines not part of a verified qualifying paired bundle for this offer
+    const excludedCartLineIds = input.cart.lines
+      .filter((line) => !qualifiedLineIdsForOffer.has(line.id))
+      .map((line) => line.id);
 
     candidates.push({
       message: offer.title || offer.t || `${percentage}% OFF PAIRED OFFER`,

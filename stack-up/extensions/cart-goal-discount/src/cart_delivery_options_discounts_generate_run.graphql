@@ -9,10 +9,16 @@ query DeliveryInput {
     }
   }
   cart {
+    attribute(key: "_stackup_embed_active") {
+      value
+    }
     lines {
       id
       quantity
       cost {
+        amountPerQuantity {
+          amount
+        }
         subtotalAmount {
           amount
         }

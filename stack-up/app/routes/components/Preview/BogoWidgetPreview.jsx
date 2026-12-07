@@ -49,7 +49,6 @@ export default function BogoWidgetPreview({
     showPlusIcon: widgetSettings?.display?.showPlusIcon !== false,
     showBadge: widgetSettings?.display?.showBadge !== false,
     showSavings: widgetSettings?.display?.showSavings !== false,
-    showAddToCart: widgetSettings?.display?.showAddToCart !== false,
   };
 
   const parsedBuyQty = Math.max(1, Number(buyQty) || 1);
@@ -445,26 +444,24 @@ export default function BogoWidgetPreview({
       )}
 
       {/* Single Add to Cart Action Button */}
-      {display.showAddToCart && (
-        <button
-          type="button"
-          style={{
-            width: "100%",
-            marginTop: "14px",
-            padding: "10px 16px",
-            background: styles.buttonBg,
-            color: styles.buttonTextColor,
-            border: "none",
-            borderRadius: `${styles.buttonBorderRadius}px`,
-            fontSize: "13px",
-            fontWeight: 600,
-            cursor: "pointer",
-            transition: "background 0.15s ease",
-          }}
-        >
-          {resolvedButtonText}
-        </button>
-      )}
+      <button
+        type="button"
+        style={{
+          width: "100%",
+          marginTop: "14px",
+          padding: "10px 16px",
+          background: styles.buttonBg,
+          color: styles.buttonTextColor,
+          border: "none",
+          borderRadius: `${styles.buttonBorderRadius}px`,
+          fontSize: "13px",
+          fontWeight: 600,
+          cursor: "pointer",
+          transition: "background 0.15s ease",
+        }}
+      >
+        {resolvedButtonText}
+      </button>
     </div>
   );
 

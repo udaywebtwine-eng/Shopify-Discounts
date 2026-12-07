@@ -274,7 +274,6 @@ export default function MixMatchWidgetPreview({
   const showProgressBar = widgetSettings?.display?.showProgressBar !== false;
   const showSlotNumbers = widgetSettings?.display?.showSlotNumbers !== false;
   const showSavingsPill = widgetSettings?.display?.showSavingsPill !== false;
-  const showAddToCart = widgetSettings?.display?.showAddToCart !== false;
 
   const progressPercent = Math.min(100, (currentCount / safeMax) * 100);
 
@@ -689,30 +688,28 @@ export default function MixMatchWidgetPreview({
           )}
         </div>
 
-        {showAddToCart && (
-          <button
-            type="button"
-            disabled={currentCount < safeMin}
-            style={{
-              width: "100%",
-              padding: "12px",
-              fontSize: "14px",
-              fontWeight: "600",
-              borderRadius: "8px",
-              border: "none",
-              background: currentCount >= safeMin ? buttonBg : "#9ca3af",
-              color: buttonTextColor,
-              cursor: currentCount >= safeMin ? "pointer" : "not-allowed",
-              transition: "background 0.2s ease",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "8px",
-            }}
-          >
-            {dynamicCtaText}
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={currentCount < safeMin}
+          style={{
+            width: "100%",
+            padding: "12px",
+            fontSize: "14px",
+            fontWeight: "600",
+            borderRadius: "8px",
+            border: "none",
+            background: currentCount >= safeMin ? buttonBg : "#9ca3af",
+            color: buttonTextColor,
+            cursor: currentCount >= safeMin ? "pointer" : "not-allowed",
+            transition: "background 0.2s ease",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "8px",
+          }}
+        >
+          {dynamicCtaText}
+        </button>
       </div>
     </div>
   );

@@ -36,6 +36,11 @@ export function cartDeliveryOptionsDiscountsGenerateRun(input) {
     } catch { }
   }
 
+  // 2b. Require storefront App Embed proof attribute
+  if (input.cart?.attribute?.value !== "true") {
+    return { operations: [] };
+  }
+
   // 3. Parse Active Cart Goal Offers
   const offersRaw = input.shop?.cartGoalOffers?.value;
   if (!offersRaw) {
@@ -94,7 +99,12 @@ export function cartDeliveryOptionsDiscountsGenerateRun(input) {
         }
 
         if (isEligible) {
-          offerPaidSubtotal += parseFloat(line.cost?.subtotalAmount?.amount) || 0;
+          const unitAmt = parseFloat(line.cost?.amountPerQuantity?.amount);
+          const qty = Number(line.quantity) || 1;
+          const lineAmt = (!Number.isNaN(unitAmt) && unitAmt > 0)
+            ? unitAmt * qty
+            : (parseFloat(line.cost?.subtotalAmount?.amount) || 0);
+          offerPaidSubtotal += lineAmt;
         }
       }
     }

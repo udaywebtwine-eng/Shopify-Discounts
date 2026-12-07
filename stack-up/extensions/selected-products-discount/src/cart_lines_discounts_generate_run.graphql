@@ -11,6 +11,9 @@ query CartInput {
     lines {
       id
       quantity
+      attribute(key: "_stackup_bundle") {
+        value
+      }
       cost {
         subtotalAmount {
           amount

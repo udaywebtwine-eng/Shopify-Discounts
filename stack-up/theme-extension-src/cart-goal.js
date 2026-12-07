@@ -1,5 +1,6 @@
 import { getStackUpTracker } from './lib/tracker.js';
 import { cleanVariantId, checkIsAppEnabled } from './lib/helpers.js';
+import { getStackUpCoordinator } from './lib/cartCoordinator.js';
 
 /**
  * StackUp Cart Goal - Standalone Widget Module
@@ -17,10 +18,15 @@ import { cleanVariantId, checkIsAppEnabled } from './lib/helpers.js';
   // Shared Helpers
   // =========================================================================
 
-  const originalFetch = typeof window !== 'undefined' && typeof window.fetch === 'function'
-    ? window.fetch
-    : null;
-  let isStackUpInternalFetch = false;
+  const coordinator = getStackUpCoordinator();
+  const originalFetch = coordinator?.originalFetch || (
+    typeof window !== 'undefined' && typeof window.fetch === 'function'
+      ? window.fetch
+      : null
+  );
+  function setInternalFetch(active) {
+    coordinator?.setInternalFetch?.(active);
+  }
   let lastCartGoalSyncTime = 0;
 
   function escapeHtml(str) {
@@ -300,16 +306,17 @@ import { cleanVariantId, checkIsAppEnabled } from './lib/helpers.js';
     try {
       const rootUrl = window.Shopify?.routes?.root || '/';
       let cart = null;
-      isStackUpInternalFetch = true;
+      setInternalFetch(true);
       try {
         const res = await fetch(`${rootUrl}cart.js`, { credentials: 'same-origin' });
         if (res.ok) {
           cart = await res.json();
+          coordinator?.syncEmbedAttributeFromCart?.(cart);
         }
       } catch (fetchErr) {
         console.warn('[StackUp:CartGoal] cart.js fetch notice:', fetchErr);
       } finally {
-        isStackUpInternalFetch = false;
+        setInternalFetch(false);
       }
 
       const isSpecificProducts = offer.applyTo === 'PRODUCTS' && Array.isArray(offer.products) && offer.products.length > 0;
@@ -1024,7 +1031,7 @@ import { cleanVariantId, checkIsAppEnabled } from './lib/helpers.js';
 
       if (outdatedGiftsInCart.length > 0 && !isCartGoalUpdating) {
         isCartGoalUpdating = true;
-        isStackUpInternalFetch = true;
+        setInternalFetch(true);
         try {
           for (const oldGift of outdatedGiftsInCart) {
             await fetch(`${rootUrl}cart/change.js`, {
@@ -1042,7 +1049,7 @@ import { cleanVariantId, checkIsAppEnabled } from './lib/helpers.js';
         } catch (giftRemoveErr) {
           console.warn('[StackUp:CartGoal] Could not auto-remove outdated free gift:', giftRemoveErr);
         } finally {
-          isStackUpInternalFetch = false;
+          setInternalFetch(false);
           setTimeout(() => { isCartGoalUpdating = false; }, 400);
         }
       } else if (eligibleGiftVariantId) {
@@ -1060,7 +1067,7 @@ import { cleanVariantId, checkIsAppEnabled } from './lib/helpers.js';
 
         if (!isAlreadyInCart && !isCartGoalUpdating) {
           isCartGoalUpdating = true;
-          isStackUpInternalFetch = true;
+          setInternalFetch(true);
           try {
             const addRes = await fetch(`${rootUrl}cart/add.js`, {
               method: 'POST',
@@ -1083,13 +1090,13 @@ import { cleanVariantId, checkIsAppEnabled } from './lib/helpers.js';
           } catch (giftAddErr) {
             console.warn('[StackUp:CartGoal] Could not auto-add free gift:', giftAddErr);
           } finally {
-            isStackUpInternalFetch = false;
+            setInternalFetch(false);
             setTimeout(() => { isCartGoalUpdating = false; }, 400);
           }
         }
       } else if (freeGiftInCart && !isCartGoalUpdating) {
         isCartGoalUpdating = true;
-        isStackUpInternalFetch = true;
+        setInternalFetch(true);
         try {
           const changeRes = await fetch(`${rootUrl}cart/change.js`, {
             method: 'POST',
@@ -1104,7 +1111,7 @@ import { cleanVariantId, checkIsAppEnabled } from './lib/helpers.js';
         } catch (giftRemoveErr) {
           console.warn('[StackUp:CartGoal] Could not auto-remove unqualified free gift:', giftRemoveErr);
         } finally {
-          isStackUpInternalFetch = false;
+          setInternalFetch(false);
           setTimeout(() => { isCartGoalUpdating = false; }, 400);
         }
       }
@@ -1145,61 +1152,17 @@ import { cleanVariantId, checkIsAppEnabled } from './lib/helpers.js';
   function initStackUpCartInterceptors() {
     if (!originalFetch) return;
 
-    // 1. Fetch Interceptor: Triggers live Cart Goal auto-sync on cart API calls
-    if (!window._stackupFetchIntercepted && typeof window.fetch === 'function') {
-      window._stackupFetchIntercepted = true;
-      const baseFetch = window.fetch;
-      window.fetch = function () {
-        const rawUrl = arguments[0];
-        const url = typeof rawUrl === 'string' ? rawUrl : (rawUrl && rawUrl.url ? rawUrl.url : '');
-        const isCartApi = typeof url === 'string' && (
-          url.includes('/cart/add') ||
-          url.includes('/cart/change') ||
-          url.includes('/cart/update') ||
-          url.includes('/cart/clear')
-        );
-
-        const promise = baseFetch.apply(this, arguments);
-
-        if (isCartApi && !isCartGoalUpdating && !isStackUpInternalFetch && !window._stackupInternalFetch) {
-          promise.then(() => {
-            if (typeof queueCartGoalSync === 'function') {
-              queueCartGoalSync(250);
-            }
-          }).catch(() => { });
+    // 1. Register with central StackUp sequential cart coordinator (no duplicate fetch/XHR patches)
+    if (!window._stackupCartGoalCoordinatorBound) {
+      window._stackupCartGoalCoordinatorBound = true;
+      coordinator?.onCartChanged?.((delay) => {
+        if (!isCartGoalUpdating && typeof queueCartGoalSync === 'function') {
+          queueCartGoalSync(delay ?? 200);
         }
-
-        return promise;
-      };
+      });
     }
 
-    // 2. XMLHttpRequest Interceptor for Cart Goal sync
-    if (!window._stackupXHRIntercepted && window.XMLHttpRequest) {
-      window._stackupXHRIntercepted = true;
-      const originalOpen = XMLHttpRequest.prototype.open;
-      const originalSend = XMLHttpRequest.prototype.send;
-      XMLHttpRequest.prototype.open = function (method, url) {
-        this._stackupUrl = url;
-        return originalOpen.apply(this, arguments);
-      };
-      XMLHttpRequest.prototype.send = function () {
-        if (this._stackupUrl && typeof this._stackupUrl === 'string' && (
-          this._stackupUrl.includes('/cart/add') ||
-          this._stackupUrl.includes('/cart/change') ||
-          this._stackupUrl.includes('/cart/update') ||
-          this._stackupUrl.includes('/cart/clear')
-        )) {
-          this.addEventListener('load', () => {
-            if (!isCartGoalUpdating && !isStackUpInternalFetch && !window._stackupInternalFetch && typeof queueCartGoalSync === 'function') {
-              queueCartGoalSync(250);
-            }
-          });
-        }
-        return originalSend.apply(this, arguments);
-      };
-    }
-
-    // 3. Listen for custom theme cart events (bind once)
+    // 2. Listen for custom theme cart events (bind once)
     if (!window._stackupCartGoalListenersBound) {
       window._stackupCartGoalListenersBound = true;
 

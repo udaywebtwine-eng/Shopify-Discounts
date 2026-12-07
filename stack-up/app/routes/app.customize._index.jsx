@@ -189,7 +189,7 @@ export default function Customization() {
         <s-stack gap="small-500">
           <s-heading>Customize Storefront Widgets</s-heading>
           <s-paragraph color="subdued">
-            Personalize the colors, text, badges, and button behavior for each StackUp widget to match your store’s theme.
+            Personalize the colors, text, badges, and button styling for each StackUp widget to match your store’s theme.
           </s-paragraph>
         </s-stack>
       </s-box>

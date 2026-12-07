@@ -88,11 +88,14 @@ export function cartLinesDiscountsGenerateRun(input) {
   // 4. Parse shop-level offers fallback map (if present)
   const shopOffersMap = parseJson(input.shop?.offersMetafield?.value) || {};
 
-  // 5. Aggregate cart lines by product ID
+  // 5. Aggregate strictly storefront-tagged BOGO cart lines (`_stackup_bundle: bogo_*`)
   const productGroups = new Map();
 
   for (const line of input.cart.lines) {
     if (line.merchandise?.__typename === 'ProductVariant') {
+      const bundleAttr = line.attribute?.value ? String(line.attribute.value).trim() : '';
+      if (!bundleAttr.startsWith('bogo_')) continue;
+
       const prod = line.merchandise.product;
       if (!prod?.id) continue;
 
@@ -138,6 +141,18 @@ export function cartLinesDiscountsGenerateRun(input) {
 
     if (!offer) continue;
 
+    const cleanOfferId = offer.id || offer.numericId ? getNumericId(offer.id || offer.numericId) : '';
+    const buyLines = group.lines.filter((l) => {
+      const tag = l.attribute?.value ? String(l.attribute.value).trim() : '';
+      if (!tag.startsWith('bogo_')) return false;
+      const seg = tag.slice('bogo_'.length).split('_')[0] || '';
+      if (!seg || seg === 'sample-offer' || seg === 'sample' || seg === 'bogo') return true;
+      return seg === prodNumId || (cleanOfferId && seg === cleanOfferId) || !cleanOfferId;
+    });
+    const buyTotalQuantity = buyLines.reduce((sum, l) => sum + (Number(l.quantity) || 1), 0);
+    if (buyTotalQuantity < 1) continue;
+    const buyBundleTags = new Set(buyLines.map((l) => String(l.attribute?.value || '').trim()).filter(Boolean));
+
     const dealType = String(offer.dealType || 'BOGO').toUpperCase();
     const buyQty = Math.max(1, Number(offer.buyQty || 1));
     const getQty = Math.max(1, Number(offer.getQty || 1));
@@ -172,7 +187,7 @@ export function cartLinesDiscountsGenerateRun(input) {
       // Reward is the SAME product
       // Total required units for 1 complete set = buyQty + getQty
       const setRequiredUnits = buyQty + getQty;
-      const totalSets = Math.floor(group.totalQuantity / setRequiredUnits);
+      const totalSets = Math.floor(buyTotalQuantity / setRequiredUnits);
       if (totalSets < 1) continue;
 
       const targetedByLineId = new Map();
@@ -180,7 +195,7 @@ export function cartLinesDiscountsGenerateRun(input) {
       let totalLeftoverQty = 0;
 
       // Pass 1: Allocate exact per-variant sets first (e.g. 2x Waist 28 -> 1 discounted Waist 28)
-      for (const line of group.lines) {
+      for (const line of buyLines) {
         const lineQty = Number(line.quantity) || 1;
         const lineSets = Math.floor(lineQty / setRequiredUnits);
         const lineRewardUnits = lineSets * getQty;
@@ -214,7 +229,7 @@ export function cartLinesDiscountsGenerateRun(input) {
         }
       }
 
-      for (const line of group.lines) {
+      for (const line of buyLines) {
         const targetedFromLine = targetedByLineId.get(line.id) || 0;
         if (targetedFromLine <= 0) continue;
 
@@ -237,17 +252,27 @@ export function cartLinesDiscountsGenerateRun(input) {
       }
     } else {
       // Reward is a DIFFERENT product
-      const sets = Math.floor(group.totalQuantity / buyQty);
+      const sets = Math.floor(buyTotalQuantity / buyQty);
       if (sets < 1) continue;
 
       const targetGroup = productGroups.get(rewardProdNumId);
       if (!targetGroup || targetGroup.totalQuantity < 1) continue;
 
+      const rewardLines = targetGroup.lines.filter((l) => {
+        const tag = l.attribute?.value ? String(l.attribute.value).trim() : '';
+        if (buyBundleTags.has(tag)) return true;
+        if (!tag.startsWith('bogo_')) return false;
+        const seg = tag.slice('bogo_'.length).split('_')[0] || '';
+        return cleanOfferId ? seg === cleanOfferId : seg === prodNumId;
+      });
+      const availableRewardQty = rewardLines.reduce((sum, l) => sum + (Number(l.quantity) || 1), 0);
+      if (availableRewardQty < 1) continue;
+
       const maxRewardUnitsAllowed = sets * getQty;
-      let remainingRewardToTarget = Math.min(targetGroup.totalQuantity, maxRewardUnitsAllowed);
+      let remainingRewardToTarget = Math.min(availableRewardQty, maxRewardUnitsAllowed);
 
       // Sort reward lines by unit price ascending
-      const sortedRewardLines = [...targetGroup.lines].sort((a, b) => {
+      const sortedRewardLines = [...rewardLines].sort((a, b) => {
         const costA = Number(a.cost?.subtotalAmount?.amount) || 0;
         const qtyA = Number(a.quantity) || 1;
         const unitA = costA / qtyA;

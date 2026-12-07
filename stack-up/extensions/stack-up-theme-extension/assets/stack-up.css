@@ -1795,3 +1795,29 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   color: #991b1b;
   font-size: 12px;
 }
+
+/* ==========================================================================
+   Theme-Scoped App Embed Isolation & Smart Button Ownership
+   ========================================================================== */
+html:not(.stackup-active) .stackup-paired-widget:not([data-is-editor="true"]),
+html:not(.stackup-active) .stackup-addons-widget:not([data-is-editor="true"]),
+html:not(.stackup-active) .stackup-volume-widget:not([data-is-editor="true"]),
+html:not(.stackup-active) .stackup-bogo-container:not([data-is-editor="true"]),
+html:not(.stackup-active) .stackup-mix-match-widget:not([data-is-editor="true"]),
+html:not(.stackup-active) .stackup-cart-goal-wrapper:not([data-is-editor="true"]) {
+  display: none !important;
+}
+
+.stackup-paired-widget[data-show-atc="false"] .stackup-add-button,
+.stackup-addons-widget[data-show-atc="false"] .stackup-addons-add-btn,
+.stackup-volume-widget[data-show-atc="false"] .stackup-volume-atc-wrap,
+.stackup-volume-widget[data-show-atc="false"] .stackup-volume-atc-btn,
+.stackup-bogo-container[data-show-atc="false"] #stackup-bogo-add-btn,
+.stackup-bogo-container[data-show-atc="false"] .stackup-bogo-add-btn,
+.stackup-mix-match-widget[data-show-atc="false"] .stackup-mm-submit-btn {
+  display: none !important;
+}
+
+.stackup-hide-payment-button .shopify-payment-button {
+  display: none !important;
+}

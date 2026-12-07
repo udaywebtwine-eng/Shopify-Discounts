@@ -78,7 +78,6 @@ export default function VolumeWidgetPreview({
     showDivider: widgetSettings?.display?.showDivider !== false,
     showBadge: widgetSettings?.display?.showBadge !== false,
     showSavings: widgetSettings?.display?.showSavings !== false,
-    showAddToCart: widgetSettings?.display?.showAddToCart !== false,
   };
 
   const globalHeading = widgetSettings?.content?.heading || "{widgettitle}";
@@ -375,48 +374,45 @@ export default function VolumeWidgetPreview({
       </div>
 
       {/* Footer / CTA Button */}
-      {(display.showAddToCart || (display.showSavings && savedAmount > 0)) && (
-        <div style={{ marginTop: "16px" }}>
-          {display.showAddToCart && (
-            <button
-              type="button"
-              style={{
-                width: "100%",
-                background: styles.buttonBg,
-                color: styles.buttonTextColor,
-                border: "none",
-                borderRadius: `${Math.max(6, styles.borderRadius - 4)}px`,
-                padding: "13px 16px",
-                fontSize: "14px",
-                fontWeight: 700,
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "8px",
-                boxShadow: "0 2px 4px rgba(0,0,0,0.08)",
-                transition: "opacity 0.15s ease",
-              }}
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-                <line x1="3" y1="6" x2="21" y2="6" />
-                <path d="M16 10a4 4 0 0 1-8 0" />
-              </svg>
-              <span>
-                {customButtonText.replace(/\{quantity\}/gi, String(activeQty))} • {formatMoney(discountedTotal, shopCurrency)}
-              </span>
-            </button>
-          )}
+      <div style={{ marginTop: "16px" }}>
+        <button
+          type="button"
+          style={{
+            width: "100%",
+            background: styles.buttonBg,
+            color: styles.buttonTextColor,
+            border: "none",
+            borderRadius: `${Math.max(6, styles.borderRadius - 4)}px`,
+            padding: "13px 16px",
+            fontSize: "14px",
+            fontWeight: 700,
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "8px",
+            boxShadow: "0 2px 4px rgba(0,0,0,0.08)",
+            transition: "opacity 0.15s ease",
+          }}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <span>
+            {customButtonText.replace(/\{quantity\}/gi, String(activeQty))} • {formatMoney(discountedTotal, shopCurrency)}
+          </span>
+        </button>
 
           {display.showSavings && savedAmount > 0 && (
             <div
@@ -442,8 +438,7 @@ export default function VolumeWidgetPreview({
               </span>
             </div>
           )}
-        </div>
-      )}
+          </div>
     </div>
   );
 

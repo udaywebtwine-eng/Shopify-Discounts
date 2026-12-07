@@ -2,9 +2,9 @@ import { getStackUpTracker } from './lib/tracker.js';
 import {
   formatMoney,
   cleanVariantId,
-  extractVariantIdFromFetch,
-  extractSectionsFromFetch,
+  checkIsAppEnabled,
 } from './lib/helpers.js';
+import { getStackUpCoordinator } from './lib/cartCoordinator.js';
 
 /**
  * StackUp Selected Products / Add-Ons Widget
@@ -25,57 +25,7 @@ function getSelectedTrackOfferId(widget) {
 (function () {
   'use strict';
 
-  const originalFetch = typeof window !== 'undefined' && typeof window.fetch === 'function'
-    ? window.fetch
-    : null;
-  let isStackUpInternalFetch = false;
-
-  function setInternalFetch(active) {
-    isStackUpInternalFetch = active;
-    window._stackupInternalFetch = active;
-  }
-
-  function extractQuantityFromFetch(input, init) {
-    let qty = 1;
-    try {
-      const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-      if (typeof url === 'string' && url.includes('quantity=')) {
-        const parsedUrl = new URL(url, window.location.origin);
-        const q = parsedUrl.searchParams.get('quantity');
-        if (q) qty = parseInt(q, 10) || 1;
-      }
-      const body = init?.body || (input && typeof input !== 'string' ? input.body : null);
-      if (body) {
-        if (typeof FormData !== 'undefined' && body instanceof FormData) {
-          const q = body.get('quantity') || body.get('items[0][quantity]');
-          if (q) qty = parseInt(q, 10) || 1;
-        } else if (typeof URLSearchParams !== 'undefined' && body instanceof URLSearchParams) {
-          const q = body.get('quantity') || body.get('items[0][quantity]');
-          if (q) qty = parseInt(q, 10) || 1;
-        } else if (typeof body === 'string') {
-          try {
-            const parsed = JSON.parse(body);
-            const q = parsed.quantity || parsed.items?.[0]?.quantity;
-            if (q) qty = parseInt(q, 10) || 1;
-          } catch {
-            const match = body.match(/(?:^|&)quantity=([^&]+)/);
-            if (match) qty = parseInt(decodeURIComponent(match[1]), 10) || 1;
-          }
-        }
-      }
-    } catch { }
-
-    if (qty <= 1) {
-      const formQtyInput = document.querySelector('form[action*="/cart/add"] [name="quantity"]');
-      if (formQtyInput && formQtyInput.value) {
-        const parsed = parseInt(formQtyInput.value, 10);
-        if (parsed > 0) qty = parsed;
-      }
-    }
-
-    if (qty <= 0) qty = 1;
-    return qty;
-  }
+  const coordinator = getStackUpCoordinator();
 
   function isMainProductVariant(widget, variantId) {
     if (!variantId) return true;
@@ -334,11 +284,67 @@ function getSelectedTrackOfferId(widget) {
           await handleAddonsAddToCart(widget, addBtn);
         });
       }
+
+      // Register widget with unified StackUp coordinator for smart ownership & native interception
+      coordinator?.registerWidget?.({
+        element: widget,
+        type: 'selected',
+        offerId: widget.dataset.offerId || '',
+        isActiveOnPage: () => checkIsAppEnabled() || widget.dataset.isEditor === 'true',
+        getMainVariantIds: () =>
+          (widget.dataset.mainVariantIds || widget.dataset.mainVariantId || '')
+            .split(',')
+            .map(cleanVariantId)
+            .filter(Boolean),
+        prepareNativeAdd: ({ variantId, quantity }) => {
+          const checkedItems = Array.isArray(widget._checkedItems)
+            ? widget._checkedItems.filter((item) => item.id && item.id !== 'sample')
+            : [];
+          if (checkedItems.length === 0) return null;
+
+          const effectiveVar = variantId || widget.dataset.mainVariantId;
+          if (!isMainProductVariant(widget, effectiveVar)) return null;
+          if (!isEligibleBundleVariant(widget, effectiveVar)) return null;
+
+          const cleanMain = cleanVariantId(effectiveVar);
+          if (!cleanMain || cleanMain === 'preview') return null;
+
+          const mult = Math.max(1, quantity || 1);
+          const offerId = widget.dataset.offerId || widget.dataset.mainProductId || 'selected';
+          const bundleTag = `selected_${offerId}_${coordinator.generateBundleInstanceId()}`;
+
+          const items = [
+            {
+              id: parseInt(cleanMain, 10) || cleanMain,
+              quantity: mult,
+              properties: { _stackup_bundle: bundleTag },
+            },
+          ];
+          for (const item of checkedItems) {
+            const cid = cleanVariantId(item.id);
+            if (cid) {
+              items.push({
+                id: parseInt(cid, 10) || cid,
+                quantity: (item.quantity || 1) * mult,
+                properties: { _stackup_bundle: bundleTag },
+              });
+            }
+          }
+
+          return {
+            bundleTag,
+            items,
+            onTrack: () => {
+              const offerTrackId = getSelectedTrackOfferId(widget);
+              if (offerTrackId) getStackUpTracker().trackCartClick(offerTrackId);
+            },
+          };
+        },
+      });
     });
   }
 
   async function handleAddonsAddToCart(widget, triggerBtn) {
-    const rootUrl = window.Shopify?.routes?.root || '/';
 
     // 1. Gather checked add-on products directly from DOM
     const checkedItems = [];
@@ -383,14 +389,26 @@ function getSelectedTrackOfferId(widget) {
       return;
     }
 
+    const offerId = widget.dataset.offerId || widget.dataset.mainProductId || 'selected';
+    const bundleInstanceId = coordinator?.generateBundleInstanceId?.() || `${Date.now()}`;
+    const bundleTag = `selected_${offerId}_${bundleInstanceId}`;
+
     const itemsToAdd = [];
     if (mainVariantId && mainVariantId !== 'preview') {
-      itemsToAdd.push({ id: mainVariantId, quantity: mainQty });
+      itemsToAdd.push({
+        id: mainVariantId,
+        quantity: mainQty,
+        properties: { _stackup_bundle: bundleTag },
+      });
     }
 
     for (const addon of checkedItems) {
       if (addon.id && !String(addon.id).includes('sample')) {
-        itemsToAdd.push({ id: addon.id, quantity: addon.quantity || 1 });
+        itemsToAdd.push({
+          id: addon.id,
+          quantity: addon.quantity || 1,
+          properties: { _stackup_bundle: bundleTag },
+        });
       }
     }
 
@@ -411,50 +429,14 @@ function getSelectedTrackOfferId(widget) {
 
     try {
       const selectedOfferId = getSelectedTrackOfferId(widget);
-      if (selectedOfferId) {
-        getStackUpTracker().trackCartClick(selectedOfferId);
-      }
-      setInternalFetch(true);
-      const addResponse = await (originalFetch || fetch)(`${rootUrl}cart/add.js`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          items: itemsToAdd,
-        }),
+      await coordinator.handleCustomWidgetAddToCart({
+        items: itemsToAdd,
+        trackFn: selectedOfferId
+          ? () => getStackUpTracker().trackCartClick(selectedOfferId)
+          : null,
+        redirectToCheckout: true,
       });
-      setInternalFetch(false);
-
-      const responseData = await addResponse.json().catch(() => ({}));
-
-      if (!addResponse.ok) {
-        throw new Error(responseData.description || responseData.message || 'One or more items are out of stock.');
-      }
-
-      // Fetch fresh cart data to ensure UI updates
-      try {
-        const cartRes = await originalFetch(`${rootUrl}cart.js`);
-        const cartData = await cartRes.json();
-        if (cartData) {
-          document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart: cartData } }));
-          document.dispatchEvent(new CustomEvent('cart:refresh', { detail: { cart: cartData } }));
-          document.documentElement.dispatchEvent(new CustomEvent('theme:cart:update', { detail: { cart: cartData } }));
-          if (window.Shopify && typeof window.Shopify.onCartUpdate === 'function') {
-            window.Shopify.onCartUpdate(cartData);
-          }
-        }
-      } catch (e) {
-        // Fallback: at least dispatch basic events
-        document.dispatchEvent(new CustomEvent('cart:refresh', { bubbles: true }));
-        document.dispatchEvent(new CustomEvent('theme:cart:changed', { bubbles: true }));
-      }
-
-      // Direct redirect to checkout so discount applies immediately
-      window.location.href = `${rootUrl}checkout`;
     } catch (err) {
-      setInternalFetch(false);
       console.error('[StackUp] Add-ons add to cart error:', err);
       if (stockAlert && alertText) {
         alertText.textContent = err.message || 'Could not add items to cart. Please try again.';
@@ -469,320 +451,7 @@ function getSelectedTrackOfferId(widget) {
   }
 
   function initStackUpCartInterceptors() {
-    if (!originalFetch) return;
-
-    // 1. Fetch Interceptor: Handles AJAX /cart/add and updates Cart Drawer (sections)
-    if (!window._stackupSelectedFetchIntercepted && typeof window.fetch === 'function') {
-      window._stackupSelectedFetchIntercepted = true;
-      const baseFetch = window.fetch;
-      window.fetch = async function () {
-        const rawUrl = arguments[0];
-        const url = typeof rawUrl === 'string' ? rawUrl : (rawUrl && rawUrl.url ? rawUrl.url : '');
-
-        const isCartAdd = typeof url === 'string' && (
-          url.includes('/cart/add.js') ||
-          url.includes('/cart/add.json') ||
-          url.endsWith('/cart/add') ||
-          url.includes('/cart/add?')
-        );
-
-        // Native Theme Add to Cart Interception for Selected Products / Add-ons (Native Mode)
-        if (isCartAdd && !isStackUpInternalFetch && !window._stackupInternalFetch) {
-          const nativeWidget = document.querySelector('.stackup-addons-widget[data-show-atc="false"]');
-          const checkedItems = nativeWidget && Array.isArray(nativeWidget._checkedItems)
-            ? nativeWidget._checkedItems.filter((item) => item.id && item.id !== 'sample')
-            : [];
-
-          const incomingVariantId = extractVariantIdFromFetch(rawUrl, arguments[1]);
-          const isTargetMainProduct = nativeWidget ? isMainProductVariant(nativeWidget, incomingVariantId) : false;
-          const isBundleEligible = nativeWidget ? isEligibleBundleVariant(nativeWidget, incomingVariantId) : false;
-
-          if (nativeWidget && checkedItems.length > 0 && isTargetMainProduct && isBundleEligible) {
-            try {
-              const incomingQty = extractQuantityFromFetch(rawUrl, arguments[1]);
-              const { sections, sectionsUrl } = extractSectionsFromFetch(rawUrl, arguments[1]);
-
-              // 1. Submit original request for main product
-              const origResponse = await baseFetch.apply(this, arguments);
-              if (!origResponse.ok) {
-                return origResponse;
-              }
-
-              // 2. Add checked add-ons (scaled by main product quantity)
-              const rootUrl = window.Shopify?.routes?.root || '/';
-              const itemsToAdd = checkedItems.map((item) => ({
-                id: cleanVariantId(item.id),
-                quantity: (item.quantity || 1) * incomingQty,
-              }));
-
-              const addPayload = { items: itemsToAdd };
-              if (sections) {
-                addPayload.sections = sections;
-                if (sectionsUrl) addPayload.sections_url = sectionsUrl;
-              }
-
-              const nativeOfferId = getSelectedTrackOfferId(nativeWidget);
-              if (nativeOfferId) {
-                getStackUpTracker().trackCartClick(nativeOfferId);
-              }
-              setInternalFetch(true);
-              let subResponse;
-              try {
-                subResponse = await originalFetch(`${rootUrl}cart/add.js`, {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                  },
-                  body: JSON.stringify(addPayload),
-                });
-              } finally {
-                setInternalFetch(false);
-              }
-
-              // 3. Dispatch standard cart events so all theme cart drawers and bars update
-              try {
-                const cartRes = await originalFetch(`${rootUrl}cart.js`);
-                const cartData = await cartRes.json();
-                if (cartData) {
-                  document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart: cartData } }));
-                  document.dispatchEvent(new CustomEvent('cart:refresh', { detail: { cart: cartData } }));
-                  document.documentElement.dispatchEvent(new CustomEvent('theme:cart:update', { detail: { cart: cartData } }));
-                  if (window.Shopify && typeof window.Shopify.onCartUpdate === 'function') {
-                    window.Shopify.onCartUpdate(cartData);
-                  }
-                }
-              } catch { }
-
-              // 4. Return merged response if sections were requested so native drawer opens with all items
-              if (sections && subResponse.ok) {
-                try {
-                  const origJson = await origResponse.clone().json();
-                  const subJson = await subResponse.json();
-                  const mergedJson = Object.assign({}, origJson, {
-                    sections: subJson.sections || origJson.sections,
-                  });
-                  const safeHeaders = new Headers();
-                  safeHeaders.set('Content-Type', 'application/json');
-                  return new Response(JSON.stringify(mergedJson), {
-                    status: origResponse.status,
-                    statusText: origResponse.statusText,
-                    headers: safeHeaders,
-                  });
-                } catch {
-                  return origResponse;
-                }
-              }
-
-              return origResponse;
-            } catch (err) {
-              setInternalFetch(false);
-              return baseFetch.apply(this, arguments);
-            }
-          }
-        }
-
-        // Standard execution for all other requests
-        return baseFetch.apply(this, arguments);
-      };
-    }
-
-    // 2. XMLHttpRequest Interceptor
-    if (!window._stackupSelectedXHRIntercepted && window.XMLHttpRequest) {
-      window._stackupSelectedXHRIntercepted = true;
-      const originalOpen = XMLHttpRequest.prototype.open;
-      const originalSend = XMLHttpRequest.prototype.send;
-      XMLHttpRequest.prototype.open = function (method, url) {
-        this._stackupUrl = url;
-        return originalOpen.apply(this, arguments);
-      };
-      XMLHttpRequest.prototype.send = function () {
-        if (this._stackupUrl && typeof this._stackupUrl === 'string' && this._stackupUrl.includes('/cart/add')) {
-          this.addEventListener('load', async () => {
-            if (this.status >= 200 && this.status < 300 && !isStackUpInternalFetch && !window._stackupInternalFetch) {
-              const nativeWidget = document.querySelector('.stackup-addons-widget[data-show-atc="false"]');
-              const checkedItems = nativeWidget && Array.isArray(nativeWidget._checkedItems)
-                ? nativeWidget._checkedItems.filter((item) => item.id && item.id !== 'sample')
-                : [];
-              if (nativeWidget && checkedItems.length > 0) {
-                const rootUrl = window.Shopify?.routes?.root || '/';
-                const formQtyInput = document.querySelector('form[action*="/cart/add"] [name="quantity"]');
-                const xhrMainQty = formQtyInput ? Math.max(1, parseInt(formQtyInput.value, 10) || 1) : 1;
-                const mainInput = document.querySelector('form[action*="/cart/add"] [name="id"]');
-                const mainVarId = mainInput ? mainInput.value : nativeWidget.dataset.mainVariantId;
-
-                if (isMainProductVariant(nativeWidget, mainVarId) && isEligibleBundleVariant(nativeWidget, mainVarId)) {
-                  const itemsToAdd = checkedItems.map((item) => ({
-                    id: cleanVariantId(item.id),
-                    quantity: (item.quantity || 1) * xhrMainQty,
-                  }));
-                  try {
-                    const nativeOfferId = getSelectedTrackOfferId(nativeWidget);
-                    if (nativeOfferId) {
-                      getStackUpTracker().trackCartClick(nativeOfferId);
-                    }
-                    setInternalFetch(true);
-                    await originalFetch(`${rootUrl}cart/add.js`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                      body: JSON.stringify({ items: itemsToAdd }),
-                    });
-                    setInternalFetch(false);
-                    const cartRes = await originalFetch(`${rootUrl}cart.js`);
-                    const cartData = await cartRes.json();
-                    if (cartData) {
-                      document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart: cartData } }));
-                      document.dispatchEvent(new CustomEvent('cart:refresh', { detail: { cart: cartData } }));
-                    }
-                  } catch {
-                    setInternalFetch(false);
-                  }
-                }
-              }
-            }
-          });
-        }
-        return originalSend.apply(this, arguments);
-      };
-    }
-
-    // 3. Non-AJAX Form Submission Interceptor for Selected Products (Native Mode)
-    if (!window._stackupSelectedFormSubmitAttached) {
-      window._stackupSelectedFormSubmitAttached = true;
-      document.addEventListener('submit', function (e) {
-        const form = e.target;
-        if (!form || !form.action || !form.action.includes('/cart/add')) return;
-
-        const nativeWidget = document.querySelector('.stackup-addons-widget[data-show-atc="false"]');
-        if (!nativeWidget) return;
-
-        const checkedItems = Array.isArray(nativeWidget._checkedItems)
-          ? nativeWidget._checkedItems.filter((item) => item.id && item.id !== 'sample')
-          : [];
-        if (checkedItems.length === 0) return;
-
-        const mainInput = form.querySelector('[name="id"]');
-        const mainVariantId = mainInput ? mainInput.value : nativeWidget.dataset.mainVariantId;
-        if (!isMainProductVariant(nativeWidget, mainVariantId)) return;
-        if (!isEligibleBundleVariant(nativeWidget, mainVariantId)) return;
-
-        // Allow theme AJAX scripts to call e.preventDefault() first
-        setTimeout(async () => {
-          if (e.defaultPrevented) return; // Handled by fetch interceptor
-
-          // Theme did NOT prevent default - standard full-page form submit
-          e.preventDefault();
-
-          const rootUrl = window.Shopify?.routes?.root || '/';
-          const mainQtyInput = form.querySelector('[name="quantity"]');
-          const userMultiplier = mainQtyInput ? Math.max(1, parseInt(mainQtyInput.value, 10) || 1) : 1;
-
-          const itemsToAdd = [];
-          if (mainVariantId && mainVariantId !== 'preview') {
-            itemsToAdd.push({ id: cleanVariantId(mainVariantId), quantity: userMultiplier });
-          }
-          for (const item of checkedItems) {
-            itemsToAdd.push({ id: cleanVariantId(item.id), quantity: (item.quantity || 1) * userMultiplier });
-          }
-
-          if (itemsToAdd.length === 0) return;
-
-          try {
-            const nativeOfferId = getSelectedTrackOfferId(nativeWidget);
-            if (nativeOfferId) {
-              getStackUpTracker().trackCartClick(nativeOfferId);
-            }
-            setInternalFetch(true);
-            await originalFetch(`${rootUrl}cart/add.js`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-              },
-              body: JSON.stringify({ items: itemsToAdd }),
-            });
-            setInternalFetch(false);
-
-            const returnTo = form.querySelector('[name="return_to"]')?.value;
-            const safeReturnTo = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : `${rootUrl}cart`;
-            window.location.href = safeReturnTo;
-          } catch (err) {
-            setInternalFetch(false);
-            form.submit();
-          }
-        }, 0);
-      }, false);
-    }
-
-    // 4. Buy It Now (Shopify Payment Button) Interceptor for Selected Products (Native Mode)
-    if (!window._stackupSelectedBuyNowAttached) {
-      window._stackupSelectedBuyNowAttached = true;
-      document.addEventListener('click', async function (e) {
-        const buyNowBtn = e.target && e.target.closest && e.target.closest('.shopify-payment-button button, [data-testid="Checkout-button"]');
-        if (!buyNowBtn) return;
-
-        const nativeWidget = document.querySelector('.stackup-addons-widget[data-show-atc="false"]');
-        if (!nativeWidget) return;
-
-        const checkedItems = Array.isArray(nativeWidget._checkedItems)
-          ? nativeWidget._checkedItems.filter((item) => item.id && item.id !== 'sample')
-          : [];
-        if (checkedItems.length === 0) return;
-
-        const form = buyNowBtn.closest('form') || document.querySelector('form[action*="/cart/add"]');
-        const mainInput = form ? form.querySelector('[name="id"]') : null;
-        const mainVariantId = mainInput ? mainInput.value : nativeWidget.dataset.mainVariantId;
-        if (!isMainProductVariant(nativeWidget, mainVariantId)) return;
-        if (!isEligibleBundleVariant(nativeWidget, mainVariantId)) return;
-
-        // Bundle items are selected: intercept native Buy It Now to buy the complete bundle
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-
-        const mainQtyInput = form ? form.querySelector('[name="quantity"]') : null;
-        const userMultiplier = mainQtyInput ? Math.max(1, parseInt(mainQtyInput.value, 10) || 1) : 1;
-
-        const itemsToAdd = [];
-        if (mainVariantId && mainVariantId !== 'preview') {
-          itemsToAdd.push({ id: cleanVariantId(mainVariantId), quantity: userMultiplier });
-        }
-        for (const item of checkedItems) {
-          itemsToAdd.push({ id: cleanVariantId(item.id), quantity: (item.quantity || 1) * userMultiplier });
-        }
-
-        if (itemsToAdd.length === 0) return;
-
-        buyNowBtn.disabled = true;
-        buyNowBtn.style.opacity = '0.6';
-
-        try {
-          const nativeOfferId = getSelectedTrackOfferId(nativeWidget);
-          if (nativeOfferId) {
-            getStackUpTracker().trackCartClick(nativeOfferId);
-          }
-          const rootUrl = window.Shopify?.routes?.root || '/';
-          setInternalFetch(true);
-          const addRes = await originalFetch(`${rootUrl}cart/add.js`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-            },
-            body: JSON.stringify({ items: itemsToAdd }),
-          });
-          setInternalFetch(false);
-
-          if (!addRes.ok) throw new Error('Add to cart failed');
-
-          window.location.href = `${rootUrl}checkout`;
-        } catch (err) {
-          setInternalFetch(false);
-          buyNowBtn.disabled = false;
-          buyNowBtn.style.opacity = '1';
-        }
-      }, true); // Capture phase ensures we run before Shopify payment button listeners
-    }
+    coordinator?.scheduleReconcile?.();
   }
 
   window.addEventListener('pageshow', () => {
@@ -801,20 +470,12 @@ function getSelectedTrackOfferId(widget) {
     });
   });
 
-  function checkIsAppEnabled() {
-    return !!(
-      document.querySelector('[data-stackup-embed-active]') ||
-      window.StackUpAppEmbedActive === true ||
-      document.documentElement.classList.contains('stackup-active') ||
-      (document.body && document.body.classList.contains('stackup-active'))
-    );
-  }
-
   function initSelectedModule() {
     const isEmbedActive = checkIsAppEnabled();
     const widgets = document.querySelectorAll('.stackup-addons-widget');
     if (!isEmbedActive) {
       widgets.forEach((w) => {
+        if (w.dataset.isEditor === 'true') return;
         w.classList.remove('stackup-visible');
         w.style.setProperty('display', 'none', 'important');
       });
@@ -826,6 +487,7 @@ function getSelectedTrackOfferId(widget) {
     });
     try { initStackUpCartInterceptors(); } catch (e) { console.warn('[StackUp:Selected] Cart interceptors init warning:', e); }
     try { initStackUpAddonsWidgets(); } catch (e) { console.warn('[StackUp:Selected] Addons widget init warning:', e); }
+    coordinator?.scheduleReconcile?.();
   }
 
   if (document.readyState === 'loading') {

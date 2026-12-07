@@ -9,6 +9,9 @@ query CartInput {
     }
   }
   cart {
+    attribute(key: "_stackup_embed_active") {
+      value
+    }
     lines {
       id
       quantity

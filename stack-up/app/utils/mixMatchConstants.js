@@ -32,7 +32,6 @@ export const DEFAULT_MIX_MATCH_WIDGET_SETTINGS = {
     showSlotNumbers: true,
     showItemThumbnails: true,
     showSavingsPill: true,
-    showAddToCart: true,
   },
 };
 

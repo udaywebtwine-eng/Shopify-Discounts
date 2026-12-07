@@ -1,13 +1,14 @@
 import { getStackUpTracker } from './lib/tracker.js';
+import { getStackUpCoordinator } from './lib/cartCoordinator.js';
 
-  /**
- * StackUp Storefront Product / Flash Sale Discount Engine
- * Renders:
- *  1. Top Announcement Bar with live Countdown Timer & close button
- *  2. Product Page Sale Price (strikethrough + discounted price) & Sale Badge
- *
- * Security: All merchant-supplied strings are rendered strictly via textContent (no XSS).
- */
+/**
+* StackUp Storefront Product / Flash Sale Discount Engine
+* Renders:
+*  1. Top Announcement Bar with live Countdown Timer & close button
+*  2. Product Page Sale Price (strikethrough + discounted price) & Sale Badge
+*
+* Security: All merchant-supplied strings are rendered strictly via textContent (no XSS).
+*/
 (function () {
   if (window.__stackupProductDiscountInit) return;
   window.__stackupProductDiscountInit = true;
@@ -244,6 +245,18 @@ import { getStackUpTracker } from './lib/tracker.js';
         font-weight: 700;
         letter-spacing: 0.02em;
       }
+      .stackup-pd-card-wrap {
+        margin: 4px 0 0;
+        font-size: 0.92em;
+        gap: 6px;
+      }
+      .stackup-pd-card-wrap .stackup-pd-sale-price {
+        font-size: 1.05em;
+      }
+      .stackup-pd-card-wrap .stackup-pd-badge {
+        font-size: 11px;
+        padding: 2px 8px;
+      }
     `;
     document.head.appendChild(style);
   }
@@ -435,14 +448,87 @@ import { getStackUpTracker } from './lib/tracker.js';
     resetRotateTimer();
   }
 
-  function renderProductBadge(offer, pageCtx, settings) {
-    const badgeCfg = settings?.productBadge || {};
-    if (badgeCfg.enabled === false) return;
-    if (!pageCtx?.productId || !doesProductMatchOffer(pageCtx.productId, offer)) return;
+  function isExcludedContainer(el) {
+    if (el.closest('predictive-search, .predictive-search, search-modal, [id*="search-modal"], [role="dialog"]')) {
+      return Boolean(el.closest('[hidden], template'));
+    }
+    return Boolean(
+      el.closest(
+        'header, nav, footer, cart-drawer, .cart-drawer, #cart-drawer, [hidden], template'
+      )
+    );
+  }
 
-    const origCents = Number(pageCtx.productPriceCents) || 0;
-    if (origCents <= 0) return;
+  function isInsideProductCard(el) {
+    return Boolean(
+      el.closest(
+        'product-card, .product-card, .card-wrapper, .card__content, predictive-search, .predictive-search, search-modal, [role="dialog"]'
+      )
+    );
+  }
 
+  function isElementVisible(el) {
+    if (!el || isExcludedContainer(el)) return false;
+    const style = window.getComputedStyle ? window.getComputedStyle(el) : null;
+    if (style && (style.display === 'none' || style.visibility === 'hidden')) {
+      return false;
+    }
+    if (style && style.display === 'contents') {
+      return Boolean(el.textContent && el.textContent.trim().length > 0);
+    }
+    return el.getClientRects().length > 0;
+  }
+
+  function findProductPriceTarget() {
+    const scopeSelectors = [
+      '[id^="MainProduct-"]',
+      '.product-information',
+      '.product-details',
+      '.product__info-wrapper',
+      '.product__info-container',
+      '.product-single__meta',
+      '.Product__Info',
+      'main',
+    ];
+    const priceSelectors = [
+      'product-price [ref="priceContainer"]',
+      'product-price',
+      '[data-product-price]',
+      '[data-testid="product-price"]',
+      '.product__info-wrapper .price',
+      '.product__price',
+      '.product-price',
+      '.price-list',
+      '.ProductMeta__PriceList',
+      '.product-single__price',
+      '.product-info__price',
+      '.price__container',
+      '.price',
+    ];
+
+    const roots = [];
+    for (const scopeSel of scopeSelectors) {
+      const scopeEl = document.querySelector(scopeSel);
+      if (scopeEl && !isExcludedContainer(scopeEl)) {
+        roots.push(scopeEl);
+      }
+    }
+    roots.push(document);
+
+    for (const root of roots) {
+      for (const priceSel of priceSelectors) {
+        const candidates = root.querySelectorAll(priceSel);
+        for (const el of candidates) {
+          if (isElementVisible(el) && !isInsideProductCard(el)) {
+            return el;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function buildBadgeElement(offer, origCents, badgeCfg, extraClass) {
     const rate = getCurrencyRate();
     let discountCents = 0;
     const val = Number(offer.discountValue ?? offer.percentage ?? 0);
@@ -457,16 +543,8 @@ import { getStackUpTracker } from './lib/tracker.js';
     }
     const saleCents = Math.max(0, origCents - discountCents);
 
-    const priceTarget =
-      document.querySelector('[data-product-price]') ||
-      document.querySelector('.product__info-wrapper .price') ||
-      document.querySelector('.product__price') ||
-      document.querySelector('.price');
-
-    if (!priceTarget || document.querySelector('.stackup-pd-price-wrap')) return;
-
     const wrap = document.createElement('div');
-    wrap.className = 'stackup-pd-price-wrap';
+    wrap.className = extraClass ? `stackup-pd-price-wrap ${extraClass}` : 'stackup-pd-price-wrap';
 
     if (badgeCfg.showStrikethrough !== false) {
       const compareEl = document.createElement('span');
@@ -489,10 +567,332 @@ import { getStackUpTracker } from './lib/tracker.js';
     badgeEl.textContent = rawBadge.replace(/\{discount\}/gi, formatDiscountLabel(offer));
     wrap.appendChild(badgeEl);
 
+    return wrap;
+  }
+
+  function computeDiscountCentsForOffer(offer, origCents) {
+    const rate = getCurrencyRate();
+    const val = Number(offer.discountValue ?? offer.percentage ?? 0);
+    if (!Number.isFinite(val) || val <= 0 || origCents <= 0) return 0;
+    let discountCents =
+      String(offer.discountType || 'PERCENTAGE').toUpperCase() === 'FIXED'
+        ? val * rate * 100
+        : origCents * (Math.min(100, Math.max(0, val)) / 100);
+    const maxCap = Number(offer.maxCap || 0);
+    if (maxCap > 0) {
+      discountCents = Math.min(discountCents, maxCap * rate * 100);
+    }
+    return Math.min(origCents, discountCents);
+  }
+
+  function findBestOfferForProduct(productId, extraMeta, globalOffers, origCents) {
+    const allCandidates = [...(globalOffers || [])];
+    let parsedMeta = extraMeta;
+    if (typeof parsedMeta === 'string') {
+      try {
+        parsedMeta = JSON.parse(parsedMeta);
+      } catch {
+        parsedMeta = null;
+      }
+    }
+    if (parsedMeta) {
+      const metaList = Array.isArray(parsedMeta) ? parsedMeta : [parsedMeta];
+      for (const m of metaList) {
+        const norm = normalizeOffer({ ...m, applyTo: 'ALL' });
+        if (isOfferCurrentlyActive(norm)) {
+          allCandidates.push(norm);
+        }
+      }
+    }
+
+    let bestOffer = null;
+    let bestDiscount = 0;
+    for (const offer of allCandidates) {
+      if (offer.barOnly) continue;
+      if (!doesProductMatchOffer(productId, offer)) continue;
+      const d = computeDiscountCentsForOffer(offer, origCents);
+      if (d > bestDiscount) {
+        bestDiscount = d;
+        bestOffer = offer;
+      }
+    }
+    return bestOffer;
+  }
+
+  function renderProductBadge(offer, pageCtx, settings) {
+    const badgeCfg = settings?.productBadge || {};
+    if (badgeCfg.enabled === false) return;
+    if (!pageCtx?.productId || !doesProductMatchOffer(pageCtx.productId, offer)) return;
+
+    const origCents = Number(pageCtx.productPriceCents) || 0;
+    if (origCents <= 0) return;
+
+    const priceTarget = findProductPriceTarget();
+    if (!priceTarget) return;
+
+    const existing = document.querySelector('.stackup-pd-price-wrap:not(.stackup-pd-card-wrap)');
+    if (existing && isElementVisible(existing)) return;
+    if (existing) existing.remove();
+    if (priceTarget.nextElementSibling?.classList?.contains('stackup-pd-price-wrap')) {
+      priceTarget.nextElementSibling.remove();
+    }
+
+    const wrap = buildBadgeElement(offer, origCents, badgeCfg, '');
     priceTarget.insertAdjacentElement('afterend', wrap);
     const pdOfferId = offer.numericId || offer.id;
     if (pdOfferId) {
       getStackUpTracker().observeOfferView(wrap, pdOfferId);
+    }
+  }
+
+  function extractProductHandleFromHref(href) {
+    if (!href || typeof href !== 'string') return '';
+    const match = href.match(/\/products\/([^/?#]+)/i);
+    return match ? decodeURIComponent(match[1]).toLowerCase() : '';
+  }
+
+  const productJsCache = new Map();
+
+  async function resolveProductCatalogEntry(handle, catalogMap) {
+    if (!handle) return null;
+    if (catalogMap && catalogMap[handle]) {
+      return catalogMap[handle];
+    }
+    if (productJsCache.has(handle)) {
+      return productJsCache.get(handle);
+    }
+    try {
+      const rootUrl = window.Shopify?.routes?.root || '/';
+      const res = await fetch(`${rootUrl}products/${encodeURIComponent(handle)}.js`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) {
+        productJsCache.set(handle, null);
+        return null;
+      }
+      const data = await res.json();
+      const entry = data && data.id ? { id: data.id, price: Number(data.price) || 0, meta: null } : null;
+      productJsCache.set(handle, entry);
+      return entry;
+    } catch {
+      productJsCache.set(handle, null);
+      return null;
+    }
+  }
+
+  function findCardPriceElement(card) {
+    const selectors = [
+      'product-price [ref="priceContainer"]',
+      'product-price',
+      '[ref="priceContainer"]',
+      '[data-product-price]',
+      '.price-list',
+      '.price',
+      '.product-price',
+      '.product-card__price',
+      '.card__price',
+      '.price-item--regular',
+      '[class*="price"]',
+      '.money',
+    ];
+    for (const sel of selectors) {
+      const els = card.querySelectorAll(sel);
+      for (const el of els) {
+        if (isElementVisible(el) && el.textContent && el.textContent.trim().length > 0) {
+          return (
+            el.closest('product-price, [ref="priceContainer"], .price, .price-list, .product-price, .product-card__price') ||
+            el
+          );
+        }
+      }
+    }
+    return null;
+  }
+
+  function applyInlineCardDiscount(priceContainer, origPriceEl, offer, origCents, badgeCfg) {
+    if (!priceContainer || priceContainer.querySelector('.stackup-pd-card-wrap')) return;
+    const rate = getCurrencyRate();
+    let discountCents = 0;
+    const val = Number(offer.discountValue ?? offer.percentage ?? 0);
+    if (String(offer.discountType || 'PERCENTAGE').toUpperCase() === 'FIXED') {
+      discountCents = val * rate * 100;
+    } else {
+      discountCents = origCents * (Math.min(100, Math.max(0, val)) / 100);
+    }
+    const maxCap = Number(offer.maxCap || 0);
+    if (maxCap > 0) {
+      discountCents = Math.min(discountCents, maxCap * rate * 100);
+    }
+    const saleCents = Math.max(0, origCents - discountCents);
+
+    if (origPriceEl && badgeCfg.showStrikethrough !== false) {
+      origPriceEl.style.textDecoration = 'line-through';
+      origPriceEl.style.opacity = '0.65';
+      origPriceEl.style.marginInlineEnd = '8px';
+    }
+
+    const wrap = document.createElement('span');
+    wrap.className = 'stackup-pd-price-wrap stackup-pd-card-wrap';
+    wrap.style.display = 'inline-flex';
+    wrap.style.alignItems = 'center';
+    wrap.style.gap = '6px';
+    wrap.style.flexWrap = 'wrap';
+    wrap.style.margin = '0';
+
+    const saleEl = document.createElement('span');
+    saleEl.className = 'stackup-pd-sale-price';
+    saleEl.style.color = badgeCfg.salePriceColor || '#dc2626';
+    saleEl.textContent = formatMoneyFromCents(saleCents);
+    wrap.appendChild(saleEl);
+
+    const badgeEl = document.createElement('span');
+    badgeEl.className = 'stackup-pd-badge';
+    badgeEl.style.backgroundColor = badgeCfg.badgeBg || '#dc2626';
+    badgeEl.style.color = badgeCfg.badgeTextColor || '#ffffff';
+    const rawBadge = badgeCfg.badgeText || 'Sale {discount}';
+    badgeEl.textContent = rawBadge.replace(/\{discount\}/gi, formatDiscountLabel(offer));
+    wrap.appendChild(badgeEl);
+
+    if (origPriceEl && origPriceEl.parentElement === priceContainer) {
+      origPriceEl.insertAdjacentElement('afterend', wrap);
+    } else {
+      priceContainer.appendChild(wrap);
+    }
+  }
+
+  function findEnclosingCardHandle(el) {
+    let curr = el.parentElement;
+    for (let depth = 0; depth < 7 && curr && curr !== document.body && curr !== document.documentElement; depth++) {
+      const tag = curr.tagName;
+      if (tag === 'MAIN' || tag === 'BODY' || tag === 'SECTION') break;
+      const links = curr.querySelectorAll('a[href*="/products/"]');
+      const handles = new Set();
+      for (const a of links) {
+        const h = extractProductHandleFromHref(a.getAttribute('href') || '');
+        if (h) handles.add(h);
+        if (handles.size > 1) break;
+      }
+      if (handles.size === 1) {
+        return { card: curr, handle: Array.from(handles)[0] };
+      }
+      if (handles.size > 1) break;
+      curr = curr.parentElement;
+    }
+    return null;
+  }
+
+  function findProductCardContainer(link, handle) {
+    let curr = link.parentElement;
+    let bestContainer = link;
+    for (let depth = 0; depth < 7 && curr && curr !== document.body && curr !== document.documentElement; depth++) {
+      const tag = curr.tagName;
+      if (tag === 'MAIN' || tag === 'BODY' || tag === 'SECTION') break;
+      const links = curr.querySelectorAll('a[href*="/products/"]');
+      const handles = new Set();
+      for (const a of links) {
+        const h = extractProductHandleFromHref(a.getAttribute('href') || '');
+        if (h) handles.add(h);
+        if (handles.size > 1) break;
+      }
+      if (handles.size > 1 || !handles.has(handle)) break;
+      bestContainer = curr;
+      curr = curr.parentElement;
+    }
+    return bestContainer === link ? null : bestContainer;
+  }
+
+  async function renderProductCardBadges(globalOffers, settings, catalogMap, catalogById) {
+    const badgeCfg = settings?.productBadge || {};
+    if (badgeCfg.enabled === false) return;
+
+    const handledCards = new Set();
+    let fallbackFetchCount = 0;
+
+    async function resolveEntry(handle, productId) {
+      if (productId && catalogById?.[String(productId)]) {
+        return catalogById[String(productId)];
+      }
+      if (handle && catalogMap?.[handle]) {
+        return catalogMap[handle];
+      }
+      if (handle && globalOffers.some((o) => !o.barOnly)) {
+        if (fallbackFetchCount >= 24) return null;
+        fallbackFetchCount++;
+        return resolveProductCatalogEntry(handle, catalogMap);
+      }
+      return null;
+    }
+
+    function isMainProductDetailElement(el) {
+      if (!pageCtx?.productId) return false;
+      if (el.closest('product-card, .product-card, .card-wrapper')) return false;
+      return Boolean(
+        el.closest(
+          '[id^="MainProduct-"], .product__info-wrapper, .product__info-container, .product-information, .product-details, .product-single__meta, .Product__Info'
+        )
+      );
+    }
+
+    // Pass 1: Direct `<product-price>` tags (Horizon / Atelier — often has data-product-id & div[ref="priceContainer"])
+    const pageCtx = safeParseJson('stackup-pd-page-context') || {};
+    const productPriceTags = document.querySelectorAll('product-price');
+    for (const pp of productPriceTags) {
+      if (isExcludedContainer(pp)) continue;
+      if (isMainProductDetailElement(pp)) continue;
+      if (pp.querySelector('.stackup-pd-price-wrap') || pp.nextElementSibling?.classList?.contains('stackup-pd-price-wrap')) continue;
+
+      const directProdId = pp.dataset?.productId ? String(pp.dataset.productId).trim() : '';
+      const found = findEnclosingCardHandle(pp);
+      const card = found?.card || pp.closest('product-card, li, article') || pp.parentElement;
+      if (card) handledCards.add(card);
+
+      const entry = await resolveEntry(found?.handle || '', directProdId);
+      if (!entry || !entry.id || Number(entry.price) <= 0) continue;
+
+      const bestOffer = findBestOfferForProduct(entry.id, entry.meta, globalOffers, Number(entry.price));
+      if (!bestOffer) continue;
+
+      const priceContainer = pp.querySelector('[ref="priceContainer"]') || pp;
+      if (priceContainer.querySelector('.stackup-pd-price-wrap')) continue;
+      const origPriceEl = priceContainer.querySelector('.price, .price-item--regular, span:not(.visually-hidden)');
+      applyInlineCardDiscount(priceContainer, origPriceEl, bestOffer, Number(entry.price), badgeCfg);
+    }
+
+    // Pass 2: Universal link-to-card fallback (Dawn, Impulse, Prestige, custom themes without `<product-price>`)
+    const links = document.querySelectorAll('a[href*="/products/"]');
+    for (const link of links) {
+      if (isExcludedContainer(link)) continue;
+      if (isMainProductDetailElement(link)) continue;
+
+      const handle = extractProductHandleFromHref(link.getAttribute('href') || '');
+      if (!handle) continue;
+
+      const card = findProductCardContainer(link, handle);
+      if (!card || handledCards.has(card)) continue;
+      if (card.querySelector('.stackup-pd-price-wrap')) {
+        handledCards.add(card);
+        continue;
+      }
+
+      const entry = await resolveEntry(handle, '');
+      if (!entry || !entry.id || Number(entry.price) <= 0) {
+        handledCards.add(card);
+        continue;
+      }
+
+      const priceEl = findCardPriceElement(card);
+      if (!priceEl) continue;
+      if (priceEl.nextElementSibling?.classList?.contains('stackup-pd-price-wrap')) {
+        handledCards.add(card);
+        continue;
+      }
+
+      const bestOffer = findBestOfferForProduct(entry.id, entry.meta, globalOffers, Number(entry.price));
+      if (!bestOffer) continue;
+      handledCards.add(card);
+
+      const wrap = buildBadgeElement(bestOffer, Number(entry.price), badgeCfg, 'stackup-pd-card-wrap');
+      priceEl.insertAdjacentElement('afterend', wrap);
     }
   }
 
@@ -505,51 +905,15 @@ import { getStackUpTracker } from './lib/tracker.js';
       getStackUpTracker().trackCartClick(pdOfferId);
     };
 
+    const coordinator = getStackUpCoordinator();
+    coordinator?.onCartChanged?.(triggerClick);
+
     document.addEventListener('submit', (e) => {
       const form = e.target;
       if (form && form.action && form.action.includes('/cart/add')) {
         triggerClick();
       }
     });
-
-    if (typeof window.fetch === 'function') {
-      const origFetch = window.fetch;
-      window.fetch = function (input) {
-        try {
-          const url = typeof input === 'string' ? input : input?.url || '';
-          if (
-            url &&
-            (url.includes('/cart/add.js') || url.includes('/cart/add.json') || url.endsWith('/cart/add') || url.includes('/cart/add?')) &&
-            !window._stackupInternalFetch
-          ) {
-            triggerClick();
-          }
-        } catch {
-          // Ignore tracking errors
-        }
-        return origFetch.apply(this, arguments);
-      };
-    }
-
-    if (window.XMLHttpRequest) {
-      const origOpen = XMLHttpRequest.prototype.open;
-      const origSend = XMLHttpRequest.prototype.send;
-      XMLHttpRequest.prototype.open = function (method, url) {
-        this._stackupPdUrl = url;
-        return origOpen.apply(this, arguments);
-      };
-      XMLHttpRequest.prototype.send = function () {
-        try {
-          const url = this._stackupPdUrl;
-          if (url && typeof url === 'string' && url.includes('/cart/add') && !window._stackupInternalFetch) {
-            triggerClick();
-          }
-        } catch {
-          // Ignore tracking errors
-        }
-        return origSend.apply(this, arguments);
-      };
-    }
   }
 
   function init() {
@@ -563,16 +927,28 @@ import { getStackUpTracker } from './lib/tracker.js';
     const rawProdOffer = safeParseJson('stackup-pd-product-offer');
     const prodList = rawProdOffer
       ? (Array.isArray(rawProdOffer) ? rawProdOffer : [rawProdOffer]).map((item) => ({
-          ...item,
-          apTo: 'ALL',
-        }))
+        ...item,
+        apTo: 'ALL',
+      }))
       : [];
 
     const combined = [...prodList, ...shopList]
       .map(normalizeOffer)
       .filter(isOfferCurrentlyActive);
 
-    if (combined.length === 0) return;
+    const rawCatalog = safeParseJson('stackup-pd-catalog-map') || {};
+    const catalogMap = {};
+    const catalogById = {};
+    let hasCatalogOffers = false;
+    if (rawCatalog && typeof rawCatalog === 'object') {
+      for (const [k, v] of Object.entries(rawCatalog)) {
+        catalogMap[String(k).toLowerCase()] = v;
+        if (v && v.id) catalogById[String(v.id)] = v;
+        if (v && v.meta) hasCatalogOffers = true;
+      }
+    }
+
+    if (combined.length === 0 && !hasCatalogOffers) return;
 
     const settings = safeParseJson('stackup-product-discount-widget-settings') || {};
     const pageCtx = safeParseJson('stackup-pd-page-context') || {};
@@ -599,6 +975,35 @@ import { getStackUpTracker } from './lib/tracker.js';
       if (matchingOffer) {
         renderProductBadge(matchingOffer, pageCtx, settings);
         attachProductDiscountCartHook(matchingOffer);
+
+        const reRenderBadge = () => renderProductBadge(matchingOffer, pageCtx, settings);
+        document.addEventListener('variant:change', reRenderBadge);
+        document.addEventListener('shopify:section:load', reRenderBadge);
+        window.addEventListener('load', reRenderBadge);
+      }
+    }
+
+    // Render discounted prices + sale pills on Collection / Search / Related product cards
+    const runCards = () => {
+      renderProductCardBadges(combined, settings, catalogMap, catalogById);
+    };
+    runCards();
+    document.addEventListener('shopify:section:load', runCards);
+    window.addEventListener('load', runCards);
+
+    if (typeof MutationObserver !== 'undefined') {
+      let cardTimer = null;
+      const obsTarget = document.body || document.documentElement;
+      if (obsTarget) {
+        const obs = new MutationObserver((mutations) => {
+          const hasRelevantChange = mutations.some(
+            (m) => m.addedNodes.length > 0 && !m.target?.closest?.('.stackup-pd-price-wrap')
+          );
+          if (!hasRelevantChange) return;
+          if (cardTimer) clearTimeout(cardTimer);
+          cardTimer = setTimeout(runCards, 250);
+        });
+        obs.observe(obsTarget, { childList: true, subtree: true });
       }
     }
   }

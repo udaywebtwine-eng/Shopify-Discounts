@@ -34,7 +34,6 @@ const DEFAULT_SETTINGS = {
     showPlusIcon: true,
     showBadge: true,
     showSavings: true,
-    showAddToCart: true,
   },
 };
 
@@ -565,12 +564,6 @@ export default function BogoCustomize() {
                     label="Show total & savings summary"
                     checked={Boolean(display.showSavings)}
                     onChange={(e) => setDisplay({ ...display, showSavings: e.target.checked })}
-                  ></s-checkbox>
-
-                  <s-checkbox
-                    label="Show Add to Cart button inside widget"
-                    checked={Boolean(display.showAddToCart !== false)}
-                    onChange={(e) => setDisplay({ ...display, showAddToCart: e.target.checked })}
                   ></s-checkbox>
                 </s-grid>
               </>

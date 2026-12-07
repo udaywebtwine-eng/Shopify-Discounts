@@ -1,9 +1,3 @@
-{% assign app_status = shop.metafields.stack_up.stack_up_app_enabled.value %}
-{% assign is_app_enabled = true %}
-{% if app_status == 'false' or app_status == false %}
-  {% assign is_app_enabled = false %}
-{% endif %}
-{% if is_app_enabled %}
   {% assign cart_goal_data = shop.metafields.stack_up.cart_goal_offers.value %}
   {% assign cart_goal_widget_settings = shop.metafields.stack_up.cart_goal_widget_settings.value %}
   {% assign is_editor = request.design_mode %}
@@ -42,6 +36,7 @@
     <div
       class="stackup-cart-goal-wrapper"
       id="stackup-cart-goal-bar"
+      data-is-editor="{% if is_editor %}true{% else %}false{% endif %}"
       data-cart-currency-code="{{ cart.currency.iso_code | default: shop.currency }}"
       data-cart-currency-symbol="{{ cart.currency.symbol }}"
       data-shop-currency="{{ shop.currency }}"
@@ -60,7 +55,6 @@
       </div>
     </div>
   {% endif %}
-{% endif %}
 {% # theme-check-disable AssetSizeAppBlockJavaScript %}
 {% schema %}
 {

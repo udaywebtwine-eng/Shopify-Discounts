@@ -33,7 +33,6 @@ const DEFAULT_SETTINGS = {
     showDivider: true,
     showBadge: true,
     showSavings: true,
-    showAddToCart: true,
   },
 };
 
@@ -559,12 +558,6 @@ export default function VolumeDiscountCustomize() {
                     label="Show Total Savings highlight banner"
                     checked={Boolean(display.showSavings)}
                     onChange={(e) => setDisplay({ ...display, showSavings: e.target.checked })}
-                  ></s-checkbox>
-
-                  <s-checkbox
-                    label="Show Add to Cart button inside widget"
-                    checked={Boolean(display.showAddToCart)}
-                    onChange={(e) => setDisplay({ ...display, showAddToCart: e.target.checked })}
                   ></s-checkbox>
                 </s-grid>
               </>

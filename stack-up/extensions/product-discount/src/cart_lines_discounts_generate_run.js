@@ -137,6 +137,11 @@ export function cartLinesDiscountsGenerateRun(input) {
     return { operations: [] };
   }
 
+  // Require storefront App Embed proof attribute so Live theme with Embed OFF never gets Draft discounts
+  if (input.cart?.attribute?.value !== 'true') {
+    return { operations: [] };
+  }
+
   const localDate = input.shop?.localTime?.date || null;
 
   // Parse shop-level offers (storewide ALL offers + legacy fallback)

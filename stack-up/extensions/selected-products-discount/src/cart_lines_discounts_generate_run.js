@@ -94,7 +94,13 @@ export function cartLinesDiscountsGenerateRun(input) {
     return { operations: [] };
   }
 
-  // 1b. Validate discount class (PRODUCT)
+  // 1b. Ignore legacy standalone discount nodes (only master discount evaluates)
+  const nodeConfig = parseJson(input.discount?.metafield?.value);
+  if (nodeConfig && !nodeConfig.isMaster) {
+    return { operations: [] };
+  }
+
+  // 1c. Validate discount class (PRODUCT)
   const discountClasses = input.discount?.discountClasses;
   if (Array.isArray(discountClasses) && !discountClasses.includes("PRODUCT")) {
     return { operations: [] };
@@ -105,9 +111,9 @@ export function cartLinesDiscountsGenerateRun(input) {
     return { operations: [] };
   }
 
-  // 3. Pre-index cart lines by product ID and variant ID
+  // 3. Pre-index cart lines by product ID and variant ID (track _stackup_bundle proof)
   const cartLinesByProduct = new Map(); // Map<prodNumId, Array<entry>>
-  const cartProductQuantities = new Map(); // Map<prodNumId, totalQty>
+  const allSelectedBundleTags = new Set();
 
   for (const line of input.cart.lines) {
     if (line.merchandise?.__typename === 'ProductVariant') {
@@ -119,10 +125,11 @@ export function cartLinesDiscountsGenerateRun(input) {
       const numProdId = getNumericId(fullProdId);
       const numVarId = variantId ? getNumericId(variantId) : '';
       const qty = Number(line.quantity) || 1;
+      const bundleAttr = line.attribute?.value ? String(line.attribute.value).trim() : '';
 
-      // Track total quantities
-      cartProductQuantities.set(numProdId, (cartProductQuantities.get(numProdId) || 0) + qty);
-      cartProductQuantities.set(fullProdId, (cartProductQuantities.get(fullProdId) || 0) + qty);
+      if (bundleAttr.startsWith('selected_')) {
+        allSelectedBundleTags.add(bundleAttr);
+      }
 
       if (!cartLinesByProduct.has(numProdId)) {
         cartLinesByProduct.set(numProdId, []);
@@ -133,17 +140,38 @@ export function cartLinesDiscountsGenerateRun(input) {
         variantId,
         numVarId,
         product: prod,
+        bundleAttr,
       });
     }
   }
 
+  if (allSelectedBundleTags.size === 0) {
+    return { operations: [] };
+  }
+
+  const doesSelectedTagMatchOffer = (bundleTag, offerIdVal, targetProdNumId) => {
+    if (!bundleTag || !bundleTag.startsWith('selected_')) return false;
+    const seg = bundleTag.slice('selected_'.length).split('_')[0] || '';
+    if (!seg || seg === 'sample-offer' || seg === 'sample' || seg === 'selected') {
+      return true;
+    }
+    const cleanOffer = offerIdVal ? getNumericId(offerIdVal) : '';
+    if (cleanOffer && seg === cleanOffer) return true;
+    if (targetProdNumId && seg === targetProdNumId) return true;
+    return !cleanOffer;
+  };
+
   const candidates = [];
-  const processedOfferIds = new Set();
+  const processedOfferKeys = new Set();
 
   // 4. Priority A: Evaluate Product-level sharded metafields on Target Products in cart
   for (const line of input.cart.lines) {
     if (line.merchandise?.__typename === 'ProductVariant') {
+      const targetBundleAttr = line.attribute?.value ? String(line.attribute.value).trim() : '';
+      if (!targetBundleAttr.startsWith('selected_')) continue;
+
       const prod = line.merchandise.product;
+      const prodNumId = getNumericId(prod?.id);
       const metaVal = prod?.selectedOffers?.value;
       if (!metaVal) continue;
 
@@ -151,7 +179,12 @@ export function cartLinesDiscountsGenerateRun(input) {
       if (!offer || typeof offer !== 'object') continue;
 
       const offerId = String(offer.id || offer.numericId || offer.offerId || '');
-      if (offerId && processedOfferIds.has(offerId)) {
+      if (!doesSelectedTagMatchOffer(targetBundleAttr, offerId, prodNumId)) {
+        continue;
+      }
+
+      const offerDedupKey = `${offerId || prodNumId}:${targetBundleAttr}`;
+      if (processedOfferKeys.has(offerDedupKey)) {
         continue;
       }
 
@@ -173,9 +206,10 @@ export function cartLinesDiscountsGenerateRun(input) {
           : null;
 
         const addonLines = cartLinesByProduct.get(itemNumId) || [];
-        // Filter lines matching the allowed variants (excluding the target product itself)
+        // Require add-on lines to share the exact same `selected_` bundle tag from the StackUp widget
         const matchingLines = addonLines.filter((entry) => {
           if (entry.line.id === line.id) return false;
+          if (entry.bundleAttr !== targetBundleAttr) return false;
           return !specificVarIds || specificVarIds.size === 0 || specificVarIds.has(entry.numVarId);
         });
 
@@ -189,7 +223,7 @@ export function cartLinesDiscountsGenerateRun(input) {
       }
 
       if (qualifyingLineIds.length > 0) {
-        if (offerId) processedOfferIds.add(offerId);
+        processedOfferKeys.add(offerDedupKey);
         const clampedPct = Math.min(100, Math.max(0, discountPercentage));
         candidates.push({
           message: offer.t || offer.title || `${clampedPct}% OFF Add-on`,
@@ -213,6 +247,7 @@ export function cartLinesDiscountsGenerateRun(input) {
       const percentage = Number(offer.percentage || offer.d || 0);
       if (percentage <= 0) continue;
 
+      const offerId = String(offer.id || offer.numericId || offer.offerId || '');
       const targetProductIds = new Set();
       const rawTargets = Array.isArray(offer.targetProducts)
         ? offer.targetProducts
@@ -226,14 +261,25 @@ export function cartLinesDiscountsGenerateRun(input) {
         }
       });
 
-      let foundTargetInCart = targetProductIds.size === 0;
-      for (const targetId of targetProductIds) {
-        if ((cartProductQuantities.get(targetId) || 0) > 0) {
-          foundTargetInCart = true;
-          break;
+      const matchingBundleTags = new Set();
+      if (targetProductIds.size === 0) {
+        for (const tag of allSelectedBundleTags) {
+          if (doesSelectedTagMatchOffer(tag, offerId, '')) {
+            matchingBundleTags.add(tag);
+          }
+        }
+      } else {
+        for (const targetId of targetProductIds) {
+          const entries = cartLinesByProduct.get(targetId) || [];
+          for (const entry of entries) {
+            if (entry.bundleAttr.startsWith('selected_') && doesSelectedTagMatchOffer(entry.bundleAttr, offerId, targetId)) {
+              matchingBundleTags.add(entry.bundleAttr);
+            }
+          }
         }
       }
-      if (!foundTargetInCart) continue;
+
+      if (matchingBundleTags.size === 0) continue;
 
       const rawOffered = Array.isArray(offer.offeredProducts)
         ? offer.offeredProducts
@@ -243,35 +289,39 @@ export function cartLinesDiscountsGenerateRun(input) {
         ? offer.items
         : [];
 
-      const qualifyingLineIds = [];
+      for (const targetTag of matchingBundleTags) {
+        const qualifyingLineIds = [];
 
-      for (const item of rawOffered) {
-        if (!item?.id) continue;
-        const itemNumId = getNumericId(item.id);
-        const reqQty = Math.max(1, parseInt(item.quantity ?? item.q ?? 1, 10) || 1);
-        const totalInCart = cartProductQuantities.get(itemNumId) || 0;
+        for (const item of rawOffered) {
+          if (!item?.id) continue;
+          const itemNumId = getNumericId(item.id);
+          const reqQty = Math.max(1, parseInt(item.quantity ?? item.q ?? 1, 10) || 1);
+          const addonLines = (cartLinesByProduct.get(itemNumId) || []).filter(
+            (entry) => entry.bundleAttr === targetTag
+          );
+          const totalInCart = addonLines.reduce((sum, entry) => sum + entry.qty, 0);
 
-        if (totalInCart >= reqQty) {
-          const addonLines = cartLinesByProduct.get(itemNumId) || [];
-          for (const entry of addonLines) {
-            qualifyingLineIds.push(entry.line.id);
+          if (totalInCart >= reqQty) {
+            for (const entry of addonLines) {
+              qualifyingLineIds.push(entry.line.id);
+            }
           }
         }
-      }
 
-      if (qualifyingLineIds.length > 0) {
-        const clampedPercentage = Math.min(100, Math.max(0, percentage));
-        candidates.push({
-          message: offer.title || offer.t || `${clampedPercentage}% OFF`,
-          targets: qualifyingLineIds.map((id) => ({
-            cartLine: { id },
-          })),
-          value: {
-            percentage: {
-              value: clampedPercentage,
+        if (qualifyingLineIds.length > 0) {
+          const clampedPercentage = Math.min(100, Math.max(0, percentage));
+          candidates.push({
+            message: offer.title || offer.t || `${clampedPercentage}% OFF`,
+            targets: qualifyingLineIds.map((id) => ({
+              cartLine: { id },
+            })),
+            value: {
+              percentage: {
+                value: clampedPercentage,
+              },
             },
-          },
-        });
+          });
+        }
       }
     }
   }

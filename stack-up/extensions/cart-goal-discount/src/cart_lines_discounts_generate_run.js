@@ -39,6 +39,11 @@ export function cartLinesDiscountsGenerateRun(input) {
     } catch {}
   }
 
+  // 1b. Require storefront App Embed proof attribute so Live theme with Embed OFF never gets Draft discounts
+  if (input.cart?.attribute?.value !== "true") {
+    return { operations: [] };
+  }
+
   // 2. Parse Active Cart Goal Offers from Shop Metafield
   const offersRaw = input.shop?.cartGoalOffers?.value;
   if (!offersRaw) {
@@ -166,10 +171,10 @@ export function cartLinesDiscountsGenerateRun(input) {
         const lineVarId = line.merchandise.id || "";
         const lineProdId = line.merchandise.product?.id || "";
 
-        const matchesVariant = giftVarId && (lineVarId === giftVarId || (giftVarNumeric && lineVarId.endsWith(`/${giftVarNumeric}`)));
-        const matchesProduct = giftProdId && (lineProdId === giftProdId || (giftProdNumeric && lineProdId.endsWith(`/${giftProdNumeric}`)));
+        const matchesVariant = Boolean(giftVarId && (lineVarId === giftVarId || (giftVarNumeric && lineVarId.endsWith(`/${giftVarNumeric}`))));
+        const matchesProduct = Boolean(giftProdId && (lineProdId === giftProdId || (giftProdNumeric && lineProdId.endsWith(`/${giftProdNumeric}`))));
 
-        return Boolean(matchesVariant || matchesProduct);
+        return giftVarNumeric ? matchesVariant : matchesProduct;
       });
 
       // Prefer the line flagged by UI attribute, or fallback to the first verified matching gift line

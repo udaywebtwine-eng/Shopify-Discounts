@@ -1,11 +1,53 @@
 /**
+ * Extracts raw text content from a GraphQL theme file response (nodes or edges).
+ */
+export function extractThemeFileContent(themeNode, filename) {
+  const files = themeNode?.files?.nodes || themeNode?.files?.edges?.map((e) => e?.node) || [];
+  if (!filename) {
+    return files[0]?.body?.content || "";
+  }
+  const match = files.find((f) => f?.filename === filename);
+  return match?.body?.content || "";
+}
+
+/**
+ * Checks whether the StackUp App Embed block is enabled inside settings_data.json content.
+ */
+export function isStackUpEmbedEnabledInContent(rawContent, clientId) {
+  if (!rawContent || typeof rawContent !== "string") return false;
+  try {
+    const cleanContent = rawContent.replace(/\/\*[\s\S]*?\*\//g, "").trim();
+    const start = cleanContent.indexOf("{");
+    const end = cleanContent.lastIndexOf("}");
+    const validJson = start !== -1 && end !== -1 ? cleanContent.slice(start, end + 1) : cleanContent;
+
+    const settings = JSON.parse(validJson);
+    const blocks = settings?.current?.blocks || {};
+
+    for (const [, block] of Object.entries(blocks)) {
+      const type = block?.type || "";
+      const isStackUp =
+        (clientId && type.includes(clientId)) ||
+        type.toLowerCase().includes("stack-up") ||
+        type.toLowerCase().includes("stackup");
+      const isEmbed = type.includes("app-embed") || type.includes("embed");
+
+      if (isStackUp && isEmbed) {
+        return block.disabled !== true;
+      }
+    }
+  } catch {
+    // Ignore malformed settings_data.json
+  }
+  return false;
+}
+
+/**
  * Silently synchronizes the shop metafield "stack_up.stack_up_app_enabled"
- * based on the StackUp app embed toggle in the active theme.
+ * based on whether StackUp's App Embed toggle is enabled in the live (MAIN) OR any draft (UNPUBLISHED) theme.
  *
- * Runs efficiently across any page navigation:
- * 1. Queries shop id, current metafield value, and main theme settings_data.json.
- * 2. Compares whether the embed is enabled or disabled.
- * 3. Only writes to metafieldsSet if the value actually changed (0 overhead).
+ * Storefront theme isolation (`html.stackup-active` / `#stackup-embed-marker` + JS/Function proofs)
+ * ensures a live theme with App Embed OFF never displays widgets or applies discounts during Draft testing.
  */
 export async function syncAppStatusMetafield(admin) {
   let isAppEmbedEnabled = false;
@@ -21,11 +63,13 @@ export async function syncAppStatusMetafield(admin) {
             value
           }
         }
-        themes(first: 1, roles: [MAIN]) {
+        themes(first: 15, roles: [MAIN, UNPUBLISHED]) {
           nodes {
             id
+            role
             files(filenames: ["config/settings_data.json"]) {
               nodes {
+                filename
                 body {
                   ... on OnlineStoreThemeFileBodyText {
                     content
@@ -46,56 +90,56 @@ export async function syncAppStatusMetafield(admin) {
     const shopId = shop?.id;
     const currentMetafieldValue = shop?.metafield?.value;
 
-    const mainTheme = json.data?.themes?.nodes?.[0];
-    numericThemeId = mainTheme?.id?.split("/").pop() || null;
+    const allThemes = json.data?.themes?.nodes || [];
+    const mainTheme = allThemes.find((t) => t?.role === "MAIN") || allThemes[0] || null;
+    const draftThemes = allThemes.filter((t) => t !== mainTheme);
+    const orderedThemes = mainTheme ? [mainTheme, ...draftThemes] : draftThemes;
 
-    let content =
-      mainTheme?.files?.nodes?.[0]?.body?.content ||
-      mainTheme?.files?.edges?.[0]?.node?.body?.content;
+    // eslint-disable-next-line no-undef
+    const clientId = process.env.SHOPIFY_API_KEY || "380f85696f0880b3c3cac458c82aefe6";
+    const mainThemeId = mainTheme?.id?.split("/").pop() || null;
+    numericThemeId = mainThemeId;
 
-    // Fallback: If GraphQL file content is missing or access restricted, query REST Asset API
-    if (!content && numericThemeId) {
-      try {
-        const restRes = await admin.rest.get({
-          path: `themes/${numericThemeId}/assets.json`,
-          query: { "asset[key]": "config/settings_data.json" },
-        });
-        const restJson = await restRes.json();
-        content = restJson?.asset?.value;
-      } catch (restErr) {
-        console.warn("[StackUp] REST fallback for settings_data.json also failed:", restErr.message || restErr);
-      }
-    }
+    let enabledMain = false;
+    let firstEnabledDraftId = null;
 
-    if (content) {
-      const cleanContent = content.replace(/\/\*[\s\S]*?\*\//g, "").trim();
-      const start = cleanContent.indexOf("{");
-      const end = cleanContent.lastIndexOf("}");
-      const validJson = start !== -1 && end !== -1 ? cleanContent.slice(start, end + 1) : cleanContent;
+    for (const theme of orderedThemes) {
+      const tid = theme?.id?.split("/").pop() || null;
+      if (!tid) continue;
 
-      const settings = JSON.parse(validJson);
-      const blocks = settings?.current?.blocks || {};
+      let content = extractThemeFileContent(theme, "config/settings_data.json");
 
-      const clientId = process.env.SHOPIFY_API_KEY || "380f85696f0880b3c3cac458c82aefe6";
-
-      for (const [, block] of Object.entries(blocks)) {
-        const type = block?.type || "";
-        const isStackUp =
-          (clientId && type.includes(clientId)) ||
-          type.toLowerCase().includes("stack-up") ||
-          type.toLowerCase().includes("stackup");
-        const isEmbed = type.includes("app-embed") || type.includes("embed");
-
-        if (isStackUp && isEmbed) {
-          isAppEmbedEnabled = block.disabled !== true;
-          break;
+      // Fallback: REST Asset API if GraphQL file content is unavailable
+      if (!content) {
+        try {
+          const restRes = await admin.rest.get({
+            path: `themes/${tid}/assets.json`,
+            query: { "asset[key]": "config/settings_data.json" },
+          });
+          const restJson = await restRes.json();
+          content = restJson?.asset?.value || "";
+        } catch (restErr) {
+          console.warn("[StackUp] REST fallback for settings_data.json failed for theme", tid, restErr.message || restErr);
         }
       }
-    } else {
-      console.warn("[StackUp] Could not retrieve content of config/settings_data.json for theme ID:", numericThemeId);
+
+      if (content && isStackUpEmbedEnabledInContent(content, clientId)) {
+        if (theme === mainTheme) {
+          enabledMain = true;
+          break;
+        } else if (!firstEnabledDraftId) {
+          firstEnabledDraftId = tid;
+        }
+      }
     }
 
-    const desiredValue = isAppEmbedEnabled ? "true" : "false";
+    const isEnabledAnywhere = enabledMain || Boolean(firstEnabledDraftId);
+    const desiredValue = isEnabledAnywhere ? "true" : "false";
+
+    // Admin UI status strictly targets the Live (MAIN) theme so setup progress
+    // stays pending until the merchant enables App Embed on their live theme.
+    isAppEmbedEnabled = enabledMain;
+    numericThemeId = mainThemeId;
 
     // Only update if the value has changed to avoid unnecessary API mutations
     if (shopId && currentMetafieldValue !== desiredValue) {

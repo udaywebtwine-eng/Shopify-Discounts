@@ -80,12 +80,15 @@ export function cartLinesDiscountsGenerateRun(input) {
   // 4. Parse shop-level volume offers fallback map (if present)
   const shopOffersMap = parseJson(input.shop?.offersMetafield?.value) || {};
 
-  // 5. Aggregate cart lines by product ID
+  // 5. Aggregate strictly storefront-tagged volume cart lines by product ID
   // Map<productId, { lines: Array<line>, totalQuantity: number, productGid: string, volumeTiersMeta: string|null }>
   const productGroups = new Map();
 
   for (const line of input.cart.lines) {
     if (line.merchandise?.__typename === 'ProductVariant') {
+      const bundleAttr = line.attribute?.value ? String(line.attribute.value).trim() : '';
+      if (!bundleAttr.startsWith('volume_')) continue;
+
       const prod = line.merchandise.product;
       if (!prod?.id) continue;
 
@@ -120,6 +123,7 @@ export function cartLinesDiscountsGenerateRun(input) {
   for (const [prodNumId, group] of productGroups.entries()) {
     let tiers = [];
     let offerTitle = '';
+    let resolvedOfferId = '';
 
     // Priority A: Product-level metafield (fast, compact, zero-redundancy)
     if (group.volumeTiersMeta) {
@@ -129,6 +133,7 @@ export function cartLinesDiscountsGenerateRun(input) {
       } else if (parsedProductTiers && typeof parsedProductTiers === 'object') {
         tiers = parsedProductTiers.tiers || parsedProductTiers.tr || [];
         offerTitle = parsedProductTiers.t || parsedProductTiers.title || '';
+        resolvedOfferId = String(parsedProductTiers.id || parsedProductTiers.numericId || '');
       }
     }
 
@@ -138,10 +143,26 @@ export function cartLinesDiscountsGenerateRun(input) {
       if (offer) {
         tiers = offer.tiers || [];
         offerTitle = offer.title || '';
+        resolvedOfferId = String(offer.id || offer.numericId || '');
       }
     }
 
     if (!Array.isArray(tiers) || tiers.length === 0) {
+      continue;
+    }
+
+    // Verify line `_stackup_bundle` attributes match this offer/product
+    const cleanResolvedOfferId = resolvedOfferId ? getNumericId(resolvedOfferId) : '';
+    const matchingLines = group.lines.filter((l) => {
+      const tag = l.attribute?.value ? String(l.attribute.value).trim() : '';
+      if (!tag.startsWith('volume_')) return false;
+      const seg = tag.slice('volume_'.length).split('_')[0] || '';
+      if (!seg || seg === 'sample-offer' || seg === 'sample' || seg === 'volume') return true;
+      return seg === prodNumId || (cleanResolvedOfferId && seg === cleanResolvedOfferId) || !cleanResolvedOfferId;
+    });
+
+    const verifiedTotalQuantity = matchingLines.reduce((sum, l) => sum + (Number(l.quantity) || 1), 0);
+    if (verifiedTotalQuantity === 0) {
       continue;
     }
 
@@ -150,7 +171,7 @@ export function cartLinesDiscountsGenerateRun(input) {
     const qualifyingTier = tiers
       .filter((tier) => {
         const requiredQty = Number(tier.mq ?? tier.minQty ?? tier.quantity ?? 0);
-        return requiredQty > 0 && group.totalQuantity >= requiredQty;
+        return requiredQty > 0 && verifiedTotalQuantity >= requiredQty;
       })
       .sort((a, b) => {
         const qtyA = Number(a.mq ?? a.minQty ?? a.quantity ?? 0);
@@ -182,7 +203,7 @@ export function cartLinesDiscountsGenerateRun(input) {
     const message = offerTitle ||
       (subtitleText ? `${subtitleText}` : (badgeText ? `${badgeText} (${discountText})` : `Buy ${tierMinQty}+ (${discountText})`));
 
-    const targets = group.lines.map((l) => ({
+    const targets = matchingLines.map((l) => ({
       cartLine: {
         id: l.id,
       },

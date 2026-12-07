@@ -1,6 +1,6 @@
 /**
  * Theme block verification utility for StackUp discounts.
- * Checks whether the required theme app block is added to the active theme.
+ * Checks whether required theme app blocks are added to the Live (MAIN) theme.
  */
 
 // Mapping of offer types / widget keys to extension block handles and names
@@ -76,9 +76,10 @@ export async function checkAllThemeBlocksStatus(admin, shop = "") {
     const res = await admin.graphql(
       `#graphql
       query CheckAllThemeBlocks {
-        themes(first: 1, roles: [MAIN]) {
+        themes(first: 5, roles: [MAIN]) {
           nodes {
             id
+            role
             files(filenames: [
               "templates/product.json",
               "templates/cart.json"
@@ -98,9 +99,12 @@ export async function checkAllThemeBlocksStatus(admin, shop = "") {
     );
 
     const json = await res.json();
-    const mainTheme = json.data?.themes?.nodes?.[0];
-    numericThemeId = mainTheme?.id?.split("/").pop() || null;
-    const files = mainTheme?.files?.nodes || [];
+    const themes = json.data?.themes?.nodes || [];
+    const targetTheme = themes.find((t) => t?.role === "MAIN") || themes[0] || null;
+    numericThemeId = targetTheme?.id?.split("/").pop() || null;
+    const files = (targetTheme?.files?.nodes || []).filter(
+      (f) => f?.filename === "templates/product.json" || f?.filename === "templates/cart.json"
+    );
 
     const concatenatedContent = files.map((f) => f?.body?.content || "").join(" ");
 

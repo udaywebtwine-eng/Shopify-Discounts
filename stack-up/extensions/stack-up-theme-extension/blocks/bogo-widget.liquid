@@ -1,9 +1,3 @@
-{% assign app_status = shop.metafields.stack_up.stack_up_app_enabled.value %}
-{% assign is_app_enabled = false %}
-{% if app_status == 'true' or app_status == true or app_status == blank %}
-{% assign is_app_enabled = true %}
-{% endif %}
-{% if is_app_enabled %}
 {% assign bogo_offer = product.metafields.stack_up.bogo_offer.value %}
 {% assign custom_settings = shop.metafields.stack_up.bogo_widget_settings.value %}
 {% assign is_editor = request.design_mode %}
@@ -59,10 +53,6 @@
 {% assign show_savings = true %}
 {% if custom_settings.display.showSavings == false %}
 {% assign show_savings = false %}
-{% endif %}
-{% assign show_add_to_cart = true %}
-{% if custom_settings.display.showAddToCart == false %}
-{% assign show_add_to_cart = false %}
 {% endif %}
 {% assign total_items = buy_qty | plus: get_qty %}
 {% assign curr_sym = cart.currency.symbol | default: '$' %}
@@ -156,7 +146,10 @@
 <div
 id="stackup-bogo-widget"
 class="stackup-bogo-container"
-data-show-atc="{{ show_add_to_cart }}"
+data-offer-id="{{ bogo_offer.id | default: bogo_offer.numericId | default: 'sample-offer' }}"
+data-is-active-offer="{% if is_active_offer %}true{% else %}false{% endif %}"
+data-is-editor="{% if is_editor %}true{% else %}false{% endif %}"
+data-show-atc="false"
 data-main-product-id="{{ product.id }}"
 data-main-variant-id="{{ buy_variant.id }}"
 data-main-variant-ids="{{ main_variant_ids }}"
@@ -453,9 +446,9 @@ style="font-size: 12px; color: #9ca3af; text-decoration: line-through; margin-ri
 </div>
 </div>
 {% endif %}
-{% if show_add_to_cart %}
 <button
 id="stackup-bogo-add-btn"
+class="stackup-bogo-add-btn"
 type="button"
 style="
 width: 100%;
@@ -509,9 +502,7 @@ stroke-width="2.5"
 </svg>
 </span>
 </button>
-{% endif %}
 </div>
-{% endif %}
 {% endif %}
 {% # theme-check-disable AssetSizeAppBlockJavaScript %}
 {% schema %}

@@ -3,9 +3,8 @@ import {
   formatMoney,
   cleanVariantId,
   checkIsAppEnabled,
-  extractVariantIdFromFetch,
-  extractSectionsFromFetch,
 } from './lib/helpers.js';
+import { getStackUpCoordinator } from './lib/cartCoordinator.js';
 
 /**
  * StackUp Mix & Match (Build Your Box) - Standalone Widget Module
@@ -26,14 +25,10 @@ function getMixMatchTrackOfferId(widget) {
   // Shared Helpers
   // =========================================================================
 
-  const originalFetch = typeof window !== 'undefined' && typeof window.fetch === 'function'
-    ? window.fetch
-    : null;
-  let isStackUpInternalFetch = false;
+  const coordinator = getStackUpCoordinator();
 
   function setInternalFetch(active) {
-    isStackUpInternalFetch = active;
-    window._stackupInternalFetch = active;
+    coordinator?.setInternalFetch?.(active);
   }
 
   function isFixedDiscountType(tier) {
@@ -86,7 +81,6 @@ function getMixMatchTrackOfferId(widget) {
       const completedMessage = config.completedMessage || '🎉 Box complete! Bundle discount applied at checkout.';
       const showSlotNumbers = config.showSlotNumbers !== false;
       const showSavingsPill = config.showSavingsPill !== false;
-      const showAtc = widget.dataset.showAtc !== 'false';
       const mainVariantIds = (widget.dataset.mainVariantIds || '').split(',').map(cleanVariantId).filter(Boolean);
 
       let selectedBoxItems = [];
@@ -317,7 +311,7 @@ function getMixMatchTrackOfferId(widget) {
         }
       }
 
-      widget.addEventListener('click', (e) => {
+      widget.addEventListener('click', async (e) => {
         const addBtn = e.target.closest('[data-add-to-box]');
         if (addBtn) {
           e.preventDefault();
@@ -399,7 +393,6 @@ function getMixMatchTrackOfferId(widget) {
           if (alertEl) alertEl.style.display = 'none';
 
           const bundleInstanceId = `${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-          const rootUrl = window.Shopify && window.Shopify.routes && window.Shopify.routes.root ? window.Shopify.routes.root : '/';
 
           const groupedByVariant = new Map();
           selectedBoxItems.forEach((it) => {
@@ -415,54 +408,21 @@ function getMixMatchTrackOfferId(widget) {
             },
           }));
 
-          if (trackOfferId) {
-            getStackUpTracker().trackCartClick(trackOfferId);
-          }
-
-          setInternalFetch(true);
           try {
-            originalFetch(`${rootUrl}cart/add.js`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-              },
-              body: JSON.stringify({ items: itemsToAdd }),
-            })
-              .then((res) => {
-                if (!res.ok) {
-                  return res.json().then((errData) => {
-                    throw new Error(errData.description || errData.message || 'Error adding box to cart.');
-                  });
-                }
-                return res.json();
-              })
-              .then(() => {
+            await coordinator.handleCustomWidgetAddToCart({
+              items: itemsToAdd,
+              trackFn: trackOfferId
+                ? () => getStackUpTracker().trackCartClick(trackOfferId)
+                : null,
+              onSuccess: () => {
                 resetBox();
                 if (btnSpinner) btnSpinner.style.display = 'none';
                 if (btnText) btnText.style.display = 'inline';
-                document.dispatchEvent(new CustomEvent('cart:updated', { bubbles: true }));
-                document.dispatchEvent(new CustomEvent('cart:refresh', { bubbles: true }));
-                if (typeof Shopify !== 'undefined' && Shopify.onCartUpdate) {
-                  Shopify.onCartUpdate(null);
-                }
-                window.location.href = `${rootUrl}checkout`;
-              })
-              .catch((err) => {
-                console.error('[StackUp:MixMatch] Add to cart error:', err);
-                if (alertEl) {
-                  if (alertMsg) alertMsg.textContent = err.message || 'Could not add box to cart. Please try again.';
-                  alertEl.style.display = 'block';
-                }
-                if (btnSpinner) btnSpinner.style.display = 'none';
-                if (btnText) btnText.style.display = 'inline';
-                subBtn.disabled = false;
-              })
-              .finally(() => {
-                setInternalFetch(false);
-              });
+              },
+              redirectToCheckout: true,
+            });
           } catch (err) {
-            console.error('[StackUp:MixMatch] Fetch error:', err);
+            console.error('[StackUp:MixMatch] Add to cart error:', err);
             setInternalFetch(false);
             if (alertEl) {
               if (alertMsg) alertMsg.textContent = err.message || 'Could not add box to cart. Please try again.';
@@ -494,10 +454,37 @@ function getMixMatchTrackOfferId(widget) {
         }
       });
 
-      // Native theme button interception (when show_atc=false)
-      if (!showAtc && originalFetch) {
-        setupNativeThemeInterception();
-      }
+      // Register widget with unified StackUp coordinator
+      coordinator?.registerWidget?.({
+        element: widget,
+        type: 'mix_match',
+        offerId: offerId || '',
+        isActiveOnPage: () => checkIsAppEnabled() || widget.dataset.isEditor === 'true',
+        getMainVariantIds: () => mainVariantIds,
+        prepareNativeAdd: ({ variantId }) => {
+          const st = widget._mixMatchState;
+          const mVarIds = st?.mainVariantIds || [];
+          const cleanIncoming = cleanVariantId(variantId);
+          if (cleanIncoming && mVarIds.length > 0 && !mVarIds.includes(cleanIncoming)) {
+            return null;
+          }
+          const itemsToAdd = buildMixMatchBoxItems(widget);
+          if (itemsToAdd.length === 0) return null;
+
+          return {
+            replaceWithItemsOnly: true,
+            bundleTag: itemsToAdd[0]?.properties?._stackup_bundle || `mix_match_${st.offerId}`,
+            items: itemsToAdd,
+            onTrack: () => {
+              const nativeMmOfferId = getMixMatchTrackOfferId(widget);
+              if (nativeMmOfferId) getStackUpTracker().trackCartClick(nativeMmOfferId);
+            },
+            onSuccess: () => st?.resetBox?.(),
+          };
+        },
+      });
+
+      setupNativeThemeInterception();
 
       // bfcache recovery: restore button state when user navigates back from checkout
       if (!window._stackupMixMatchPageshowAttached) {
@@ -549,231 +536,7 @@ function getMixMatchTrackOfferId(widget) {
   }
 
   function setupNativeThemeInterception() {
-    const rootUrl = window.Shopify?.routes?.root || '/';
-
-    function dispatchCartUpdate(cartData) {
-      document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart: cartData }, bubbles: true }));
-      document.dispatchEvent(new CustomEvent('cart:refresh', { detail: { cart: cartData }, bubbles: true }));
-      document.documentElement.dispatchEvent(new CustomEvent('theme:cart:update', { detail: { cart: cartData }, bubbles: true }));
-      if (window.Shopify && typeof window.Shopify.onCartUpdate === 'function') {
-        window.Shopify.onCartUpdate(cartData);
-      }
-    }
-
-    // 1. Intercept window.fetch for /cart/add
-    if (!window._stackupMixMatchFetchIntercepted) {
-      window._stackupMixMatchFetchIntercepted = true;
-      const baseFetch = window.fetch;
-
-      window.fetch = async function () {
-        const input = arguments[0];
-        const init = arguments[1];
-        const url = typeof input === 'string' ? input : (input?.url || '');
-        const isCartAddUrl = typeof url === 'string' && (
-          url.includes('/cart/add.js') ||
-          url.includes('/cart/add.json') ||
-          url.endsWith('/cart/add') ||
-          url.includes('/cart/add?')
-        );
-
-        if (isCartAddUrl && !isStackUpInternalFetch && !window._stackupInternalFetch) {
-          const activeWidget = document.querySelector('.stackup-mix-match-widget[data-show-atc="false"]');
-          if (activeWidget) {
-            const st = activeWidget._mixMatchState;
-            const mVarIds = st?.mainVariantIds || [];
-            const themeVarId = extractVariantIdFromFetch(input, init);
-            const isMainProductVariant = !themeVarId || mVarIds.length === 0 || mVarIds.includes(themeVarId);
-            const itemsToAdd = buildMixMatchBoxItems(activeWidget);
-
-            if (isMainProductVariant && itemsToAdd.length > 0) {
-              const { sections, sectionsUrl } = extractSectionsFromFetch(input, init);
-              const payload = { items: itemsToAdd };
-              if (sections) {
-                payload.sections = sections;
-                if (sectionsUrl) payload.sections_url = sectionsUrl;
-              }
-              const nativeMmOfferId = getMixMatchTrackOfferId(activeWidget);
-              if (nativeMmOfferId) {
-                getStackUpTracker().trackCartClick(nativeMmOfferId);
-              }
-
-              setInternalFetch(true);
-              try {
-                const res = await originalFetch(`${rootUrl}cart/add.js`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                  body: JSON.stringify(payload),
-                });
-                if (!res.ok) return res;
-                st?.resetBox?.();
-                try {
-                  const cartRes = await originalFetch(`${rootUrl}cart.js`);
-                  if (cartRes.ok) dispatchCartUpdate(await cartRes.json());
-                } catch { }
-                try {
-                  const resJson = await res.clone().json();
-                  if (resJson && Array.isArray(resJson.items) && resJson.items.length > 0 && !resJson.id) {
-                    const normalized = Object.assign({}, resJson.items[0], resJson);
-                    const safeHeaders = new Headers();
-                    safeHeaders.set('Content-Type', 'application/json');
-                    return new Response(JSON.stringify(normalized), {
-                      status: res.status,
-                      statusText: res.statusText,
-                      headers: safeHeaders,
-                    });
-                  }
-                } catch { }
-                return res;
-              } finally {
-                setInternalFetch(false);
-              }
-            }
-          }
-        }
-        return baseFetch.apply(this, arguments);
-      };
-    }
-
-    // 1b. Intercept XMLHttpRequest for /cart/add (jQuery / legacy themes)
-    if (!window._stackupMixMatchXHRIntercepted && window.XMLHttpRequest) {
-      window._stackupMixMatchXHRIntercepted = true;
-      const originalOpen = XMLHttpRequest.prototype.open;
-      const originalSend = XMLHttpRequest.prototype.send;
-      XMLHttpRequest.prototype.open = function (method, url) {
-        this._stackupMixMatchUrl = url;
-        return originalOpen.apply(this, arguments);
-      };
-      XMLHttpRequest.prototype.send = function (body) {
-        const url = this._stackupMixMatchUrl;
-        if (url && typeof url === 'string' && url.includes('/cart/add') && !isStackUpInternalFetch && !window._stackupInternalFetch) {
-          const activeWidget = document.querySelector('.stackup-mix-match-widget[data-show-atc="false"]');
-          if (activeWidget) {
-            const st = activeWidget._mixMatchState;
-            const mVarIds = st?.mainVariantIds || [];
-            const formVarId = extractVariantIdFromFetch(url, { body });
-            const isMainProductVariant = !formVarId || mVarIds.length === 0 || mVarIds.includes(formVarId);
-            const itemsToAdd = buildMixMatchBoxItems(activeWidget);
-            if (isMainProductVariant && itemsToAdd.length > 0) {
-              this.addEventListener('load', async () => {
-                if (this.status >= 200 && this.status < 300) {
-                  const nativeMmOfferId = getMixMatchTrackOfferId(activeWidget);
-              if (nativeMmOfferId) {
-                getStackUpTracker().trackCartClick(nativeMmOfferId);
-              }
-
-              setInternalFetch(true);
-                  try {
-                    await originalFetch(`${rootUrl}cart/add.js`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                      body: JSON.stringify({ items: itemsToAdd }),
-                    });
-                    st?.resetBox?.();
-                    const cartRes = await originalFetch(`${rootUrl}cart.js`);
-                    if (cartRes.ok) dispatchCartUpdate(await cartRes.json());
-                  } catch { } finally {
-                    setInternalFetch(false);
-                  }
-                }
-              });
-            }
-          }
-        }
-        return originalSend.apply(this, arguments);
-      };
-    }
-
-    // 2. Non-AJAX Form Submission Interceptor
-    if (!window._stackupMixMatchFormSubmitAttached) {
-      window._stackupMixMatchFormSubmitAttached = true;
-      document.addEventListener('submit', function (e) {
-        if (e.defaultPrevented) return;
-        const form = e.target;
-        if (!form || !form.action || !form.action.includes('/cart/add')) return;
-        const activeWidget = document.querySelector('.stackup-mix-match-widget[data-show-atc="false"]');
-        if (!activeWidget) return;
-        const st = activeWidget._mixMatchState;
-        const mVarIds = st?.mainVariantIds || [];
-        const formVarId = cleanVariantId(form.querySelector('[name="id"]')?.value || '');
-        if (formVarId && mVarIds.length > 0 && !mVarIds.includes(formVarId)) return;
-
-        const itemsToAdd = buildMixMatchBoxItems(activeWidget);
-        if (itemsToAdd.length === 0) return;
-
-        e.preventDefault();
-        (async () => {
-          const nativeMmOfferId = getMixMatchTrackOfferId(activeWidget);
-          if (nativeMmOfferId) {
-            getStackUpTracker().trackCartClick(nativeMmOfferId);
-          }
-
-          setInternalFetch(true);
-          try {
-            await originalFetch(`${rootUrl}cart/add.js`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-              body: JSON.stringify({ items: itemsToAdd }),
-            });
-            st?.resetBox?.();
-            const returnTo = form.querySelector('[name="return_to"]')?.value;
-            const safeReturnTo = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : `${rootUrl}cart`;
-            window.location.href = safeReturnTo;
-          } catch {
-            form.submit();
-          } finally {
-            setInternalFetch(false);
-          }
-        })();
-      }, false);
-    }
-
-    // 3. Buy It Now Capture-Phase Interceptor
-    if (!window._stackupMixMatchBuyNowAttached) {
-      window._stackupMixMatchBuyNowAttached = true;
-      document.addEventListener('click', async function (e) {
-        const buyNowBtn = e.target && e.target.closest && e.target.closest('.shopify-payment-button button, [data-testid="Checkout-button"]');
-        if (!buyNowBtn) return;
-        const activeWidget = document.querySelector('.stackup-mix-match-widget[data-show-atc="false"]');
-        if (!activeWidget) return;
-        const st = activeWidget._mixMatchState;
-        const mVarIds = st?.mainVariantIds || [];
-        const form = buyNowBtn.closest('form') || document.querySelector('form[action*="/cart/add"]');
-        const formVarId = cleanVariantId(form?.querySelector('[name="id"]')?.value || '');
-        if (formVarId && mVarIds.length > 0 && !mVarIds.includes(formVarId)) return;
-
-        const itemsToAdd = buildMixMatchBoxItems(activeWidget);
-        if (itemsToAdd.length === 0) return;
-
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-
-        buyNowBtn.disabled = true;
-        buyNowBtn.style.opacity = '0.6';
-
-        const nativeMmOfferId = getMixMatchTrackOfferId(activeWidget);
-        if (nativeMmOfferId) {
-          getStackUpTracker().trackCartClick(nativeMmOfferId);
-        }
-
-        setInternalFetch(true);
-        try {
-          const addRes = await originalFetch(`${rootUrl}cart/add.js`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({ items: itemsToAdd }),
-          });
-          if (!addRes.ok) throw new Error('Add to cart failed');
-          st?.resetBox?.();
-          window.location.href = `${rootUrl}checkout`;
-        } catch {
-          buyNowBtn.disabled = false;
-          buyNowBtn.style.opacity = '1';
-        } finally {
-          setInternalFetch(false);
-        }
-      }, true);
-    }
+    coordinator?.scheduleReconcile?.();
   }
 
   // =========================================================================
@@ -781,9 +544,22 @@ function getMixMatchTrackOfferId(widget) {
   // =========================================================================
 
   function initMixMatchModule() {
-    if (checkIsAppEnabled()) {
-      initStackUpMixMatchWidgets();
+    const isEmbedActive = checkIsAppEnabled();
+    const widgets = document.querySelectorAll('.stackup-mix-match-widget');
+    if (!isEmbedActive) {
+      widgets.forEach((w) => {
+        if (w.dataset.isEditor === 'true') return;
+        w.classList.remove('stackup-visible');
+        w.style.setProperty('display', 'none', 'important');
+      });
+      return;
     }
+    widgets.forEach((w) => {
+      w.classList.add('stackup-visible');
+      w.style.removeProperty('display');
+    });
+    initStackUpMixMatchWidgets();
+    coordinator?.scheduleReconcile?.();
   }
 
   if (typeof window !== 'undefined') {

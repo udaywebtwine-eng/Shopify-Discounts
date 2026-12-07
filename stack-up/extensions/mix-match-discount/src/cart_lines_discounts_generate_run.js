@@ -98,15 +98,12 @@ export function cartLinesDiscountsGenerateRun(input) {
     let offerRules = prodMeta;
 
     if (bundleAttr && bundleAttr.startsWith('mix_match_')) {
-      // Group all items from the same Mix & Match offer together so adding 3 + 3 unlocks the 6-item tier
+      // Only lines stamped by the StackUp Mix & Match storefront hook qualify
       const offerNumericId = bundleAttr.replace('mix_match_', '').split('_')[0];
       if (!offerRules && shopOffersMap[offerNumericId]) {
         offerRules = shopOffersMap[offerNumericId];
       }
       bundleGroupKey = `offer:${offerRules?.bid || offerNumericId}`;
-    } else if (prodMeta && prodMeta.bid) {
-      // Product participates in an active Mix & Match offer
-      bundleGroupKey = `offer:${prodMeta.bid}`;
     }
 
     if (!bundleGroupKey || !offerRules) {

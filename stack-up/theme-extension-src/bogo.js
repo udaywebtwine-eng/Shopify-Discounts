@@ -3,9 +3,8 @@ import {
   formatMoney,
   cleanVariantId,
   checkIsAppEnabled,
-  extractVariantIdFromFetch,
-  extractSectionsFromFetch,
 } from './lib/helpers.js';
+import { getStackUpCoordinator } from './lib/cartCoordinator.js';
 
 /**
  * StackUp BOGO Deals - Standalone Widget Module
@@ -26,117 +25,7 @@ function getBogoTrackTarget(widget) {
   // Shared Helpers
   // =========================================================================
 
-  const originalFetch = typeof window !== 'undefined' && typeof window.fetch === 'function'
-    ? window.fetch
-    : null;
-  let isStackUpInternalFetch = false;
-
-  function setInternalFetch(active) {
-    isStackUpInternalFetch = active;
-    window._stackupInternalFetch = active;
-  }
-
-  function extractQuantityFromFetch(input, init) {
-    let qty = 0;
-    try {
-      const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-      if (typeof url === 'string' && url.includes('quantity=')) {
-        const parsedUrl = new URL(url, window.location.origin);
-        const q = parsedUrl.searchParams.get('quantity');
-        if (q) qty = parseInt(q, 10) || 0;
-      }
-      const body = init?.body || (input && typeof input !== 'string' ? input.body : null);
-      if (body && qty <= 0) {
-        if (typeof FormData !== 'undefined' && body instanceof FormData) {
-          const q = body.get('quantity') || body.get('items[0][quantity]');
-          if (q) qty = parseInt(q, 10) || 0;
-        } else if (typeof URLSearchParams !== 'undefined' && body instanceof URLSearchParams) {
-          const q = body.get('quantity') || body.get('items[0][quantity]');
-          if (q) qty = parseInt(q, 10) || 0;
-        } else if (typeof body === 'string') {
-          try {
-            const parsed = JSON.parse(body);
-            const q = parsed.quantity || parsed.items?.[0]?.quantity;
-            if (q) qty = parseInt(q, 10) || 0;
-          } catch {
-            const match = body.match(/(?:^|&)quantity=(\d+)/);
-            if (match) qty = parseInt(match[1], 10) || 0;
-          }
-        }
-      }
-    } catch { }
-    if (qty <= 0) {
-      const formQtyInput = document.querySelector('form[action*="/cart/add"] [name="quantity"]');
-      if (formQtyInput && formQtyInput.value) {
-        const parsed = parseInt(formQtyInput.value, 10);
-        if (parsed > 0) qty = parsed;
-      }
-    }
-    return Math.max(1, qty || 1);
-  }
-
-  function withUpdatedFetchQuantity(input, init, targetBuyQty, targetMainVariantId) {
-    if (!init || !init.body) return { input, init, mutated: false };
-    const body = init.body;
-    try {
-      if (typeof FormData !== 'undefined' && body instanceof FormData) {
-        if (body.has('items[0][quantity]')) {
-          body.set('items[0][quantity]', String(targetBuyQty));
-        } else {
-          body.set('quantity', String(targetBuyQty));
-        }
-        if (targetMainVariantId) {
-          if (body.has('items[0][id]')) {
-            body.set('items[0][id]', String(targetMainVariantId));
-          } else {
-            body.set('id', String(targetMainVariantId));
-          }
-        }
-        return { input, init, mutated: true };
-      }
-      if (typeof URLSearchParams !== 'undefined' && body instanceof URLSearchParams) {
-        if (body.has('items[0][quantity]')) {
-          body.set('items[0][quantity]', String(targetBuyQty));
-        } else {
-          body.set('quantity', String(targetBuyQty));
-        }
-        if (targetMainVariantId) {
-          if (body.has('items[0][id]')) {
-            body.set('items[0][id]', String(targetMainVariantId));
-          } else {
-            body.set('id', String(targetMainVariantId));
-          }
-        }
-        return { input, init, mutated: true };
-      }
-      if (typeof body === 'string') {
-        try {
-          const parsed = JSON.parse(body);
-          if (Array.isArray(parsed.items) && parsed.items.length > 0) {
-            parsed.items[0].quantity = targetBuyQty;
-            if (targetMainVariantId) parsed.items[0].id = parseInt(String(targetMainVariantId), 10) || targetMainVariantId;
-          } else {
-            parsed.quantity = targetBuyQty;
-            if (targetMainVariantId) parsed.id = parseInt(String(targetMainVariantId), 10) || targetMainVariantId;
-          }
-          return { input, init: Object.assign({}, init, { body: JSON.stringify(parsed) }), mutated: true };
-        } catch {
-          let updatedBody = /(?:^|&)quantity=/.test(body)
-            ? body.replace(/(^|&)quantity=[^&]*/, `$1quantity=${encodeURIComponent(targetBuyQty)}`)
-            : `${body}&quantity=${encodeURIComponent(targetBuyQty)}`;
-          if (targetMainVariantId) {
-            updatedBody = /(?:^|&)id=/.test(updatedBody)
-              ? updatedBody.replace(/(^|&)id=[^&]*/, `$1id=${encodeURIComponent(targetMainVariantId)}`)
-              : `${updatedBody}&id=${encodeURIComponent(targetMainVariantId)}`;
-          }
-          return { input, init: Object.assign({}, init, { body: updatedBody }), mutated: true };
-        }
-      }
-    } catch (e) {
-      console.warn('[StackUp:BOGO] withUpdatedFetchQuantity error:', e);
-    }
-    return { input, init, mutated: false };
-  }
+  const coordinator = getStackUpCoordinator();
 
   // =========================================================================
   // BOGO Widget Initialization & Interception
@@ -167,10 +56,8 @@ function getBogoTrackTarget(widget) {
       const getQty = parseInt(widget.dataset.getQty || '1', 10);
       const discountType = widget.dataset.discountType || 'P';
       const discountVal = parseFloat(widget.dataset.discountVal || '100');
-      const showAtc = widget.dataset.showAtc !== 'false';
       const mainProductId = widget.dataset.mainProductId;
       const mainVariantIds = (widget.dataset.mainVariantIds || '').split(',').filter(Boolean);
-      const eligibleMainVids = (widget.dataset.eligibleMainVariants || '').split(',').filter(Boolean);
 
       // Track widget state
       widget._bogoState = {
@@ -355,9 +242,9 @@ function getBogoTrackTarget(widget) {
 
       updateTotals();
 
-      // Widget's own Add to Cart button (when show_atc=true)
+      // Widget's own Add to Cart button (shown when 2nd+ widget on product or no native form)
       if (addBtn) {
-        addBtn.addEventListener('click', function (e) {
+        addBtn.addEventListener('click', async function (e) {
           e.preventDefault();
 
           const rawBuyId = buyVariantSelect ? buyVariantSelect.value : null;
@@ -386,456 +273,178 @@ function getBogoTrackTarget(widget) {
           if (labelEl) labelEl.style.display = 'none';
           if (spinnerEl) spinnerEl.style.display = 'inline-flex';
 
-          let items = [];
-          
-          // Always push Buy items first
-          items.push({
-            id: parseInt(buyVariantId, 10),
-            quantity: buyQty,
-          });
-          
-          // Always push Get items second (even if same variant as Buy)
-          // This ensures: Buy 2 Get 1 = 2 items + 1 item = 3 items in cart
-          if (isSameItem) {
-            // Same-item reward, add as separate line
-            items.push({
-              id: parseInt(buyVariantId, 10),
-              quantity: getQty,
-            });
-          } else {
-            // Different variants, add Get as separate line
-            items.push({
-              id: parseInt(getVariantId, 10),
-              quantity: getQty,
-            });
-          }
+          const offerId = widget.dataset.offerId || mainProductId || 'bogo';
+          const bundleInstanceId = coordinator?.generateBundleInstanceId?.() || `${Date.now()}`;
+          const bundleTag = `bogo_${offerId}_${bundleInstanceId}`;
+          const isSelfBogo = isSameItem || buyVariantId === getVariantId;
 
-          const rootUrl = window.Shopify?.routes?.root || '/';
+          const items = isSelfBogo
+            ? [
+                {
+                  id: parseInt(buyVariantId, 10) || buyVariantId,
+                  quantity: buyQty + getQty,
+                  properties: { _stackup_bundle: bundleTag },
+                },
+              ]
+            : [
+                {
+                  id: parseInt(buyVariantId, 10) || buyVariantId,
+                  quantity: buyQty,
+                  properties: { _stackup_bundle: bundleTag },
+                },
+                {
+                  id: parseInt(getVariantId, 10) || getVariantId,
+                  quantity: getQty,
+                  properties: { _stackup_bundle: bundleTag },
+                },
+              ];
 
-          if (bogoTrackTarget) {
-            getStackUpTracker().trackCartClick(bogoTrackTarget);
-          }
-
-          setInternalFetch(true);
           try {
-            fetch(`${rootUrl}cart/add.js`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-              body: JSON.stringify({ items: items }),
-            })
-              .then((res) => {
-                if (!res.ok) {
-                  return res.json().then((errData) => {
-                    throw new Error(errData.description || errData.message || 'Error adding to cart.');
-                  });
-                }
-                return res.json();
-              })
-              .then((data) => {
-                document.dispatchEvent(new CustomEvent('cart:updated', { bubbles: true }));
-                document.dispatchEvent(new CustomEvent('cart:refresh', { bubbles: true }));
-                window.location.href = `${rootUrl}checkout`;
-              })
-              .catch((err) => {
-                console.error('[StackUp:BOGO] Add to cart error:', err);
-                alert(err.message || 'Could not add to cart. Please try again.');
-                addBtn.disabled = false;
-                addBtn.style.opacity = '1';
-                addBtn.style.cursor = 'pointer';
-                if (iconEl) iconEl.style.display = 'inline-flex';
-                if (labelEl) labelEl.style.display = 'inline';
-                if (spinnerEl) spinnerEl.style.display = 'none';
-              })
-              .finally(() => {
-                setInternalFetch(false);
-              });
-          } catch (e) {
-            console.error('[StackUp:BOGO] Widget click error:', e);
-            setInternalFetch(false);
+            await coordinator.handleCustomWidgetAddToCart({
+              items,
+              trackFn: bogoTrackTarget
+                ? () => getStackUpTracker().trackCartClick(bogoTrackTarget)
+                : null,
+              redirectToCheckout: true,
+            });
+          } catch (err) {
+            console.error('[StackUp:BOGO] Add to cart error:', err);
+            alert(err.message || 'Could not add to cart. Please try again.');
+            addBtn.disabled = false;
+            addBtn.style.opacity = '1';
+            addBtn.style.cursor = 'pointer';
+            if (iconEl) iconEl.style.display = 'inline-flex';
+            if (labelEl) labelEl.style.display = 'inline';
+            if (spinnerEl) spinnerEl.style.display = 'none';
           }
         });
       }
 
-      // Native theme button interception (when show_atc=false)
-      if (!showAtc && originalFetch) {
-        setupNativeThemeInterception(widget, dealType, buyQty, getQty, mainVariantIds, eligibleMainVids, mainProductId);
-      }
+      // Register with central StackUp coordinator
+      coordinator?.registerWidget?.({
+        element: widget,
+        type: 'bogo',
+        offerId: widget.dataset.offerId || '',
+        isActiveOnPage: () => checkIsAppEnabled() || widget.dataset.isEditor === 'true',
+        getMainVariantIds: () => mainVariantIds.map(cleanVariantId).filter(Boolean),
+        prepareNativeAdd: ({ variantId, quantity }) => {
+          const { mVarIds, eVarIds } = getWidgetContext(widget);
+          const cleanIncoming = cleanVariantId(variantId || widget._bogoState?.buyVariantId);
+          if (mVarIds.length > 0 && cleanIncoming && !mVarIds.some((vid) => cleanVariantId(vid) === cleanIncoming)) {
+            return null;
+          }
+          if (eVarIds.length > 0 && cleanIncoming && !eVarIds.some((vid) => cleanVariantId(vid) === cleanIncoming)) {
+            return null;
+          }
+
+          const resolved = resolveBogoItems(
+            widget,
+            cleanIncoming || widget._bogoState?.buyVariantId,
+            Math.max(1, quantity || 1)
+          );
+          if (!resolved.buyVariantId) return null;
+
+          const offerId = widget.dataset.offerId || mainProductId || 'bogo';
+          const bundleTag = `bogo_${offerId}_${coordinator.generateBundleInstanceId()}`;
+          const items = [];
+
+          if (resolved.isSelfBogo) {
+            items.push({
+              id: parseInt(resolved.buyVariantId, 10) || resolved.buyVariantId,
+              quantity: resolved.primaryTargetQty,
+              properties: { _stackup_bundle: bundleTag },
+            });
+          } else {
+            items.push({
+              id: parseInt(resolved.buyVariantId, 10) || resolved.buyVariantId,
+              quantity: resolved.targetBuyQty,
+              properties: { _stackup_bundle: bundleTag },
+            });
+            if (resolved.getVariantId && resolved.targetGetQty > 0) {
+              items.push({
+                id: parseInt(resolved.getVariantId, 10) || resolved.getVariantId,
+                quantity: resolved.targetGetQty,
+                properties: { _stackup_bundle: bundleTag },
+              });
+            }
+          }
+
+          return {
+            bundleTag,
+            items,
+            onTrack: () => {
+              const target = getBogoTrackTarget(widget);
+              if (target) getStackUpTracker().trackCartClick(target);
+            },
+          };
+        },
+      });
     });
   }
 
-  function setupNativeThemeInterception() {
-    const rootUrl = window.Shopify?.routes?.root || '/';
+  function getWidgetContext(activeWidget) {
+    const dType = activeWidget.dataset.dealType || 'BOGO';
+    const isSameItem = activeWidget.dataset.isSameItem
+      ? activeWidget.dataset.isSameItem !== 'false'
+      : (dType === 'BOGO' || dType === 'BUY_X_GET_X');
+    const bQty = parseInt(activeWidget.dataset.buyQty || '1', 10) || 1;
+    const gQty = parseInt(activeWidget.dataset.getQty || '1', 10) || 1;
+    const mVarIds = (activeWidget.dataset.mainVariantIds || '').split(',').filter(Boolean);
+    const eVarIds = (activeWidget.dataset.eligibleMainVariants || '').split(',').filter(Boolean);
+    const buySel = activeWidget.querySelector('#stackup-bogo-buy-variant');
+    const getSel = activeWidget.querySelector('#stackup-bogo-get-variant');
+    return { dType, isSameItem, bQty, gQty, mVarIds, eVarIds, buySel, getSel };
+  }
 
-    function getWidgetContext(activeWidget) {
-      const dType = activeWidget.dataset.dealType || 'BOGO';
-      const isSameItem = activeWidget.dataset.isSameItem
-        ? activeWidget.dataset.isSameItem !== 'false'
-        : (dType === 'BOGO' || dType === 'BUY_X_GET_X');
-      const bQty = parseInt(activeWidget.dataset.buyQty || '1', 10) || 1;
-      const gQty = parseInt(activeWidget.dataset.getQty || '1', 10) || 1;
-      const mVarIds = (activeWidget.dataset.mainVariantIds || '').split(',').filter(Boolean);
-      const eVarIds = (activeWidget.dataset.eligibleMainVariants || '').split(',').filter(Boolean);
-      const buySel = activeWidget.querySelector('#stackup-bogo-buy-variant');
-      const getSel = activeWidget.querySelector('#stackup-bogo-get-variant');
-      return { dType, isSameItem, bQty, gQty, mVarIds, eVarIds, buySel, getSel };
+  function resolveBogoItems(activeWidget, themeMainVariantId, themeQty) {
+    const { isSameItem, bQty, gQty, buySel, getSel } = getWidgetContext(activeWidget);
+    const targetBuyQty = bQty * themeQty;
+    const targetGetQty = gQty * themeQty;
+
+    let buyVariantId = cleanVariantId(themeMainVariantId);
+    if (activeWidget._bogoState?.userPickedWidgetVariant && buySel) {
+      const widgetBuyVal = buySel.tagName === 'SELECT'
+        ? buySel.value
+        : (buySel.dataset?.variantId || buySel.value);
+      if (widgetBuyVal) buyVariantId = cleanVariantId(widgetBuyVal);
     }
 
-    function resolveBogoItems(activeWidget, themeMainVariantId, themeQty) {
-      const { isSameItem, bQty, gQty, buySel, getSel } = getWidgetContext(activeWidget);
-      const targetBuyQty = bQty * themeQty;
-      const targetGetQty = gQty * themeQty;
-
-      let buyVariantId = cleanVariantId(themeMainVariantId);
-      if (activeWidget._bogoState?.userPickedWidgetVariant && buySel) {
-        const widgetBuyVal = buySel.tagName === 'SELECT'
-          ? buySel.value
-          : (buySel.dataset?.variantId || buySel.value);
-        if (widgetBuyVal) buyVariantId = cleanVariantId(widgetBuyVal);
-      }
-
-      let getVariantId = buyVariantId;
-      if (!isSameItem && getSel) {
-        const rawGetVal = getSel.tagName === 'SELECT'
-          ? getSel.value
-          : (getSel.dataset?.variantId || getSel.value);
-        if (rawGetVal) getVariantId = cleanVariantId(rawGetVal);
-      }
-
-      const isSelfBogo = isSameItem || buyVariantId === getVariantId;
-      const primaryTargetQty = isSelfBogo ? (targetBuyQty + targetGetQty) : targetBuyQty;
-
-      return {
-        buyVariantId,
-        getVariantId,
-        isSelfBogo,
-        targetBuyQty,
-        targetGetQty,
-        primaryTargetQty,
-      };
+    let getVariantId = buyVariantId;
+    if (!isSameItem && getSel) {
+      const rawGetVal = getSel.tagName === 'SELECT'
+        ? getSel.value
+        : (getSel.dataset?.variantId || getSel.value);
+      if (rawGetVal) getVariantId = cleanVariantId(rawGetVal);
     }
 
-    // 1. Intercept window.fetch for /cart/add
-    if (!window._stackupBogoFetchIntercepted) {
-      window._stackupBogoFetchIntercepted = true;
-      const baseFetch = window.fetch;
+    const isSelfBogo = isSameItem || buyVariantId === getVariantId;
+    const primaryTargetQty = isSelfBogo ? (targetBuyQty + targetGetQty) : targetBuyQty;
 
-      window.fetch = async function () {
-        const input = arguments[0];
-        const init = arguments[1];
-        const url = typeof input === 'string' ? input : (input?.url || '');
-        const isCartAddUrl = typeof url === 'string' && (
-          url.includes('/cart/add.js') ||
-          url.includes('/cart/add.json') ||
-          url.endsWith('/cart/add') ||
-          url.includes('/cart/add?')
-        );
+    return {
+      buyVariantId,
+      getVariantId,
+      isSelfBogo,
+      targetBuyQty,
+      targetGetQty,
+      primaryTargetQty,
+    };
+  }
 
-        if (isCartAddUrl && !isStackUpInternalFetch && !window._stackupInternalFetch) {
-          const activeWidget = document.querySelector('.stackup-bogo-container[data-show-atc="false"]');
-          if (activeWidget) {
-            const { mVarIds, eVarIds } = getWidgetContext(activeWidget);
-            const themeMainVariantId = extractVariantIdFromFetch(input, init);
-            const themeQty = extractQuantityFromFetch(input, init);
-
-            const isMainProductVariant = !themeMainVariantId || mVarIds.length === 0 || mVarIds.some((vid) => cleanVariantId(vid) === themeMainVariantId);
-            const isEligibleVariant = !themeMainVariantId || eVarIds.length === 0 || eVarIds.some((vid) => cleanVariantId(vid) === themeMainVariantId);
-
-            if (isMainProductVariant && isEligibleVariant) {
-              try {
-                const resolved = resolveBogoItems(activeWidget, themeMainVariantId || activeWidget._bogoState?.buyVariantId, themeQty);
-                const { sections, sectionsUrl } = extractSectionsFromFetch(input, init);
-
-                let fetchInput = input;
-                let fetchInit = init;
-                let mainMutated = false;
-
-                if (resolved.primaryTargetQty !== themeQty || (activeWidget._bogoState?.userPickedWidgetVariant && resolved.buyVariantId !== themeMainVariantId)) {
-                  const updated = withUpdatedFetchQuantity(input, init, resolved.primaryTargetQty, resolved.buyVariantId);
-                  fetchInput = updated.input;
-                  fetchInit = updated.init;
-                  mainMutated = updated.mutated;
-                }
-
-              // Step 1: Run primary request (with updated total quantity for Self-BOGO or Buy X qty for BUY_X_GET_Y)
-              const origResponse = mainMutated
-                ? await baseFetch.call(window, fetchInput, fetchInit)
-                : await baseFetch.apply(window, arguments);
-
-              if (!origResponse.ok) {
-                return origResponse;
-              }
-
-              // Step 2: Add any remaining delta (if request body was immutable) + Get Y item (for BUY_X_GET_Y)
-              const itemsToAdd = [];
-              if (!mainMutated && resolved.primaryTargetQty > themeQty && resolved.buyVariantId) {
-                itemsToAdd.push({
-                  id: parseInt(resolved.buyVariantId, 10) || resolved.buyVariantId,
-                  quantity: resolved.primaryTargetQty - themeQty,
-                });
-              }
-              if (!resolved.isSelfBogo && resolved.getVariantId && resolved.targetGetQty > 0) {
-                itemsToAdd.push({
-                  id: parseInt(resolved.getVariantId, 10) || resolved.getVariantId,
-                  quantity: resolved.targetGetQty,
-                });
-              }
-
-              let subResponse = null;
-              if (itemsToAdd.length > 0) {
-                const nativeBogoTarget = getBogoTrackTarget(activeWidget);
-                if (nativeBogoTarget) {
-                  getStackUpTracker().trackCartClick(nativeBogoTarget);
-                }
-                const addPayload = { items: itemsToAdd };
-                if (sections) {
-                  addPayload.sections = sections;
-                  if (sectionsUrl) addPayload.sections_url = sectionsUrl;
-                }
-                setInternalFetch(true);
-                try {
-                  subResponse = await originalFetch(`${rootUrl}cart/add.js`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                    body: JSON.stringify(addPayload),
-                  });
-                } finally {
-                  setInternalFetch(false);
-                }
-              }
-
-              // Step 3: Dispatch standard cart events
-              try {
-                const cartRes = await originalFetch(`${rootUrl}cart.js`);
-                if (cartRes.ok) {
-                  const cartData = await cartRes.json();
-                  document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart: cartData } }));
-                  document.dispatchEvent(new CustomEvent('cart:refresh', { detail: { cart: cartData } }));
-                  document.documentElement.dispatchEvent(new CustomEvent('theme:cart:update', { detail: { cart: cartData } }));
-                  if (window.Shopify && typeof window.Shopify.onCartUpdate === 'function') {
-                    window.Shopify.onCartUpdate(cartData);
-                  }
-                }
-              } catch { }
-
-              // Step 4: Merge sections if follow-up items were added
-              if (sections && subResponse && subResponse.ok) {
-                try {
-                  const origJson = await origResponse.clone().json();
-                  const subJson = await subResponse.json();
-                  const mergedJson = Object.assign({}, origJson, {
-                    sections: subJson.sections || origJson.sections,
-                  });
-                  const safeHeaders = new Headers();
-                  safeHeaders.set('Content-Type', 'application/json');
-                  return new Response(JSON.stringify(mergedJson), {
-                    status: origResponse.status,
-                    statusText: origResponse.statusText,
-                    headers: safeHeaders,
-                  });
-                } catch {
-                  return origResponse;
-                }
-              }
-
-              return origResponse;
-              } catch (e) {
-                setInternalFetch(false);
-                console.warn('[StackUp:BOGO] Fetch interception error:', e);
-              }
-            }
-          }
-        }
-
-        return baseFetch.apply(this, arguments);
-      };
-    }
-
-    // 2. XMLHttpRequest Interceptor
-    if (!window._stackupBogoXHRIntercepted && window.XMLHttpRequest) {
-      window._stackupBogoXHRIntercepted = true;
-      const originalOpen = XMLHttpRequest.prototype.open;
-      const originalSend = XMLHttpRequest.prototype.send;
-      XMLHttpRequest.prototype.open = function (method, url) {
-        this._stackupBogoUrl = url;
-        return originalOpen.apply(this, arguments);
-      };
-      XMLHttpRequest.prototype.send = function () {
-        if (this._stackupBogoUrl && typeof this._stackupBogoUrl === 'string' && this._stackupBogoUrl.includes('/cart/add')) {
-          this.addEventListener('load', async () => {
-            if (this.status >= 200 && this.status < 300 && !isStackUpInternalFetch && !window._stackupInternalFetch) {
-              const activeWidget = document.querySelector('.stackup-bogo-container[data-show-atc="false"]');
-              if (!activeWidget) return;
-              const { mVarIds, eVarIds } = getWidgetContext(activeWidget);
-              const form = document.querySelector('form[action*="/cart/add"]');
-              const mainVarId = form?.querySelector('[name="id"]')?.value || activeWidget._bogoState?.buyVariantId;
-              const xhrQty = Math.max(1, parseInt(form?.querySelector('[name="quantity"]')?.value || '1', 10) || 1);
-              const cleanVar = cleanVariantId(mainVarId);
-              if (
-                (mVarIds.length === 0 || mVarIds.some((v) => cleanVariantId(v) === cleanVar)) &&
-                (eVarIds.length === 0 || eVarIds.some((v) => cleanVariantId(v) === cleanVar))
-              ) {
-                const resolved = resolveBogoItems(activeWidget, cleanVar, xhrQty);
-                const itemsToAdd = [];
-                if (resolved.primaryTargetQty > xhrQty && resolved.buyVariantId) {
-                  itemsToAdd.push({
-                    id: parseInt(resolved.buyVariantId, 10) || resolved.buyVariantId,
-                    quantity: resolved.primaryTargetQty - xhrQty,
-                  });
-                }
-                if (!resolved.isSelfBogo && resolved.getVariantId && resolved.targetGetQty > 0) {
-                  itemsToAdd.push({
-                    id: parseInt(resolved.getVariantId, 10) || resolved.getVariantId,
-                    quantity: resolved.targetGetQty,
-                  });
-                }
-                if (itemsToAdd.length > 0) {
-                  const nativeBogoTarget = getBogoTrackTarget(activeWidget);
-                  if (nativeBogoTarget) {
-                    getStackUpTracker().trackCartClick(nativeBogoTarget);
-                  }
-                  setInternalFetch(true);
-                  try {
-                    await originalFetch(`${rootUrl}cart/add.js`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                      body: JSON.stringify({ items: itemsToAdd }),
-                    });
-                    const cartRes = await originalFetch(`${rootUrl}cart.js`);
-                    if (cartRes.ok) {
-                      const cartData = await cartRes.json();
-                      document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart: cartData } }));
-                      document.dispatchEvent(new CustomEvent('cart:refresh', { detail: { cart: cartData } }));
-                    }
-                  } catch { } finally {
-                    setInternalFetch(false);
-                  }
-                }
-              }
-            }
-          });
-        }
-        return originalSend.apply(this, arguments);
-      };
-    }
-
-    // 3. Non-AJAX Form Submission Interceptor
-    if (!window._stackupBogoFormSubmitAttached) {
-      window._stackupBogoFormSubmitAttached = true;
-      document.addEventListener('submit', function (e) {
-        const form = e.target;
-        if (!form || !form.action || !form.action.includes('/cart/add')) return;
-        const activeWidget = document.querySelector('.stackup-bogo-container[data-show-atc="false"]');
-        if (!activeWidget) return;
-        const { mVarIds, eVarIds } = getWidgetContext(activeWidget);
-        const formVarId = cleanVariantId(form.querySelector('[name="id"]')?.value || activeWidget._bogoState?.buyVariantId);
-        if (
-          (mVarIds.length > 0 && !mVarIds.some((v) => cleanVariantId(v) === formVarId)) ||
-          (eVarIds.length > 0 && !eVarIds.some((v) => cleanVariantId(v) === formVarId))
-        ) {
-          return;
-        }
-        setTimeout(async () => {
-          if (e.defaultPrevented) return;
-          e.preventDefault();
-          const formQty = Math.max(1, parseInt(form.querySelector('[name="quantity"]')?.value || '1', 10) || 1);
-          const resolved = resolveBogoItems(activeWidget, formVarId, formQty);
-          const itemsToAdd = [];
-          if (resolved.isSelfBogo) {
-            itemsToAdd.push({ id: parseInt(resolved.buyVariantId, 10) || resolved.buyVariantId, quantity: resolved.primaryTargetQty });
-          } else {
-            itemsToAdd.push({ id: parseInt(resolved.buyVariantId, 10) || resolved.buyVariantId, quantity: resolved.targetBuyQty });
-            itemsToAdd.push({ id: parseInt(resolved.getVariantId, 10) || resolved.getVariantId, quantity: resolved.targetGetQty });
-          }
-          const nativeBogoTarget = getBogoTrackTarget(activeWidget);
-          if (nativeBogoTarget) {
-            getStackUpTracker().trackCartClick(nativeBogoTarget);
-          }
-          setInternalFetch(true);
-          try {
-            await originalFetch(`${rootUrl}cart/add.js`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-              body: JSON.stringify({ items: itemsToAdd }),
-            });
-            const returnTo = form.querySelector('[name="return_to"]')?.value;
-            const safeReturnTo = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : `${rootUrl}cart`;
-            window.location.href = safeReturnTo;
-          } catch {
-            form.submit();
-          } finally {
-            setInternalFetch(false);
-          }
-        }, 0);
-      }, false);
-    }
-
-    // 4. Buy It Now (Shopify Payment Button) Capture-Phase Interceptor
-    if (!window._stackupBogoBuyNowAttached) {
-      window._stackupBogoBuyNowAttached = true;
-      document.addEventListener('click', async function (e) {
-        const buyNowBtn = e.target && e.target.closest && e.target.closest('.shopify-payment-button button, [data-testid="Checkout-button"]');
-        if (!buyNowBtn) return;
-
-        const activeWidget = document.querySelector('.stackup-bogo-container[data-show-atc="false"]');
-        if (!activeWidget) return;
-        const { mVarIds, eVarIds } = getWidgetContext(activeWidget);
-        const form = buyNowBtn.closest('form') || document.querySelector('form[action*="/cart/add"]');
-        const formVarId = cleanVariantId(form?.querySelector('[name="id"]')?.value || activeWidget._bogoState?.buyVariantId);
-        if (
-          (mVarIds.length > 0 && !mVarIds.some((v) => cleanVariantId(v) === formVarId)) ||
-          (eVarIds.length > 0 && !eVarIds.some((v) => cleanVariantId(v) === formVarId))
-        ) {
-          return;
-        }
-
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-
-        const formQty = Math.max(1, parseInt(form?.querySelector('[name="quantity"]')?.value || '1', 10) || 1);
-        const resolved = resolveBogoItems(activeWidget, formVarId, formQty);
-        const itemsToAdd = [];
-        if (resolved.isSelfBogo) {
-          itemsToAdd.push({ id: parseInt(resolved.buyVariantId, 10) || resolved.buyVariantId, quantity: resolved.primaryTargetQty });
-        } else {
-          itemsToAdd.push({ id: parseInt(resolved.buyVariantId, 10) || resolved.buyVariantId, quantity: resolved.targetBuyQty });
-          itemsToAdd.push({ id: parseInt(resolved.getVariantId, 10) || resolved.getVariantId, quantity: resolved.targetGetQty });
-        }
-
-        buyNowBtn.disabled = true;
-        buyNowBtn.style.opacity = '0.6';
-
-        const nativeBogoTarget = getBogoTrackTarget(activeWidget);
-        if (nativeBogoTarget) {
-          getStackUpTracker().trackCartClick(nativeBogoTarget);
-        }
-
-        setInternalFetch(true);
-        try {
-          const addRes = await originalFetch(`${rootUrl}cart/add.js`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: JSON.stringify({ items: itemsToAdd }),
-          });
-          if (!addRes.ok) throw new Error('Add to cart failed');
-          window.location.href = `${rootUrl}checkout`;
-        } catch {
-          buyNowBtn.disabled = false;
-          buyNowBtn.style.opacity = '1';
-        } finally {
-          setInternalFetch(false);
-        }
-      }, true);
-    }
-
-    // Handle bfcache reset on page show
+  // Handle bfcache reset on page show
+  if (!window._stackupBogoPageshowAttached) {
+    window._stackupBogoPageshowAttached = true;
     window.addEventListener('pageshow', () => {
-      const themeBtn = document.querySelector('.shopify-payment-button button, [data-testid="Checkout-button"]');
-      if (themeBtn) {
-        themeBtn.disabled = false;
-        themeBtn.style.opacity = '1';
-        themeBtn.style.cursor = 'pointer';
-      }
+      document.querySelectorAll('.stackup-bogo-container #stackup-bogo-add-btn').forEach((btn) => {
+        btn.disabled = false;
+        btn.style.opacity = '1';
+        btn.style.cursor = 'pointer';
+        const iconEl = btn.querySelector('.stackup-bogo-btn-icon');
+        const labelEl = btn.querySelector('.stackup-bogo-btn-label');
+        const spinnerEl = btn.querySelector('.stackup-bogo-btn-spinner');
+        if (iconEl) iconEl.style.display = 'inline-flex';
+        if (labelEl) labelEl.style.display = 'inline';
+        if (spinnerEl) spinnerEl.style.display = 'none';
+      });
     });
   }
 
@@ -844,9 +453,22 @@ function getBogoTrackTarget(widget) {
   // =========================================================================
 
   function initBogoModule() {
-    if (checkIsAppEnabled()) {
-      initStackUpBogoWidgets();
+    const isEmbedActive = checkIsAppEnabled();
+    const widgets = document.querySelectorAll('.stackup-bogo-container');
+    if (!isEmbedActive) {
+      widgets.forEach((w) => {
+        if (w.dataset.isEditor === 'true') return;
+        w.classList.remove('stackup-visible');
+        w.style.setProperty('display', 'none', 'important');
+      });
+      return;
     }
+    widgets.forEach((w) => {
+      w.classList.add('stackup-visible');
+      w.style.removeProperty('display');
+    });
+    initStackUpBogoWidgets();
+    coordinator?.scheduleReconcile?.();
   }
 
   if (document.readyState === 'loading') {
@@ -858,4 +480,5 @@ function getBogoTrackTarget(widget) {
   document.addEventListener('shopify:section:load', initBogoModule);
   document.addEventListener('shopify:section:select', initBogoModule);
   document.addEventListener('shopify:block:select', initBogoModule);
+  document.addEventListener('shopify:block:deselect', initBogoModule);
 })();

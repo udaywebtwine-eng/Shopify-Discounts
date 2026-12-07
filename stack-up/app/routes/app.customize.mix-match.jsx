@@ -555,13 +555,6 @@ export default function MixMatchWidgetCustomize() {
                     checked={Boolean(display.showSavingsPill !== false)}
                     onChange={(e) => setDisplay({ ...display, showSavingsPill: e.currentTarget.checked })}
                   ></s-checkbox>
-
-                  <s-checkbox
-                    label="Show Add to Cart button inside widget"
-                    checked={Boolean(display.showAddToCart !== false)}
-                    onChange={(e) => setDisplay({ ...display, showAddToCart: e.currentTarget.checked })}
-                    details="When disabled, the storefront theme's native Add to Cart button will add the bundle box."
-                  ></s-checkbox>
                 </s-grid>
               </>
             )}
