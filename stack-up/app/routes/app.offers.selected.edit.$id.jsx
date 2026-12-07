@@ -492,7 +492,7 @@ export const action = async ({ request, params }) => {
             // Sync Shop Metafield for instant storefront rendering & checkout evaluation
             await syncAllActiveSelectedOffersToShopMetafield(admin);
 
-            return redirect(`/app/offers?updated=true`);
+            return { success: "saved" };
         } catch (err) {
             console.error("-------------------> [SelectedProducts: UpdateAction] Update error:", err);
             return {

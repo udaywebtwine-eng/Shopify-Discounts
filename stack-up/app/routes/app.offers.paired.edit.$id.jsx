@@ -614,7 +614,7 @@ export const action = async ({ request, params }) => {
         // Sync updated bundle data to Shop Metafield for instant storefront rendering
         await syncAllActiveOffersToShopMetafield(admin);
 
-        return redirect("/app/offers?updated=true");
+        return { success: "saved" };
     } catch (err) {
         console.error("-------------------> [Save Edit Failed] Exception:", err);
         return {

@@ -825,6 +825,10 @@ function EditSelectedProductOffer(props) {
                 }, { replace: true });
             }
         }
+        if (actionData?.success === "saved") {
+            shopify.saveBar?.hide("edit-selected-offer-save-bar");
+            shopify.toast.show("Offer updated successfully!");
+        }
     }, [actionData, searchParams, shopify, setSearchParams, data]);
 
     const [title, setTitle] = useState(data.title);

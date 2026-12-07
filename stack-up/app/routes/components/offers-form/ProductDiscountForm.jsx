@@ -96,6 +96,7 @@ export default function ProductDiscountForm({
   const shopify = useAppBridge();
 
   const [isSaving, setIsSaving] = useState(false);
+  const [submittingIntent, setSubmittingIntent] = useState(null);
   const isRedirecting = isEdit
     ? navigation.state === "loading" && !navigation.location?.pathname?.includes("/edit/")
     : navigation.state === "loading" &&
@@ -245,23 +246,43 @@ export default function ProductDiscountForm({
     initial,
   ]);
 
-  const showSaveBar = (isDirty || isSubmitting) && !isRedirecting;
+  const showSaveBar =
+    (isDirty || (isSubmitting && submittingIntent === "save")) && !isRedirecting;
 
   useEffect(() => {
     if (isRedirecting) {
       setIsSaving(false);
+      setSubmittingIntent(null);
       shopify.saveBar?.hide(saveBarId);
+      shopify.modal?.hide?.("deactivate-offer-modal");
+      shopify.modal?.hide?.("delete-offer-modal");
+      document.getElementById("deactivate-offer-modal")?.hideOverlay?.();
+      document.getElementById("delete-offer-modal")?.hideOverlay?.();
     }
   }, [isRedirecting, shopify, saveBarId]);
 
   useEffect(() => {
     if (actionData?.success) {
       setIsSaving(false);
-      shopify.toast.show("Product Discount updated!");
+      setSubmittingIntent(null);
       shopify.saveBar?.hide(saveBarId);
-      if (actionData.toggledStatus) setStatus(actionData.toggledStatus);
+      shopify.modal?.hide?.("deactivate-offer-modal");
+      shopify.modal?.hide?.("delete-offer-modal");
+      document.getElementById("deactivate-offer-modal")?.hideOverlay?.();
+      document.getElementById("delete-offer-modal")?.hideOverlay?.();
+      if (actionData.toggledStatus) {
+        setStatus(actionData.toggledStatus);
+        shopify.toast.show(
+          actionData.toggledStatus === "ACTIVE"
+            ? "Offer activated successfully!"
+            : "Offer deactivated successfully!"
+        );
+      } else {
+        shopify.toast.show("Product Discount updated!");
+      }
     } else if (actionData?.error) {
       setIsSaving(false);
+      setSubmittingIntent(null);
       shopify.toast.show(actionData.error, { isError: true });
     }
   }, [actionData, shopify, saveBarId]);
@@ -363,6 +384,7 @@ export default function ProductDiscountForm({
     }
 
     setIsSaving(true);
+    setSubmittingIntent("save");
     const fd = new FormData();
     fd.append("title", title.trim());
     fd.append("discountType", discountType);
@@ -385,6 +407,7 @@ export default function ProductDiscountForm({
 
   const handleToggleStatus = () => {
     setIsSaving(true);
+    setSubmittingIntent("toggleStatus");
     const fd = new FormData();
     fd.append("intent", "toggleStatus");
     submit(fd, { method: "post" });
@@ -392,6 +415,7 @@ export default function ProductDiscountForm({
 
   const handleDelete = () => {
     setIsSaving(true);
+    setSubmittingIntent("delete");
     const fd = new FormData();
     fd.append("intent", "delete");
     submit(fd, { method: "post" });
@@ -425,6 +449,7 @@ export default function ProductDiscountForm({
             {status === "DEACTIVATED" || status === "EXPIRED" ? (
               <s-button
                 onClick={handleToggleStatus}
+                loading={isSubmitting && submittingIntent === "toggleStatus" ? "true" : undefined}
                 disabled={isSubmitting ? "true" : undefined}
               >
                 Activate
@@ -466,7 +491,7 @@ export default function ProductDiscountForm({
               slot="primary-action"
               variant="primary"
               onClick={handleToggleStatus}
-              loading={isSubmitting ? "" : undefined}
+              loading={isSubmitting && submittingIntent === "toggleStatus" ? "true" : undefined}
               disabled={isSubmitting ? "true" : undefined}
             >
               Deactivate
@@ -498,7 +523,7 @@ export default function ProductDiscountForm({
               variant="primary"
               tone="critical"
               onClick={handleDelete}
-              loading={isSubmitting ? "" : undefined}
+              loading={isSubmitting && submittingIntent === "delete" ? "true" : undefined}
               disabled={isSubmitting ? "true" : undefined}
             >
               Delete

@@ -857,6 +857,10 @@ function PairedProductsEdit(data) {
                 }, { replace: true });
             }
         }
+        if (actionData?.success === "saved") {
+            shopify.saveBar?.hide("edit-paired-offer-save-bar");
+            shopify.toast.show("Offer updated successfully!");
+        }
     }, [actionData, searchParams, shopify, setSearchParams, data]);
 
     const [title, setTitle] = useState(data.title);
