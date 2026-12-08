@@ -275,7 +275,7 @@ export default function PairedProductsCustomize() {
         <div style={{ display: "flex", flexDirection: "column", gap: "16px", minWidth: 0 }}>
           {/* App Embed Alert (hidden when embed is enabled) */}
           {!isAppEmbedEnabled && (
-            <s-banner tone="warning" heading="Theme App Embed Required">
+            <s-banner tone="warning" heading="Activate StackUp on your store">
               <s-paragraph>
                 Activate the StackUp App Embed in your theme so your widgets and discounts work on the storefront.
               </s-paragraph>

@@ -745,6 +745,7 @@ export default function AllOffersIndex() {
                 onClick={handleCreateOffer}
                 loading={isCreateLoading ? true : undefined}
                 disabled={(isCreateLoading || isSubmitting || isNavigatingEdit) ? true : undefined}
+                icon="discount-add"
             >
                 Create offer
             </s-button>
@@ -781,19 +782,22 @@ export default function AllOffersIndex() {
                 <s-button href="/app/customize/mix-match">
                     Build a Box Widget
                 </s-button>
+                <s-button href="/app/customize/product-discount">
+                    Product Discount Widget
+                </s-button>
             </s-menu>
             {!isAppEmbedEnabled && (
                 <s-box paddingBlockEnd="base">
-                    <s-banner heading="Theme App Embed Required" tone="warning">
+                    <s-banner heading="Activate StackUp on your store" tone="warning">
                         <s-paragraph>
-                            To ensure your customized widgets and live discount calculations render seamlessly on your product pages, activate the StackUp App Embed in your theme.
+                            Turn on the StackUp App Embed in your theme editor and click Save so your widgets and discounts go live.
                         </s-paragraph>
                         <s-button
                             slot="secondary-actions"
                             href={themeEditorUrl}
                             target="_blank"
                         >
-                            Activate in Theme Editor
+                            Open Theme Editor
                         </s-button>
                     </s-banner>
                 </s-box>

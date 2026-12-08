@@ -195,22 +195,21 @@ export default function Customization() {
         Open theme editor
       </s-button>
 
-      <s-stack >
+      <s-stack gap="base" >
         {!isAppEmbedEnabled && (
           <s-banner
-            heading="Activate your storefront widgets"
+            heading="Activate StackUp on your store"
             tone="warning"
           >
-            <s-stack gap="base">
-              <s-paragraph>
-                Enable the StackUp app embed in your theme to display
-                your widgets.
-              </s-paragraph>
+            {/* <s-stack gap="base"> */}
+            <s-paragraph>
+              Turn on the StackUp App Embed in your theme editor and click Save so your widgets and discounts go live.
+            </s-paragraph>
 
-              <s-button href={themeEditorUrl} target="_blank">
-                Activate app embed
-              </s-button>
-            </s-stack>
+            <s-button slot="secondary-actions" href={themeEditorUrl} target="_blank">
+              Open Theme Editor
+            </s-button>
+            {/* </s-stack> */}
           </s-banner>
         )}
 
