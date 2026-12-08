@@ -1,5 +1,5 @@
 import { authenticate } from "../shopify.server";
-import db from "../db.server";
+import { deleteAllShopData } from "../utils/shopCleanup.server";
 
 /**
  * Shop Redact Webhook Handler (GDPR / Privacy Compliance)
@@ -11,9 +11,10 @@ export const action = async ({ request }) => {
 
   if (shop) {
     try {
-      await db.session.deleteMany({ where: { shop } });
+      await deleteAllShopData(shop);
     } catch (err) {
-      console.warn(`[Compliance] Error cleaning up sessions for ${shop}:`, err);
+      console.warn(`[Compliance] Error cleaning up store data for ${shop}:`, err);
+      return new Response("Cleanup failed", { status: 500 });
     }
   }
 

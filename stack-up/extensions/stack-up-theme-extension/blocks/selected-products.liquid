@@ -268,7 +268,7 @@ stroke-linejoin="round"
 </div>
 <div class="stackup-info">
 <div class="stackup-sub-header">
-<span class="stackup-item-title">{{ item_title }}</span>
+<span class="stackup-item-title">{{ item_title | escape }}</span>
 <span
 class="stackup-stock-badge addon-stock-badge"
 style="{% if item_available %}display: none;{% endif %}"

@@ -1,0 +1,185 @@
+import db from "../db.server.js";
+
+const STACKUP_SHOP_METAFIELD_KEYS = [
+  "paired_offers",
+  "selected_offers",
+  "volume_offers",
+  "bogo_offers",
+  "cart_goal_offers",
+  "mix_match_offers",
+  "product_discount_offers",
+  "widget_settings",
+  "selected_widget_settings",
+  "volume_widget_settings",
+  "bogo_widget_settings",
+  "cart_goal_widget_settings",
+  "mix_match_widget_settings",
+  "product_discount_widget_settings",
+  "stack_up_app_enabled",
+];
+
+const STACKUP_PRODUCT_METAFIELD_KEYS = [
+  "paired_bundle",
+  "selected_offers",
+  "volume_tiers",
+  "bogo_offer",
+  "mix_match_offer",
+  "product_discount",
+];
+
+function getShopVariants(shop) {
+  const raw = String(shop || "").trim();
+  if (!raw) return [];
+  const bare = raw.replace(/\.myshopify\.com$/i, "");
+  return Array.from(new Set([raw, bare, `${bare}.myshopify.com`].filter(Boolean)));
+}
+
+/**
+ * Deletes every database record belonging to a shop across all 4 tables
+ * (`OrderUsage`, `OfferAnalyticsDaily`, `Offer`, `Session`) in one transaction.
+ * Matches both bare and `.myshopify.com` shop domain variants.
+ */
+export async function deleteAllShopData(shop) {
+  const shopNames = getShopVariants(shop);
+  if (shopNames.length === 0) {
+    return { deleted: false };
+  }
+
+  const where = { shop: { in: shopNames } };
+  const [orderUsages, analytics, offers, sessions] = await db.$transaction([
+    db.orderUsage.deleteMany({ where }),
+    db.offerAnalyticsDaily.deleteMany({ where }),
+    db.offer.deleteMany({ where }),
+    db.session.deleteMany({ where }),
+  ]);
+
+  return {
+    deleted: true,
+    counts: {
+      orderUsages: orderUsages.count,
+      analytics: analytics.count,
+      offers: offers.count,
+      sessions: sessions.count,
+    },
+  };
+}
+
+/**
+ * On fresh install/reinstall (when DB has 0 offers for the shop), clears any
+ * leftover `stack_up.*` shop & product metafields from a previous install.
+ */
+export async function clearStaleShopMetafieldsOnFreshInstall(admin, shop) {
+  const shopNames = getShopVariants(shop);
+  if (!admin || shopNames.length === 0) return;
+
+  const existingOffers = await db.offer.count({ where: { shop: { in: shopNames } } });
+  if (existingOffers > 0) return;
+
+  const shopRes = await admin.graphql(
+    `#graphql
+    query GetShopIdForCleanup {
+      shop {
+        id
+      }
+    }`
+  );
+  const shopJson = await shopRes.json();
+  const shopId = shopJson?.data?.shop?.id;
+  if (!shopId) return;
+
+  const shopMetafields = STACKUP_SHOP_METAFIELD_KEYS.map((key) => ({
+    ownerId: shopId,
+    namespace: "stack_up",
+    key,
+  }));
+
+  const shopDelRes = await admin.graphql(
+    `#graphql
+    mutation ClearStaleStackUpShopMetafields($metafields: [MetafieldIdentifierInput!]!) {
+      metafieldsDelete(metafields: $metafields) {
+        deletedMetafields {
+          key
+        }
+        userErrors {
+          field
+          message
+        }
+      }
+    }`,
+    { variables: { metafields: shopMetafields } }
+  );
+  const shopDelJson = await shopDelRes.json();
+  const shopErrors = shopDelJson?.data?.metafieldsDelete?.userErrors || [];
+  if (shopErrors.length > 0) {
+    console.warn("[StackUp] Shop metafieldsDelete userErrors:", JSON.stringify(shopErrors));
+  }
+
+  // Only scan products for leftover shards if the shop actually had stale stack_up.* shop metafields
+  const deletedShopKeys = (shopDelJson?.data?.metafieldsDelete?.deletedMetafields || []).filter(Boolean);
+  if (deletedShopKeys.length === 0) {
+    return;
+  }
+
+  // Also clear any leftover product-level stack_up.* shards from a prior install
+  const toDelete = [];
+  let hasNextPage = true;
+  let cursor = null;
+  let page = 0;
+
+  while (hasNextPage && page < 10) {
+    page += 1;
+    const prodRes = await admin.graphql(
+      `#graphql
+      query ScanStaleProductShards($cursor: String) {
+        products(first: 100, after: $cursor) {
+          pageInfo {
+            hasNextPage
+            endCursor
+          }
+          nodes {
+            id
+            paired_bundle: metafield(namespace: "stack_up", key: "paired_bundle") { id }
+            selected_offers: metafield(namespace: "stack_up", key: "selected_offers") { id }
+            volume_tiers: metafield(namespace: "stack_up", key: "volume_tiers") { id }
+            bogo_offer: metafield(namespace: "stack_up", key: "bogo_offer") { id }
+            mix_match_offer: metafield(namespace: "stack_up", key: "mix_match_offer") { id }
+            product_discount: metafield(namespace: "stack_up", key: "product_discount") { id }
+          }
+        }
+      }`,
+      { variables: { cursor } }
+    );
+    const prodJson = await prodRes.json();
+    const conn = prodJson?.data?.products;
+    for (const node of conn?.nodes || []) {
+      for (const key of STACKUP_PRODUCT_METAFIELD_KEYS) {
+        if (node[key]?.id) {
+          toDelete.push({ ownerId: node.id, namespace: "stack_up", key });
+        }
+      }
+    }
+    hasNextPage = Boolean(conn?.pageInfo?.hasNextPage);
+    cursor = conn?.pageInfo?.endCursor || null;
+  }
+
+  for (let i = 0; i < toDelete.length; i += 25) {
+    const batch = toDelete.slice(i, i + 25);
+    const delRes = await admin.graphql(
+      `#graphql
+      mutation ClearStaleProductShards($metafields: [MetafieldIdentifierInput!]!) {
+        metafieldsDelete(metafields: $metafields) {
+          userErrors {
+            field
+            message
+          }
+        }
+      }`,
+      { variables: { metafields: batch } }
+    );
+    const delJson = await delRes.json();
+    const delErrors = delJson?.data?.metafieldsDelete?.userErrors || [];
+    if (delErrors.length > 0) {
+      console.warn("[StackUp] Product shard delete userErrors:", JSON.stringify(delErrors));
+    }
+  }
+}

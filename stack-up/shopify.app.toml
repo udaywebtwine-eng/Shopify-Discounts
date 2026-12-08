@@ -38,6 +38,22 @@ uri = "/webhooks/orders/create"
 topics = ["orders/create"]
 
 [[webhooks.subscriptions]]
+uri = "/webhooks/collections/update"
+topics = ["collections/update"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/collections/delete"
+topics = ["collections/delete"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/products/update"
+topics = ["products/update"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/products/delete"
+topics = ["products/delete"]
+
+[[webhooks.subscriptions]]
 uri = "/webhooks/customers/data_request"
 compliance_topics = ["customers/data_request"]
 

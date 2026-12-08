@@ -29,7 +29,9 @@ export function getCartGoalConfiguration(offer) {
     if (typeof offer.configuration === "object" && offer.configuration !== null) {
       return offer.configuration;
     }
-  } catch {}
+  } catch {
+    // Ignore invalid JSON
+  }
   return {};
 }
 
@@ -209,27 +211,41 @@ export async function syncAllActiveCartGoalOffersToShopMetafield(admin, shopDoma
             const colId = typeof col === "object" ? (col.id || "") : String(col);
             if (!colId) continue;
             const fullColGid = colId.startsWith("gid://") ? colId : `gid://shopify/Collection/${colId}`;
-            const colRes = await admin.graphql(
-              `#graphql
-              query GetCollectionProductIds($id: ID!) {
-                collection(id: $id) {
-                  id
-                  products(first: 250) {
-                    nodes {
-                      id
+            let hasNextPage = true;
+            let cursor = null;
+            let pageCount = 0;
+
+            while (hasNextPage && pageCount < 8) {
+              pageCount += 1;
+              const colRes = await admin.graphql(
+                `#graphql
+                query GetCollectionProductIds($id: ID!, $cursor: String) {
+                  collection(id: $id) {
+                    id
+                    products(first: 250, after: $cursor) {
+                      pageInfo {
+                        hasNextPage
+                        endCursor
+                      }
+                      nodes {
+                        id
+                      }
                     }
                   }
+                }`,
+                { variables: { id: fullColGid, cursor } }
+              );
+              const colJson = await colRes.json();
+              const prodConn = colJson.data?.collection?.products;
+              const nodes = prodConn?.nodes || [];
+              for (const node of nodes) {
+                const numId = String(node.id).split("/").pop();
+                if (numId && !collectionProductIds.includes(numId)) {
+                  collectionProductIds.push(numId);
                 }
-              }`,
-              { variables: { id: fullColGid } }
-            );
-            const colJson = await colRes.json();
-            const nodes = colJson.data?.collection?.products?.nodes || [];
-            for (const node of nodes) {
-              const numId = String(node.id).split("/").pop();
-              if (numId && !collectionProductIds.includes(numId)) {
-                collectionProductIds.push(numId);
               }
+              hasNextPage = Boolean(prodConn?.pageInfo?.hasNextPage);
+              cursor = prodConn?.pageInfo?.endCursor || null;
             }
           }
         } catch (colErr) {

@@ -6,6 +6,7 @@ import {
 } from "@shopify/shopify-app-react-router/server";
 import { PrismaSessionStorage } from "@shopify/shopify-app-session-storage-prisma";
 import prisma from "./db.server";
+import { clearStaleShopMetafieldsOnFreshInstall } from "./utils/shopCleanup.server";
 
 const shopify = shopifyApp({
   apiKey: process.env.SHOPIFY_API_KEY,
@@ -18,6 +19,16 @@ const shopify = shopifyApp({
   distribution: AppDistribution.AppStore,
   future: {
     expiringOfflineAccessTokens: true,
+  },
+  hooks: {
+    afterAuth: async ({ session, admin }) => {
+      // Clear any leftover stack_up.* metafields synchronously if this shop has 0 offers (fresh install/reinstall)
+      try {
+        await clearStaleShopMetafieldsOnFreshInstall(admin, session?.shop);
+      } catch (err) {
+        console.warn("[StackUp] Reinstall metafield cleanup notice:", err?.message || err);
+      }
+    },
   },
   ...(process.env.SHOP_CUSTOM_DOMAIN
     ? { customShopDomains: [process.env.SHOP_CUSTOM_DOMAIN] }
