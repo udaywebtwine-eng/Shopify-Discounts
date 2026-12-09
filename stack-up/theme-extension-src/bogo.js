@@ -206,6 +206,36 @@ function getBogoTrackTarget(widget) {
         getVariantSelect.addEventListener('change', updateTotals);
       }
 
+      // Fallback live currency sync for reward product if Liquid all_products lookup wasn't resolved
+      const rewardHandle = widget.dataset.rewardHandle;
+      if (widget.dataset.rewardCurrencyConverted !== 'true' && rewardHandle && widget.dataset.rewardCurrencySynced !== 'true') {
+        widget.dataset.rewardCurrencySynced = 'true';
+        const rootUrlForSync = window.Shopify?.routes?.root || '/';
+        fetch(`${rootUrlForSync}products/${encodeURIComponent(rewardHandle)}.js`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((prodData) => {
+            if (!prodData || !Array.isArray(prodData.variants)) return;
+            if (getVariantSelect) {
+              if (getVariantSelect.tagName === 'SELECT') {
+                Array.from(getVariantSelect.options).forEach((opt) => {
+                  const vMatch = prodData.variants.find((v) => String(v.id) === String(opt.value));
+                  if (vMatch && typeof vMatch.price === 'number') {
+                    opt.dataset.price = String(vMatch.price);
+                  }
+                });
+              } else {
+                const vMatch = prodData.variants.find((v) => String(v.id) === String(getVariantSelect.value)) || prodData.variants[0];
+                if (vMatch && typeof vMatch.price === 'number') {
+                  getVariantSelect.dataset.price = String(vMatch.price);
+                }
+              }
+            }
+            widget.dataset.rewardCurrencyConverted = 'true';
+            updateTotals();
+          })
+          .catch(() => { });
+      }
+
       function handleThemeVariantChange(selectedThemeVariantId) {
         const cleanId = cleanVariantId(selectedThemeVariantId);
         if (!cleanId) return;

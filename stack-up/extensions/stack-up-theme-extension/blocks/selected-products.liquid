@@ -98,7 +98,9 @@
 {% if is_active_offer %}
 {% for item in add_ons_list %}
 {% assign item_qty = item.q | default: item.quantity | default: 1 %}
-{% assign item_price = item.p | default: item.variants[0].price | default: item.price %}
+{% assign item_handle = item.h | default: item.handle %}
+{% assign item_prod = all_products[item_handle] %}
+{% assign item_price = item_prod.selected_or_first_available_variant.price | default: item.p | default: item.variants[0].price | default: item.price %}
 {% assign item_discount_mult = 100 | minus: discount_pct %}
 {% if item_prod != blank %}
 {% assign item_discounted_price = item_price | times: item_discount_mult | divided_by: 100 %}
@@ -230,6 +232,8 @@ data-title="{{ item_title | escape }}"
 data-price="{{ item_price }}"
 data-discounted-price="{{ item_discounted_price }}"
 data-available="{{ item_available }}"
+data-handle="{{ item_handle | escape }}"
+data-currency-converted="{% if item_prod != blank %}true{% else %}false{% endif %}"
 >
 <label class="stackup-checkbox-wrap" aria-label="Include {{ item_title | escape }}">
 <input
@@ -314,6 +318,8 @@ value="{{ item_first_variant_id }}"
 data-price="{{ item_price }}"
 data-discounted-price="{{ item_discounted_price }}"
 data-available="{{ item_available }}"
+data-handle="{{ item_handle | escape }}"
+data-currency-converted="{% if item_prod != blank %}true{% else %}false{% endif %}"
 >
 {% endif %}
 {% if item_qty > 1 %}

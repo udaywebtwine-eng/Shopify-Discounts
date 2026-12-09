@@ -275,6 +275,7 @@ stroke-linecap="round"
 {% assign sub_prod = all_products[sub_handle] %}
 {% assign sub_first_v_avail = true %}
 {% if sub_prod != blank %}
+{% assign sub_price = sub_prod.selected_or_first_available_variant.price | default: sub_price %}
 {% assign sub_first_v_avail = sub_prod.selected_or_first_available_variant.available %}
 {% if sub_first_v_avail == null %}
 {% assign sub_first_v_avail = sub_prod.available %}
@@ -291,6 +292,7 @@ data-quantity="{{ sub_qty }}"
 data-title="{{ sub_title | escape }}"
 data-price="{{ sub_price }}"
 data-available="{{ sub_first_v_avail }}"
+data-currency-converted="{% if sub_prod != blank %}true{% else %}false{% endif %}"
 >
 <label class="stackup-checkbox-wrap">
 <input
@@ -341,10 +343,12 @@ style="{% if sub_first_v_avail %}display: none;{% endif %}"
 {% for v in sub_variants %}
 {% assign v_num_id = v.id | plus: 0 %}
 {% assign v_avail = true %}
+{% assign v_price = v.price %}
 {% if sub_prod != blank %}
 {% for sp_v in sub_prod.variants %}
 {% if sp_v.id == v_num_id %}
 {% assign v_avail = sp_v.available %}
+{% assign v_price = sp_v.price %}
 {% break %}
 {% endif %}
 {% endfor %}
@@ -353,7 +357,7 @@ style="{% if sub_first_v_avail %}display: none;{% endif %}"
 {% endif %}
 <option
 value="{{ v.id }}"
-data-price="{{ v.price }}"
+data-price="{{ v_price }}"
 data-available="{{ v_avail }}"
 >
 {{ v.title -}}
@@ -368,6 +372,7 @@ class="stackup-variant-select"
 value="{{ sub_first_variant_id }}"
 data-price="{{ sub_price }}"
 data-available="{{ sub_first_v_avail }}"
+data-currency-converted="{% if sub_prod != blank %}true{% else %}false{% endif %}"
 >
 {% endif %}
 {% if sub_qty > 1 %}

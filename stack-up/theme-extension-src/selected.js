@@ -285,6 +285,42 @@ function getSelectedTrackOfferId(widget) {
         });
       }
 
+      // Fallback live currency sync for any add-on whose Liquid all_products lookup wasn't resolved
+      const rootUrlForSync = window.Shopify?.routes?.root || '/';
+      items.forEach((item) => {
+        const itemHandle = item.dataset.handle;
+        if (item.dataset.currencyConverted === 'true' || !itemHandle || item.dataset.currencySynced === 'true') return;
+        item.dataset.currencySynced = 'true';
+        fetch(`${rootUrlForSync}products/${encodeURIComponent(itemHandle)}.js`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((prodData) => {
+            if (!prodData || !Array.isArray(prodData.variants)) return;
+            const select = item.querySelector('.stackup-addon-variant-select');
+            if (select) {
+              if (select.tagName === 'SELECT') {
+                Array.from(select.options).forEach((opt) => {
+                  const vMatch = prodData.variants.find((v) => String(v.id) === String(opt.value));
+                  if (vMatch && typeof vMatch.price === 'number') {
+                    opt.dataset.price = String(vMatch.price);
+                  }
+                });
+              } else {
+                const vMatch = prodData.variants.find((v) => String(v.id) === String(select.value)) || prodData.variants[0];
+                if (vMatch && typeof vMatch.price === 'number') {
+                  select.dataset.price = String(vMatch.price);
+                }
+              }
+            }
+            const firstMatch = prodData.variants[0];
+            if (firstMatch && typeof firstMatch.price === 'number') {
+              item.dataset.price = String(firstMatch.price);
+            }
+            item.dataset.currencyConverted = 'true';
+            updateAddonsSummary();
+          })
+          .catch(() => { });
+      });
+
       // Register widget with unified StackUp coordinator for smart ownership & native interception
       coordinator?.registerWidget?.({
         element: widget,

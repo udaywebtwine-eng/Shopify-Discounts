@@ -159,6 +159,8 @@ data-buy-qty="{{ buy_qty }}"
 data-get-qty="{{ get_qty }}"
 data-discount-type="{{ discount_type }}"
 data-discount-val="{{ discount_val }}"
+data-reward-handle="{{ reward_handle | escape }}"
+data-reward-currency-converted="{% if is_self_bogo or reward_prod_obj != blank %}true{% else %}false{% endif %}"
 style="
 background: {{ card_surface }};
 border: {{ border_width }}px solid {{ border_color }};

@@ -548,6 +548,38 @@ function getPairedTrackTarget(widget) {
         });
       }
 
+      // Fallback live currency sync for any sub-product whose Liquid lookup wasn't converted
+      const rootUrlForSync = window.Shopify?.routes?.root || '/';
+      subItems.forEach((subItem) => {
+        const subHandle = subItem.dataset.handle;
+        if (subItem.dataset.currencyConverted === 'true' || !subHandle || subItem.dataset.currencySynced === 'true') return;
+        subItem.dataset.currencySynced = 'true';
+        fetch(`${rootUrlForSync}products/${encodeURIComponent(subHandle)}.js`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((prodData) => {
+            if (!prodData || !Array.isArray(prodData.variants)) return;
+            const select = subItem.querySelector('.stackup-variant-select');
+            if (select) {
+              if (select.tagName === 'SELECT') {
+                Array.from(select.options).forEach((opt) => {
+                  const vMatch = prodData.variants.find((v) => String(v.id) === String(opt.value));
+                  if (vMatch && typeof vMatch.price === 'number') {
+                    opt.dataset.price = String(vMatch.price);
+                  }
+                });
+              } else {
+                const vMatch = prodData.variants.find((v) => String(v.id) === String(select.value)) || prodData.variants[0];
+                if (vMatch && typeof vMatch.price === 'number') {
+                  select.dataset.price = String(vMatch.price);
+                }
+              }
+            }
+            subItem.dataset.currencyConverted = 'true';
+            updatePrices();
+          })
+          .catch(() => { });
+      });
+
       // Register widget with central StackUp coordinator for smart button ownership + native hook
       coordinator?.registerWidget?.({
         element: widget,
