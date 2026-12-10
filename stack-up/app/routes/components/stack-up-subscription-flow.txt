@@ -1,0 +1,252 @@
+================================================================================
+STACKUP SHOPIFY SUBSCRIPTION & REVENUE-BASED BILLING GUIDE
+(Complete End-to-End Flow: From First Install to Uninstall & Reinstall)
+================================================================================
+
+1. OVERVIEW OF OUR PRICING MODEL
+--------------------------------------------------------------------------------
+StackUp gives every merchant all features and unlimited bundles from Day 1.
+Instead of charging upfront, the monthly fee automatically adjusts based on
+how much extra revenue StackUp's bundles and discounts generate for the store
+during each 30-day billing cycle (NOT the store's total revenue).
+
+Our 4 Pricing Tiers (per 30-day billing cycle):
+  1. Free     : $0 - $100 attributed revenue       -> Total Fee: $0.00
+  2. Starter  : Over $100 - $1,000 revenue         -> Total Fee: $9.99
+  3. Growth   : Over $1,000 - $5,000 revenue       -> Total Fee: $19.99
+  4. Pro      : Over $5,000 - $10,000+ revenue     -> Total Fee: $29.99 (Max Cap)
+
+Key Promise to Merchants:
+- Total monthly app fee NEVER exceeds $29.99.
+- Crossing a tier does NOT add the old and new tier together (for example,
+  moving from Starter $9.99 to Growth $19.99 costs $19.99 total, NOT $9.99 + $19.99).
+- Merchants approve billing ONLY ONCE at setup -- no repeated popups when
+  sales cross $100, $1,000, or $5,000.
+
+
+2. HOW SHOPIFY MANAGES THIS BEHIND THE SCENES
+--------------------------------------------------------------------------------
+Many merchants see 4 pricing cards (Free, Starter, Growth, Pro) and assume there
+are 4 separate subscriptions. In Shopify, 4 separate plans CANNOT automatically
+upgrade a merchant without asking them to approve a new screen every time.
+
+Instead, here is how we and other top Shopify apps handle it properly:
+- On the Shopify App Store listing & inside our in-app Pricing page, we display
+  the 4 tier cards clearly so merchants understand what they will pay at each
+  revenue level.
+- Behind the scenes with Shopify Billing, the merchant approves ONE single
+  "Usage-Based Subscription" ($0 base price today, with a $29.99 monthly cap).
+- Shopify handles the approval screen, invoicing, credit card charging, failed
+  payment retries, store freezing if unpaid, and developer payouts.
+- Our app handles tracking StackUp-attributed orders and telling Shopify the
+  exact dollar difference whenever a higher tier is reached.
+
+
+3. STEP 1: FIRST-TIME APP INSTALL & ONE-TIME APPROVAL
+--------------------------------------------------------------------------------
+1. When a merchant installs StackUp for the first time, they are shown our
+   in-app Pricing screen with the 4 tier cards and a button such as:
+   "Start Free -- Approve Usage Billing".
+2. Clicking this opens Shopify's official Billing Approval page showing:
+   - Today's charge: $0.00 (Free to install)
+   - Terms: Free up to $100/month in StackUp-attributed revenue, then $9.99 /
+     $19.99 / $29.99 automatically up to a maximum cap of $29.99 per 30 days.
+3. Merchant approves ONCE.
+   - If the merchant declines or skips approval: Offers cannot be published, and
+     a clear banner prompts them to approve the free usage plan first.
+
+
+4. STEP 2: HOW REVENUE IS TRACKED (PAID VS. COD, CURRENCIES, TAX/SHIPPING)
+--------------------------------------------------------------------------------
+Only orders where a StackUp bundle or discount actually applied are counted.
+
+A. What Amount Is Counted?
+   - We count the NET product amount after discounts.
+   - Taxes and shipping fees are EXCLUDED so merchants are never charged app fees
+     on government taxes or delivery charges.
+   - Each order is counted AT MOST ONCE, even if multiple StackUp offers
+     applied in the same order.
+
+B. Card / Online Payments vs. Cash on Delivery (COD):
+   - Analytics Dashboard: Shows both Paid and COD orders immediately as they are
+     placed (and subtracts cancellations/refunds) so merchants see live activity.
+   - Billing Revenue: Counts ONLY PAID orders:
+       * Card / Online Paid orders: Counted immediately for billing.
+       * COD / Pending orders: NOT counted for billing while unpaid. As soon as
+         the COD order is delivered and marked as Paid, it is added to billing
+         revenue.
+     This protects merchants from being billed for refused or cancelled COD orders.
+
+C. Store Currency & Multi-Currency (Example: INR vs. USD):
+   - Shopify automatically converts every customer's payment (EUR, AED, INR, etc.)
+     into the store's own base currency.
+   - Analytics stays in the merchant's store currency (e.g., INR for an Indian store).
+   - For Billing, Shopify's app billing system runs in USD, and our thresholds
+     ($100, $1,000, $5,000) are in USD.
+     * If a store uses INR, our system silently converts the order total from INR
+       to USD only to check the threshold accurately (so an INR 2,000 order is
+       counted as ~$22 USD and stays Free, instead of looking like $2,000).
+     * When we send a USD fee ($9.99, $19.99, $29.99) to Shopify, Shopify
+       automatically converts and displays it in the merchant's local billing
+       currency on their invoice (e.g., INR on an Indian store).
+
+
+5. STEP 3: AUTOMATIC TIER UPGRADES (NO DOUBLE CHARGING, NO POPUPS)
+--------------------------------------------------------------------------------
+Because the merchant approved a $29.99 monthly cap upfront, our system only ever
+sends the DIFFERENCE (delta) between the new tier and what was already billed in
+the current 30-day cycle:
+
+  - Cycle starts (Revenue $0 - $100)  -> Send $0.00          | Total Billed: $0.00
+  - Crosses $100  (Starter = $9.99)   -> Send +$9.99         | Total Billed: $9.99
+  - Crosses $1,000 (Growth = $19.99)  -> Send +$10.00        | Total Billed: $19.99
+  - Crosses $5,000 (Pro    = $29.99)  -> Send +$10.00        | Total Billed: $29.99
+
+- If a single large order jumps revenue straight from $50 to $1,500, we send
+  $19.99 once (not separate $9.99 + $10.00 charges).
+- No popup appears for the merchant at $100, $1,000, or $5,000. The fee is
+  silently added to their upcoming Shopify bill.
+- Note on Billing Security: Merchants CANNOT pay for their Shopify Store Plan
+  and skip paying for the app. Both appear together on ONE single Shopify invoice.
+  If the merchant's card fails or they do not pay, Shopify retries payment and
+  eventually freezes the store, and notifies our app to pause active offers.
+
+
+6. STEP 4: CANCELLATIONS & REFUNDS
+--------------------------------------------------------------------------------
+- Cancelled Orders: When an order is cancelled, it is removed from Analytics and
+  subtracted from the current billing cycle's tracked revenue (minimum $0).
+- Refunds (Post-Delivery): When an order is refunded, the refunded product amount
+  is subtracted from Analytics and from the current billing cycle's tracked revenue.
+- Why this helps: Even if a tier fee was already sent earlier, subtracting the
+  refund prevents that refunded order from pushing the merchant into the next
+  higher tier ($19.99 or $29.99) later in the same cycle.
+  (Note: Shopify does not offer an automatic API to undo an already-created usage
+  charge once sent; rare full-refund billing disputes are handled manually via
+  Shopify Partner billing credits if requested.)
+
+
+7. STEP 5: 30-DAY BILLING CYCLE RESET
+--------------------------------------------------------------------------------
+- Shopify bills on a rolling 30-day cycle starting from the date the merchant
+  approved the subscription (NOT calendar months like 1st to 30th).
+- Our system syncs directly with Shopify's official cycle end date for each store.
+- When a new 30-day cycle begins, the store's tracked billing revenue and billed
+  fee reset cleanly to $0.00. If a merchant generates only $60 next month, their
+  bill for that month goes right back to $0.00.
+
+
+8. STEP 6: UNINSTALL & REINSTALL SCENARIOS ($99, $999, $4,999)
+--------------------------------------------------------------------------------
+When a merchant uninstalls StackUp:
+1. Immediately on Uninstall:
+   - Shopify automatically cancels the active subscription (stopping FUTURE cycles).
+   - IMPORTANT: Any usage fee ALREADY recorded in the current cycle before
+     uninstall (such as $9.99 after crossing $100) is NOT removed by Shopify —
+     it stays on the merchant's current Shopify bill and is still collected.
+   - Our app clears active session access tokens and marks the store inactive.
+   - We do NOT delete billing/store records at 0 seconds. Shopify's privacy rules
+     send a "shop data deletion" notice 48 hours after uninstall (with a 30-day
+     maximum compliance window).
+
+2. If the Merchant Reinstalls Within the Same Cycle (Before 48-Hour Deletion):
+   - Our system cancels the scheduled deletion because the merchant returned.
+   - On reinstall, Shopify requires the merchant to approve a fresh subscription
+     (since uninstalling cancelled the old one).
+   - We preserve BOTH their current cycle revenue AND what was already billed:
+       * Uninstalled at $99   ($0 paid)     -> Resumes at $99; crossing $100
+         charges $9.99 (prevents instant $0 reset abuse).
+       * Uninstalled at $999  ($9.99 paid)  -> Resumes at $999 with $9.99 marked
+         as already paid; crossing $1,000 charges ONLY +$10.00 (NOT $19.99 again,
+         so total stays exactly $19.99).
+       * Uninstalled at $4,999 ($19.99 paid) -> Resumes at $4,999 with $19.99 marked
+         as already paid; crossing $5,000 charges ONLY +$10.00 (total = $29.99).
+
+3. If the Merchant Uninstalls Permanently (48+ Hours Pass Without Reinstall):
+   - When Shopify's 48-hour deletion notice arrives (and the store has not
+     reinstalled), our system permanently deletes all store data in full
+     compliance with Shopify Privacy & GDPR rules.
+   - If that store ever returns much later after full data deletion, we can still
+     check Shopify's own subscription history for that store (stored by Shopify,
+     not on our server) to spot repeat short-cycle uninstallers while staying
+     100% privacy-compliant.
+
+
+9. IN-APP CANCEL & REACTIVATE FLOW (SHOPIFY APP STORE REQUIREMENT)
+--------------------------------------------------------------------------------
+Shopify requires every paid app to let merchants cancel or change their plan
+directly inside the app (without having to contact support or uninstall).
+
+1. When the Subscription Is Active:
+   - The in-app Pricing page displays an Active Plan Card showing:
+       * Current Tier (e.g., Free, Starter $9.99, Growth $19.99, or Pro $29.99)
+       * Current Cycle Attributed Revenue (e.g., $150.00 / $1,000)
+       * Next Cycle Reset Date (synced with Shopify's billing cycle)
+       * A clear "Cancel Plan" button
+
+2. When the Merchant Clicks "Cancel Plan":
+   - A confirmation prompt clearly explains:
+       * Cancelling stops all future billing cycles and pauses active StackUp
+         offers and storefront widgets.
+       * Any usage fee already recorded earlier in the current cycle (e.g.,
+         $9.99) stays on the current Shopify invoice.
+   - Once confirmed, the app cancels the subscription directly through Shopify,
+     updates the store's status to Cancelled, and pauses active offers.
+
+3. If the Merchant Reactivates Later in the Same 30-Day Cycle:
+   - The merchant clicks "Reactivate Plan" on the Pricing page and approves the
+     usage subscription once again.
+   - Our app preserves BOTH their current cycle revenue AND what was already
+     billed earlier in that same cycle -- so they never get double-charged and
+     never reset their $100 counter.
+
+
+10. IMPORTANT SAFEGUARDS & EDGE CASES WE HANDLE AUTOMATICALLY
+--------------------------------------------------------------------------------
+To prevent bugs, merchant data loss, or Shopify App Store Review rejections,
+the following protections are built into the flow:
+
+1. Pausing Offers on Cancel (Without Losing Product/Collection Setups):
+   - When a merchant clicks "Cancel Plan" (or their store becomes frozen/unpaid),
+     we do NOT delete their offers, product/collection selections, or custom
+     widget designs.
+   - Instead, a single global app switch pauses all storefront widgets and
+     checkout discounts immediately so the app stops running for free.
+   - The moment the merchant reactivates their plan, that switch turns back on
+     and every offer, product, collection, and design works again instantly.
+
+2. Offers vs. Billing on Uninstall & Quick Reinstall ($999 Example):
+   - Because Shopify itself removes an app's discounts when uninstalled, our
+     app cleans up old offer records on uninstall so a returning merchant never
+     runs into broken or disconnected offers.
+   - At the same time, we keep their current 30-day billing cycle record (e.g.,
+     $999 revenue and $9.99 already billed) until Shopify's 48-hour deletion
+     notice arrives.
+   - Result: If they reinstall within 48 hours, they get a clean offer workspace
+     while billing resumes at $999 with $9.99 already credited. If they stay
+     uninstalled past 48 hours, all remaining billing data is permanently deleted.
+   - If a merchant returns within 48 hours, any pending deletion notice from the
+     earlier uninstall is ignored so the active store is never wiped by mistake.
+
+3. Live Stores vs. Development & App Reviewer Stores:
+   - Shopify App Store reviewers test apps on Development stores. Our system
+     automatically detects whether a store is a Development/Test store or a live
+     paying store -- so reviewers and dev stores test smoothly in test mode
+     without billing errors, while live merchants are billed normally.
+
+4. Zero-Fee Plan Setup Compatibility:
+   - Because our base tier starts at $0 upfront, the subscription is created as a
+     pure usage-based agreement ($0 today, up to $29.99/month cap) rather than
+     a $0 fixed recurring plan, avoiding Shopify's minimum-price errors.
+
+5. Smooth Billing Approval Redirect:
+   - Shopify's approval screen cannot load inside the admin iframe. Clicking
+     "Start Free" opens Shopify's official approval page in the main browser
+     window and returns the merchant smoothly back into StackUp afterward.
+
+6. Reliable 30-Day Cycle Tracking (Live & Test Stores):
+   - On live stores, resets stay synced directly with Shopify's official cycle
+     end date and usage balance. On test stores where Shopify does not run real
+     monthly invoices, a 30-day cycle fallback ensures testing stays predictable.
+================================================================================
+
