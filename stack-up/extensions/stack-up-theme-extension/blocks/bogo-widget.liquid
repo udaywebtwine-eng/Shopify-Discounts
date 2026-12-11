@@ -143,9 +143,24 @@
 {% assign get_first_variant_id = buy_variant.id %}
 {% endif %}
 {% capture main_variant_ids %}{% for v in product.variants %}{{ v.id }}{% unless forloop.last %},{% endunless %}{% endfor %}{% endcapture %}
+<style>
+#stackup-bogo-widget {
+  --stackup-bogo-card-surface: {{ card_surface }};
+  --stackup-bogo-border-color: {{ border_color }};
+  --stackup-bogo-border-width: {{ border_width }}px;
+  --stackup-bogo-border-radius: {{ border_radius }}px;
+  --stackup-bogo-badge-bg: {{ badge_bg }};
+  --stackup-bogo-badge-color: {{ badge_color }};
+  --stackup-bogo-plus-bg: {{ plus_bg }};
+  --stackup-bogo-plus-color: {{ plus_color }};
+  --stackup-bogo-button-bg: {{ button_bg }};
+  --stackup-bogo-button-color: {{ button_color }};
+  --stackup-bogo-button-radius: {{ button_radius }}px;
+}
+</style>
 <div
 id="stackup-bogo-widget"
-class="stackup-bogo-container"
+class="stackup-bogo-container stackup-bogo-widget"
 data-offer-id="{{ bogo_offer.id | default: bogo_offer.numericId | default: 'sample-offer' }}"
 data-is-active-offer="{% if is_active_offer %}true{% else %}false{% endif %}"
 data-is-editor="{% if is_editor %}true{% else %}false{% endif %}"
@@ -161,59 +176,41 @@ data-discount-type="{{ discount_type }}"
 data-discount-val="{{ discount_val }}"
 data-reward-handle="{{ reward_handle | escape }}"
 data-reward-currency-converted="{% if is_self_bogo or reward_prod_obj != blank %}true{% else %}false{% endif %}"
-style="
-background: {{ card_surface }};
-border: {{ border_width }}px solid {{ border_color }};
-border-radius: {{ border_radius }}px;
-padding: 16px;
-margin: 18px 0;
-box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-font-family: inherit;
-"
 >
 {% if show_widget_title %}
-<div style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px;">
-<span style="font-size: 15px; font-weight: 700; color: #111827; white-space: nowrap;">
+<div class="stackup-bogo-header">
+<span class="stackup-bogo-heading">
 {{ resolved_heading }}
 </span>
 {% if show_divider %}
-<div style="flex: 1; height: 1.5px; background: #e5e7eb;"></div>
+<div class="stackup-bogo-divider"></div>
 {% endif %}
 </div>
 {% endif %}
 <div
-style="
-border: 1px solid #e5e7eb;
-border-radius: 8px;
-padding: 12px;
-display: flex;
-flex-direction: column;
-gap: 8px;
-background: #ffffff;
-"
+class="stackup-bogo-product-card stackup-bogo-buy-card"
 >
-<div style="display: flex; gap: 12px; align-items: flex-start;">
+<div class="stackup-bogo-product-row">
 <img
+class="stackup-bogo-product-image"
 src="{{ product.featured_image | image_url: width: 120 }}"
 alt="{{ product.title | escape }}"
-style="width: 52px; height: 52px; object-fit: contain; border-radius: 6px; background: #f3f4f6; flex-shrink: 0;"
 />
-<div style="flex: 1; min-width: 0;">
-<div style="font-size: 11px; color: #6b7280; font-weight: 600; text-transform: uppercase;">
+<div class="stackup-bogo-product-info">
+<div class="stackup-bogo-product-label">
 Buy {{ buy_qty }}/{{ buy_qty }}
 </div>
-<div style="font-size: 13px; font-weight: 600; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+<div class="stackup-bogo-product-title">
 {{ product.title }}
 </div>
 <div
 class="stackup-bogo-buy-unit"
-style="font-size: 11px; color: #9ca3af; margin-top: 2px; white-space: nowrap;"
 >
 {{ buy_price | money }} per item
 </div>
 </div>
-<div style="text-align: right; flex-shrink: 0;">
-<div class="stackup-bogo-buy-subtotal" style="font-size: 14px; font-weight: 700; color: #111827;">
+<div class="stackup-bogo-product-price">
+<div class="stackup-bogo-buy-subtotal">
 {{ buy_price | times: buy_qty | money }}
 </div>
 </div>
@@ -223,18 +220,6 @@ style="font-size: 11px; color: #9ca3af; margin-top: 2px; white-space: nowrap;"
 id="stackup-bogo-buy-variant"
 class="stackup-bogo-variant-select"
 aria-label="Select variant"
-style="
-width: 100%;
-padding: 6px 10px;
-font-size: 12px;
-color: #374151;
-border: 1px solid #d1d5db;
-border-radius: 6px;
-background-color: #ffffff;
-cursor: pointer;
-outline: none;
-box-sizing: border-box;
-"
 >
 {% for v in product.variants %}
 <option
@@ -260,59 +245,29 @@ data-price="{{ buy_price }}"
 {% endif %}
 </div>
 {% if show_plus_icon %}
-<div style="display: flex; justify-content: center; margin: -6px 0; position: relative; z-index: 2;">
-<div
-style="
-width: 24px;
-height: 24px;
-border-radius: 50%;
-background: {{ plus_bg }};
-color: {{ plus_color }};
-display: flex;
-align-items: center;
-justify-content: center;
-font-size: 16px;
-font-weight: 700;
-box-shadow: 0 1px 2px rgba(0,0,0,0.1);
-"
->
+<div class="stackup-bogo-plus-wrap">
+<div class="stackup-bogo-plus-icon">
 +
 </div>
 </div>
 {% endif %}
 <div
-style="
-border: 1px solid #e5e7eb;
-border-radius: 8px;
-padding: 12px;
-display: flex;
-flex-direction: column;
-gap: 8px;
-background: #ffffff;
-"
+class="stackup-bogo-product-card stackup-bogo-get-card"
 >
-<div style="display: flex; gap: 12px; align-items: flex-start;">
+<div class="stackup-bogo-product-row">
 <img
+class="stackup-bogo-product-image"
 src="{{ get_image }}"
 alt="{{ get_title | escape }}"
-style="width: 52px; height: 52px; object-fit: contain; border-radius: 6px; background: #f3f4f6; flex-shrink: 0;"
 />
-<div style="flex: 1; min-width: 0;">
-<div style="display: flex; align-items: center; gap: 6px; margin-bottom: 2px;">
-<span style="font-size: 11px; color: #6b7280; font-weight: 600; text-transform: uppercase;">
+<div class="stackup-bogo-product-info">
+<div class="stackup-bogo-get-meta">
+<span class="stackup-bogo-product-label">
 Get {{ get_qty }}/{{ get_qty }}
 </span>
 {% if show_badge %}
 <span
 class="stackup-bogo-badge-text"
-style="
-font-size: 10px;
-font-weight: 600;
-background: {{ badge_bg }};
-color: {{ badge_color }};
-padding: 1px 6px;
-border-radius: 10px;
-"
 >
 {% if discount_val == 100 and discount_type != 'F' %}
 Add {{ get_qty }} item{% if get_qty > 1 %}s{% endif %} for 100% off
@@ -325,12 +280,11 @@ Add {{ get_qty }} item{% if get_qty > 1 %}s{% endif %} for {{ discount_val }}% o
 </span>
 {% endif %}
 </div>
-<div style="font-size: 13px; font-weight: 600; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+<div class="stackup-bogo-product-title">
 {{ get_title }}
 </div>
 <div
 class="stackup-bogo-get-unit"
-style="font-size: 11px; color: #9ca3af; margin-top: 2px; white-space: nowrap;"
 >
 {% if discount_val == 100 %}
 {{ 0 | money }} per item
@@ -339,8 +293,8 @@ style="font-size: 11px; color: #9ca3af; margin-top: 2px; white-space: nowrap;"
 {% endif %}
 </div>
 </div>
-<div style="text-align: right; flex-shrink: 0;">
-<div class="stackup-bogo-get-subtotal" style="font-size: 14px; font-weight: 700; color: #111827;">
+<div class="stackup-bogo-product-price">
+<div class="stackup-bogo-get-subtotal">
 {% if discount_val == 100 %}
 {{ 0 | money }}
 {% else %}
@@ -349,7 +303,6 @@ style="font-size: 11px; color: #9ca3af; margin-top: 2px; white-space: nowrap;"
 </div>
 <div
 class="stackup-bogo-get-original"
-style="font-size: 11px; color: #9ca3af; text-decoration: line-through;"
 >
 {{ get_price | times: get_qty | money }}
 </div>
@@ -361,18 +314,6 @@ style="font-size: 11px; color: #9ca3af; text-decoration: line-through;"
 id="stackup-bogo-get-variant"
 class="stackup-bogo-variant-select"
 aria-label="Select reward variant"
-style="
-width: 100%;
-padding: 6px 10px;
-font-size: 12px;
-color: #374151;
-border: 1px solid #d1d5db;
-border-radius: 6px;
-background-color: #ffffff;
-cursor: pointer;
-outline: none;
-box-sizing: border-box;
-"
 >
 {% for v in get_variants %}
 {% if reward_prod_obj != blank %}
@@ -407,9 +348,9 @@ data-title="{{ get_variants[0].title | escape }}"
 {% endif %}
 {% else %}
 {% if product.variants.size > 1 %}
-<div style="font-size: 11px; color: #6b7280; padding: 2px 0;">
+<div class="stackup-bogo-variant-note">
 Variant:
-<span class="stackup-bogo-get-variant-title" style="font-weight: 600; color: #374151;">
+<span class="stackup-bogo-get-variant-title">
 {{- buy_variant.title -}}
 </span>
 </div>
@@ -424,24 +365,22 @@ data-title="{{ buy_variant.title | escape }}"
 {% endif %}
 </div>
 {% if show_savings %}
-<div style="margin-top: 14px; padding-top: 10px; border-top: 1px dashed #e5e7eb;">
+<div class="stackup-bogo-summary">
 <div
 class="stackup-bogo-discount-row"
-style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px;"
 >
-<span style="color: #6b7280;">Discount</span>
-<span class="stackup-bogo-discount-val" style="font-weight: 600; color: #ef4444;"> -{{ 0 | money }} </span>
+<span class="stackup-bogo-summary-muted">Discount</span>
+<span class="stackup-bogo-discount-val"> -{{ 0 | money }} </span>
 </div>
-<div style="display: flex; justify-content: space-between; align-items: baseline;">
-<span style="font-size: 13px; font-weight: 600; color: #111827;">Total</span>
-<div style="text-align: right;">
+<div class="stackup-bogo-total-row">
+<span class="stackup-bogo-total-label">Total</span>
+<div class="stackup-bogo-total-price">
 <span
 class="stackup-bogo-grand-original"
-style="font-size: 12px; color: #9ca3af; text-decoration: line-through; margin-right: 6px;"
 >
 {{ 0 | money }}
 </span>
-<span class="stackup-bogo-grand-final" style="font-size: 15px; font-weight: 800; color: #111827;">
+<span class="stackup-bogo-grand-final">
 {{ 0 | money }}
 </span>
 </div>
@@ -452,27 +391,8 @@ style="font-size: 12px; color: #9ca3af; text-decoration: line-through; margin-ri
 id="stackup-bogo-add-btn"
 class="stackup-bogo-add-btn"
 type="button"
-style="
-width: 100%;
-margin-top: 14px;
-padding: 12px 18px;
-min-height: 48px;
-background: {{ button_bg }};
-color: {{ button_color }};
-border: none;
-border-radius: {{ button_radius }}px;
-font-size: 14px;
-font-weight: 700;
-cursor: pointer;
-display: flex;
-align-items: center;
-justify-content: center;
-gap: 8px;
-box-shadow: 0 2px 4px rgba(0,0,0,0.08);
-transition: opacity 0.2s ease, background 0.15s ease;
-"
 >
-<span class="stackup-bogo-btn-icon" style="display: inline-flex; align-items: center;">
+<span class="stackup-bogo-btn-icon">
 <svg
 width="16"
 height="16"
@@ -489,7 +409,7 @@ stroke-linejoin="round"
 </svg>
 </span>
 <span class="stackup-bogo-btn-label">{{ resolved_button_text }}</span>
-<span class="stackup-bogo-btn-spinner" style="display: none; align-items: center;">
+<span class="stackup-bogo-btn-spinner">
 <svg
 class="stackup-spin"
 width="18"

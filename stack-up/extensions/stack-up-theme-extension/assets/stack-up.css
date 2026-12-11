@@ -158,6 +158,16 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   font-size: 20px;
 }
 
+/* Content Wrap (Info + Price) */
+.stackup-content-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 /* Info Column */
 .stackup-info {
   flex: 1;
@@ -241,6 +251,70 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   font-weight: 500;
   margin-top: 2px;
   text-align: right;
+}
+
+@media (max-width: 520px) {
+  .stackup-paired-widget .stackup-product-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .stackup-paired-widget .stackup-content-wrap {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .stackup-paired-widget .stackup-item-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .stackup-paired-widget .stackup-variant-select {
+    width: 100%;
+    max-width: 220px;
+  }
+
+  .stackup-paired-widget .stackup-price-wrap {
+    grid-column: 3;
+    grid-row: 2;
+    width: auto;
+    padding-left: 0;
+    text-align: left;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .stackup-paired-widget .stackup-unit-price {
+    text-align: left;
+    margin-top: 0;
+  }
+
+  .stackup-paired-widget .stackup-summary-label {
+    font-size: 10px;
+  }
+
+  .stackup-paired-widget .stackup-final-price {
+    font-size: 18px;
+  }
+
+  .stackup-paired-widget .stackup-original-price {
+    font-size: 13px;
+  }
+
+  .stackup-paired-widget .stackup-savings-badge {
+    font-size: 11.5px;
+    padding: 4px 10px;
+  }
+
+  .stackup-paired-widget .stackup-add-button {
+    font-size: 13.5px;
+    padding: 11px 14px;
+  }
 }
 
 /* Plus Connector */
@@ -667,6 +741,39 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   margin-top: 1px;
 }
 
+@media (max-width: 520px) {
+  .stackup-addon-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .stackup-addon-item .stackup-content-wrap {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .stackup-addon-item .stackup-item-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .stackup-addon-variant-select {
+    width: 100%;
+    max-width: 220px;
+  }
+
+  .stackup-addon-price-wrap {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+    text-align: left;
+  }
+}
+
 /* Add-Ons Total Box */
 .stackup-addons-total-box {
   margin-top: 16px;
@@ -845,23 +952,23 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
 }
 
 .stackup-cart-goal-scope-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 1.2;
-  padding: 4px 12px;
-  border-radius: 9999px;
-  background-color: #f8fafc;
-  color: #475569;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-  max-width: 90%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+    /* display: inline-flex; */
+    /* align-items: center; */
+    /* justify-content: center; */
+    gap: 6px;
+    font-size: 11.5px;
+    /* font-weight: 500; */
+    /* line-height: 1.2; */
+    padding: 4px 12px;
+    border-radius: 9999px;
+    background-color: #f8fafc;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    max-width: 90%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-wrap: wrap;
 }
 
 .stackup-cart-goal-scope-badge strong {
@@ -1017,6 +1124,45 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
 
 .stackup-goal-marker-label {
   display: none !important;
+}
+
+@media screen and (max-width: 577px) {
+  .stackup-cart-goal-wrapper,
+  .stackup-cart-goal-card {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    overflow-x: hidden;
+  }
+
+  .stackup-cart-goal-card {
+    padding: 12px 8px;
+  }
+
+  .stackup-cart-goal-header {
+    min-width: 0;
+  }
+
+  .stackup-cart-goal-title,
+  .stackup-goal-unlocked-text,
+  .stackup-goal-next-text {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+
+  .stackup-cart-goal-track-container {
+    width: 100%;
+    padding: 14px 6px 16px;
+  }
+
+  .stackup-cart-goal-markers {
+    left: 6px;
+    right: 6px;
+  }
 }
 
 /* Free Gift Banner in Drawer */
@@ -1688,6 +1834,7 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
 .stackup-mm-variant-select {
   display: block;
   box-sizing: border-box;
+  max-width: 100%;
   margin-top: 4px;
   font-size: 11px;
   font-weight: 500;
@@ -1736,6 +1883,32 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   background: #e5e7eb;
   color: #9ca3af;
   cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+  .stackup-mm-prod-card {
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    align-items: start;
+    gap: 8px 10px;
+  }
+
+  .stackup-mm-prod-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .stackup-mm-variant-select {
+    width: 100%;
+  }
+
+  .stackup-mm-add-item-btn {
+    grid-column: 2;
+    grid-row: 2;
+    width: 100%;
+  }
 }
 
 .stackup-mm-footer {
@@ -1816,6 +1989,358 @@ html:not(.stackup-active) .stackup-cart-goal-wrapper:not([data-is-editor="true"]
 .stackup-bogo-container[data-show-atc="false"] .stackup-bogo-add-btn,
 .stackup-mix-match-widget[data-show-atc="false"] .stackup-mm-submit-btn {
   display: none !important;
+}
+
+/* BOGO widget base styles. Values customized in the app are exposed as CSS variables. */
+.stackup-bogo-widget {
+  box-sizing: border-box;
+  width: 100%;
+  background: var(--stackup-bogo-card-surface, #ffffff);
+  border: var(--stackup-bogo-border-width, 1px) solid var(--stackup-bogo-border-color, #e5e7eb);
+  border-radius: var(--stackup-bogo-border-radius, 12px);
+  padding: 16px;
+  margin: 18px 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  font-family: inherit;
+}
+
+.stackup-bogo-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.stackup-bogo-heading {
+  min-width: 0;
+  color: #111827;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.stackup-bogo-divider {
+  flex: 1;
+  height: 1.5px;
+  background: #e5e7eb;
+}
+
+.stackup-bogo-product-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.stackup-bogo-product-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.stackup-bogo-product-image {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #f3f4f6;
+}
+
+.stackup-bogo-product-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.stackup-bogo-product-label {
+  color: #6b7280;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.stackup-bogo-product-title {
+  overflow: hidden;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stackup-bogo-buy-unit,
+.stackup-bogo-get-unit {
+  margin-top: 2px;
+  overflow: hidden;
+  color: #9ca3af;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stackup-bogo-product-price {
+  flex-shrink: 0;
+  color: #111827;
+  text-align: right;
+}
+
+.stackup-bogo-buy-subtotal,
+.stackup-bogo-get-subtotal {
+  color: #111827;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.stackup-bogo-get-original {
+  color: #9ca3af;
+  font-size: 11px;
+  text-decoration: line-through;
+}
+
+.stackup-bogo-variant-select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  outline: none;
+  background-color: #ffffff;
+  color: #374151;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.stackup-bogo-plus-wrap {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  margin: -6px 0;
+}
+
+.stackup-bogo-plus-icon {
+  display: flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--stackup-bogo-plus-bg, #ede9fe);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  color: var(--stackup-bogo-plus-color, #6366f1);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.stackup-bogo-get-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.stackup-bogo-badge-text {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--stackup-bogo-badge-bg, #ede9fe);
+  color: var(--stackup-bogo-badge-color, #6366f1);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.stackup-bogo-variant-note {
+  padding: 2px 0;
+  color: #6b7280;
+  font-size: 11px;
+}
+
+.stackup-bogo-get-variant-title {
+  color: #374151;
+  font-weight: 600;
+}
+
+.stackup-bogo-summary {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed #e5e7eb;
+}
+
+.stackup-bogo-discount-row,
+.stackup-bogo-total-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.stackup-bogo-discount-row {
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+
+.stackup-bogo-summary-muted {
+  color: #6b7280;
+}
+
+.stackup-bogo-discount-val {
+  color: #ef4444;
+  font-weight: 600;
+}
+
+.stackup-bogo-total-row {
+  align-items: baseline;
+}
+
+.stackup-bogo-total-label {
+  color: #111827;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.stackup-bogo-total-price {
+  text-align: right;
+}
+
+.stackup-bogo-grand-original {
+  margin-right: 6px;
+  color: #9ca3af;
+  font-size: 12px;
+  text-decoration: line-through;
+}
+
+.stackup-bogo-grand-final {
+  color: #111827;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.stackup-bogo-add-btn {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  margin-top: 14px;
+  padding: 12px 18px;
+  border: none;
+  border-radius: var(--stackup-bogo-button-radius, 8px);
+  background: var(--stackup-bogo-button-bg, #1f2937);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+  color: var(--stackup-bogo-button-color, #ffffff);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  transition: opacity 0.2s ease, background 0.15s ease;
+}
+
+.stackup-bogo-btn-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.stackup-bogo-btn-spinner {
+  display: none;
+  align-items: center;
+}
+
+/* BOGO mobile layout: keep product rows readable inside narrow themes/drawers. */
+@media screen and (max-width: 577px) {
+  .stackup-bogo-container {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    margin: 12px 0;
+    overflow: hidden;
+  }
+
+  .stackup-bogo-heading {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+
+  .stackup-bogo-product-card {
+    min-width: 0;
+    padding: 10px;
+  }
+
+  .stackup-bogo-product-row {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+
+  .stackup-bogo-product-row > img {
+    width: 52px;
+    height: 52px;
+  }
+
+  .stackup-bogo-product-info {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .stackup-bogo-product-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    line-height: 1.25;
+  }
+
+  .stackup-bogo-product-price {
+    grid-column: 2;
+    grid-row: 2;
+    max-width: none;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    margin-top: -4px;
+    text-align: left;
+  }
+
+  .stackup-bogo-product-price > div {
+    white-space: normal;
+  }
+
+  .stackup-bogo-badge-text {
+    display: inline-block;
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.2;
+  }
+
+  .stackup-bogo-variant-select {
+    max-width: 100%;
+  }
+
+  .stackup-bogo-summary {
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+}
+
+@media screen and (max-width: 380px) {
+  .stackup-bogo-product-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+
+  .stackup-bogo-product-row > img {
+    width: 44px;
+    height: 44px;
+  }
+
+  .stackup-bogo-product-price {
+    max-width: none;
+  }
 }
 
 .stackup-hide-payment-button .shopify-payment-button {

@@ -193,6 +193,7 @@ stroke-linejoin="round"
 <div class="stackup-no-img">👕</div>
 {% endif %}
 </div>
+<div class="stackup-content-wrap">
 <div class="stackup-info">
 <div class="stackup-item-title-wrap">
 <span class="stackup-item-title">{{ product.title | default: 'Main Product' }}</span>
@@ -211,7 +212,7 @@ style="{% if main_available %}display: none;{% endif %}"
 {% endif %}
 {% endfor %}
 {% if eligible_main_variants_count > 1 %}
-<select class="stackup-variant-select stackup-main-variant-select" aria-label="Select variant">
+<select class="stackup-variant-select stackup-mm-variant-select stackup-main-variant-select" aria-label="Select variant">
 {% for v in product.variants %}
 {% assign v_id_str = v.id | append: '' %}
 {% if allowed_main_vids == blank or allowed_main_vids.size == 0 or allowed_main_vids contains v_id_str %}
@@ -241,6 +242,7 @@ data-available="{{ v.available }}"
 {% if main_qty > 1 %}
 <span class="stackup-unit-price stackup-main-unit-price">({{ main_price | money }} each)</span>
 {% endif %}
+</div>
 </div>
 </div>
 {% if show_plus and is_active_offer and bundle_sub_products.size > 0 %}
@@ -329,6 +331,7 @@ stroke-linejoin="round"
 <div class="stackup-no-img">🎁</div>
 {% endif %}
 </div>
+<div class="stackup-content-wrap">
 <div class="stackup-info">
 <div class="stackup-sub-header">
 <span class="stackup-item-title">{{ sub_title | escape }}</span>
@@ -339,7 +342,7 @@ style="{% if sub_first_v_avail %}display: none;{% endif %}"
 >
 </div>
 {% if sub_variants.size > 1 %}
-<select class="stackup-variant-select" aria-label="Select variant">
+<select class="stackup-variant-select stackup-mm-variant-select" aria-label="Select variant">
 {% for v in sub_variants %}
 {% assign v_num_id = v.id | plus: 0 %}
 {% assign v_avail = true %}
@@ -368,7 +371,7 @@ data-available="{{ v_avail }}"
 {% else %}
 <input
 type="hidden"
-class="stackup-variant-select"
+class="stackup-variant-select stackup-mm-variant-select"
 value="{{ sub_first_variant_id }}"
 data-price="{{ sub_price }}"
 data-available="{{ sub_first_v_avail }}"
@@ -386,6 +389,7 @@ data-currency-converted="{% if sub_prod != blank %}true{% else %}false{% endif %
 {% if sub_qty > 1 %}
 <span class="stackup-unit-price stackup-sub-unit-price">({{ sub_price | money }} each)</span>
 {% endif %}
+</div>
 </div>
 </div>
 {% endfor %}
@@ -437,13 +441,14 @@ stroke-linejoin="round"
 <div class="stackup-thumb">
 <div class="stackup-no-img">🎁</div>
 </div>
+<div class="stackup-content-wrap">
 <div class="stackup-info">
 <div class="stackup-sub-header">
 <span class="stackup-item-title">Classic Leather Belt (Sample Pair)</span>
 </div>
 <input
 type="hidden"
-class="stackup-variant-select"
+class="stackup-variant-select stackup-mm-variant-select"
 value="sample"
 data-price="2400"
 data-available="true"
@@ -451,6 +456,7 @@ data-available="true"
 </div>
 <div class="stackup-price-wrap">
 <span class="stackup-price stackup-sub-price">$24.00</span>
+</div>
 </div>
 </div>
 {% endif %}

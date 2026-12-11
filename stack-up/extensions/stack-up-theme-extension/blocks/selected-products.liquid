@@ -270,6 +270,7 @@ stroke-linejoin="round"
 <div class="stackup-no-img">🎁</div>
 {% endif %}
 </div>
+<div class="stackup-content-wrap">
 <div class="stackup-info">
 <div class="stackup-sub-header">
 <span class="stackup-item-title">{{ item_title | escape }}</span>
@@ -282,7 +283,7 @@ Out of stock
 </div>
 {% if item_variants.size > 1 %}
 <select
-class="stackup-addon-variant-select"
+class="stackup-addon-variant-select stackup-mm-variant-select"
 aria-label="Select variant for {{ item_title | escape }}"
 >
 {% for v in item_variants %}
@@ -313,7 +314,7 @@ data-available="{{ v_avail }}"
 {% else %}
 <input
 type="hidden"
-class="stackup-addon-variant-select"
+class="stackup-addon-variant-select stackup-mm-variant-select"
 value="{{ item_first_variant_id }}"
 data-price="{{ item_price }}"
 data-discounted-price="{{ item_discounted_price }}"
@@ -338,6 +339,7 @@ data-currency-converted="{% if item_prod != blank %}true{% else %}false{% endif 
 {% if item_qty > 1 %}
 <span class="stackup-unit-price"> ({{ item_discounted_price | money }} each) </span>
 {% endif %}
+</div>
 </div>
 </div>
 {% endfor %}
@@ -372,13 +374,14 @@ stroke-linejoin="round"
 <div class="stackup-thumb">
 <div class="stackup-no-img">🧴</div>
 </div>
+<div class="stackup-content-wrap">
 <div class="stackup-info">
 <div class="stackup-sub-header">
 <span class="stackup-item-title">Leather Protection Balm (Sample)</span>
 </div>
 <input
 type="hidden"
-class="stackup-addon-variant-select"
+class="stackup-addon-variant-select stackup-mm-variant-select"
 value="sample-v1"
 data-price="2500"
 data-discounted-price="2125"
@@ -388,6 +391,7 @@ data-available="true"
 <div class="stackup-addon-price-wrap">
 <span class="stackup-addon-discounted-price">$21.25</span>
 <span class="stackup-addon-original-price">$25.00</span>
+</div>
 </div>
 </div>
 <div
@@ -420,13 +424,14 @@ stroke-linejoin="round"
 <div class="stackup-thumb">
 <div class="stackup-no-img">👜</div>
 </div>
+<div class="stackup-content-wrap">
 <div class="stackup-info">
 <div class="stackup-sub-header">
 <span class="stackup-item-title">Premium Cotton Garment Bag (Sample)</span>
 </div>
 <input
 type="hidden"
-class="stackup-addon-variant-select"
+class="stackup-addon-variant-select stackup-mm-variant-select"
 value="sample-v2"
 data-price="3500"
 data-discounted-price="2975"
@@ -436,6 +441,7 @@ data-available="true"
 <div class="stackup-addon-price-wrap">
 <span class="stackup-addon-discounted-price">$29.75</span>
 <span class="stackup-addon-original-price">$35.00</span>
+</div>
 </div>
 </div>
 {% endif %}
