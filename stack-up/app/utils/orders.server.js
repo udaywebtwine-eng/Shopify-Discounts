@@ -320,10 +320,23 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
             id
             name
             createdAt
+            cancelledAt
+            displayFinancialStatus
             totalPriceSet {
               shopMoney {
                 amount
                 currencyCode
+              }
+            }
+            currentSubtotalPriceSet {
+              shopMoney {
+                amount
+                currencyCode
+              }
+            }
+            totalRefundedSet {
+              shopMoney {
+                amount
               }
             }
             totalDiscountsSet {
@@ -427,6 +440,12 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
       const orderNumericId = order.id.split("/").pop();
       const orderIdStr = String(orderNumericId);
       const orderCreatedAt = new Date(order.createdAt).getTime();
+
+      const finStatus = String(order.displayFinancialStatus || "").toUpperCase();
+      if (order.cancelledAt || finStatus === "VOIDED" || finStatus === "REFUNDED") {
+        await reverseCancelledOrderAnalytics(shop, orderIdStr);
+        continue;
+      }
 
       // Extract applied discount titles, codes, and percentages
       const appliedTitles = (order.discountApplications?.nodes || [])
@@ -671,9 +690,18 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
 
       if (matchedOffers.length === 0) continue;
 
-      const totalPrice = parseFloat(order.totalPriceSet?.shopMoney?.amount) || 0;
+      const rawTotal = parseFloat(order.totalPriceSet?.shopMoney?.amount) || 0;
+      const totalRefunded = parseFloat(order.totalRefundedSet?.shopMoney?.amount) || 0;
+      const currentSubtotal = order.currentSubtotalPriceSet?.shopMoney?.amount;
+      const orderNetSubtotal =
+        currentSubtotal !== undefined && currentSubtotal !== null
+          ? parseFloat(currentSubtotal) || 0
+          : Math.max(0, rawTotal - totalRefunded);
       const totalDiscounts = parseFloat(order.totalDiscountsSet?.shopMoney?.amount) || 0;
-      const currency = order.totalPriceSet?.shopMoney?.currencyCode || "USD";
+      const currency =
+        order.currentSubtotalPriceSet?.shopMoney?.currencyCode ||
+        order.totalPriceSet?.shopMoney?.currencyCode ||
+        "USD";
 
       for (const matched of matchedOffers) {
         let offerDiscount = matched.lineAllocTotal;
@@ -683,11 +711,17 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
           offerDiscount = matchedOffers.length === 1 ? totalDiscounts : (totalDiscounts / matchedOffers.length);
         }
 
+        const offerNetTotal = computeAttributedNetForOffer(
+          matched.offer.type,
+          matched.purchasedItems,
+          orderNetSubtotal
+        );
+
         await safeSaveOrderUsage({
           shop,
           orderId: orderIdStr,
           orderName: order.name,
-          totalPrice,
+          totalPrice: offerNetTotal,
           discountAmount: offerDiscount,
           currency,
           purchasedProducts: matched.purchasedItems,
@@ -707,4 +741,114 @@ export async function syncRecentOrdersFromShopify(admin, shop) {
     console.warn("Error running syncRecentOrdersFromShopify:", err);
     return 0;
   }
+}
+
+/**
+ * Computes net attributed revenue (price * qty - discount) for a single matched offer.
+ * Cart Goal uses the full cart subtotal; product-level offers sum only their matched items.
+ */
+export function computeAttributedNetForOffer(offerType, purchasedItems, orderNetSubtotal) {
+  const maxCap = Math.max(0, Number(orderNetSubtotal) || 0);
+  if (offerType === "CART_GOAL" || !Array.isArray(purchasedItems) || purchasedItems.length === 0) {
+    return Math.round(maxCap * 100) / 100;
+  }
+  const itemsNet = purchasedItems.reduce((sum, it) => {
+    const gross = (Number(it.price) || 0) * (Number(it.quantity) || 1);
+    const disc = Number(it.discountAmount) || 0;
+    return sum + Math.max(0, gross - disc);
+  }, 0);
+  return Math.round(Math.min(maxCap, itemsNet) * 100) / 100;
+}
+
+/**
+ * Computes deduplicated net attributed revenue across all matched offers in one order
+ * so Billing never double-counts items and ignores unrelated products in the cart.
+ */
+export function computeAttributedNetForOrder(matchedOffers, orderNetSubtotal) {
+  const maxCap = Math.max(0, Number(orderNetSubtotal) || 0);
+  if (!Array.isArray(matchedOffers) || matchedOffers.length === 0) return 0;
+
+  if (matchedOffers.some((m) => m.offer?.type === "CART_GOAL")) {
+    return Math.round(maxCap * 100) / 100;
+  }
+
+  const seenProducts = new Map();
+  for (const m of matchedOffers) {
+    for (const it of m.purchasedItems || []) {
+      const pid = String(it.productId || it.title || "");
+      const gross = (Number(it.price) || 0) * (Number(it.quantity) || 1);
+      const disc = Number(it.discountAmount) || 0;
+      const net = Math.max(0, gross - disc);
+      const prev = seenProducts.get(pid);
+      if (prev === undefined || net > prev) {
+        seenProducts.set(pid, net);
+      }
+    }
+  }
+
+  if (seenProducts.size === 0) {
+    return Math.round(maxCap * 100) / 100;
+  }
+
+  let total = 0;
+  for (const val of seenProducts.values()) {
+    total += val;
+  }
+  return Math.round(Math.min(maxCap, total) * 100) / 100;
+}
+
+/**
+ * Removes OrderUsage rows for a cancelled order and recalculates Offer analytics totals.
+ */
+export async function reverseCancelledOrderAnalytics(shop, orderId) {
+  if (!shop || !orderId) return 0;
+  const shopConditions = [
+    { shop },
+    { shop: shop.replace(".myshopify.com", "") },
+    { shop: `${shop.replace(".myshopify.com", "")}.myshopify.com` },
+  ];
+
+  const deleted = await db.orderUsage.deleteMany({
+    where: {
+      AND: [{ OR: shopConditions }, { orderId: String(orderId) }],
+    },
+  });
+
+  if (deleted.count > 0) {
+    await cleanupMismatchedOrders(shop);
+  }
+  return deleted.count;
+}
+
+/**
+ * Reduces OrderUsage.totalPrice for a refunded order and recalculates Offer analytics totals.
+ */
+export async function recordRefundAnalytics(shop, orderId, refundAmountShop) {
+  const refundAmt = Number(refundAmountShop) || 0;
+  if (!shop || !orderId || refundAmt <= 0) return 0;
+
+  const shopConditions = [
+    { shop },
+    { shop: shop.replace(".myshopify.com", "") },
+    { shop: `${shop.replace(".myshopify.com", "")}.myshopify.com` },
+  ];
+
+  const rows = await db.orderUsage.findMany({
+    where: {
+      AND: [{ OR: shopConditions }, { orderId: String(orderId) }],
+    },
+  });
+
+  if (rows.length === 0) return 0;
+
+  for (const row of rows) {
+    const nextTotal = Math.max(0, Math.round((row.totalPrice - refundAmt) * 100) / 100);
+    await db.orderUsage.update({
+      where: { id: row.id },
+      data: { totalPrice: nextTotal },
+    });
+  }
+
+  await cleanupMismatchedOrders(shop);
+  return rows.length;
 }

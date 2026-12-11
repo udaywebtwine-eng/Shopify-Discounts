@@ -266,8 +266,8 @@ export async function syncAllActiveVolumeOffersToShopMetafield(admin, shopDomain
 
       if (compactTiers.length === 0) continue;
 
-      // Product payload (ultra-compact ~270 bytes per product!)
-      const productPayload = {
+      // Base product payload (ultra-compact ~270 bytes per product!)
+      const basePayload = {
         id: String(offer.numericId || offer.id || ""),
         t: String(offer.title || ""),
         wt: String(offer.widgetTitle || "Buy More, Save More"),
@@ -275,14 +275,22 @@ export async function syncAllActiveVolumeOffersToShopMetafield(admin, shopDomain
         tiers: compactTiers,
       };
 
-      const payloadJson = JSON.stringify(productPayload);
-
       for (const prod of products) {
         const productGid = toProductGid(prod.id);
         if (!productGid) continue;
 
+        const vids = Array.isArray(prod.variants)
+          ? prod.variants
+              .map((v) => {
+                const raw = typeof v === "object" && v !== null ? v.id : v;
+                return raw ? String(raw).trim().split("/").pop() : "";
+              })
+              .filter(Boolean)
+          : [];
+
+        const productPayload = vids.length > 0 ? { ...basePayload, vids } : basePayload;
         activeProductGids.add(productGid);
-        productMetafieldMap.set(productGid, payloadJson);
+        productMetafieldMap.set(productGid, JSON.stringify(productPayload));
       }
     }
 

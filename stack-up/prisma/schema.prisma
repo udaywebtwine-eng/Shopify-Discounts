@@ -102,3 +102,72 @@ model OfferAnalyticsDaily {
   @@index([shop, date])
   @@index([offerId, date])
 }
+
+model ShopBilling {
+  id                 String    @id @default(uuid())
+  shop               String    @unique
+  subscriptionId     String?
+  usageLineItemId    String?
+  status             String    @default("FREE_ACTIVE") // FREE_ACTIVE | PENDING_APPROVAL | ACTIVE | CANCELLED | FROZEN | EXPIRED | DECLINED | UNINSTALLED
+  cappedAmountUsd    Float     @default(29.99)
+  currentTier        String    @default("FREE") // FREE | STARTER | GROWTH | PRO
+  cycleRevenueUsd    Float     @default(0.0)
+  cycleChargedUsd    Float     @default(0.0)
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  billingPaused      Boolean   @default(false) // true when >$100 on FREE without approval, or CANCELLED/FROZEN/EXPIRED
+  installed          Boolean   @default(true)
+  test               Boolean   @default(false)
+  lastInstalledAt    DateTime? @default(now())
+  lastUninstalledAt  DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+model AttributedBillingOrder {
+  id            String   @id @default(uuid())
+  shop          String
+  orderId       String
+  shopCurrency  String   @default("USD")
+  netAmountShop Float    @default(0.0)
+  netAmountUsd  Float    @default(0.0)
+  refundedUsd   Float    @default(0.0)
+  status        String   @default("PENDING_COD") // PENDING_COD | PAID | CANCELLED
+  cycleEnd      DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([shop, orderId])
+  @@index([shop, status])
+  @@index([shop, cycleEnd])
+}
+
+model BillingUsageCharge {
+  id                   String   @id @default(uuid())
+  shop                 String
+  cycleEnd             DateTime
+  tier                 String   // STARTER | GROWTH | PRO
+  targetTotalUsd       Float
+  deltaAmountUsd       Float
+  idempotencyKey       String   @unique
+  shopifyUsageRecordId String?
+  status               String   @default("PENDING") // PENDING | SUCCEEDED | FAILED_CAP_REACHED | FAILED
+  errorMessage         String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([shop, cycleEnd])
+}
+
+model BillingRefundLog {
+  id          String   @id @default(uuid())
+  shop        String
+  orderId     String
+  refundId    String
+  amountUsd   Float    @default(0.0)
+  amountShop  Float    @default(0.0)
+  createdAt   DateTime @default(now())
+
+  @@unique([shop, refundId])
+  @@index([shop, orderId])
+}

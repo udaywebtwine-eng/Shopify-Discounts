@@ -7,7 +7,8 @@ import { authenticate } from "../shopify.server";
  * we acknowledge the request with HTTP 200 OK.
  */
 export const action = async ({ request }) => {
-  await authenticate.webhook(request);
+  const { shop } = await authenticate.webhook(request);
+  console.log(`[Webhook] Received CUSTOMERS.DATA_REQUEST for ${shop}`);
 
   return new Response(null, { status: 200 });
 };

@@ -20,8 +20,10 @@ Key Promise to Merchants:
 - Total monthly app fee NEVER exceeds $29.99.
 - Crossing a tier does NOT add the old and new tier together (for example,
   moving from Starter $9.99 to Growth $19.99 costs $19.99 total, NOT $9.99 + $19.99).
-- Merchants approve billing ONLY ONCE at setup -- no repeated popups when
-  sales cross $100, $1,000, or $5,000.
+- Merchants approve billing ONLY ONCE (when they cross $100 free revenue) --
+  no repeated popups when sales cross $1,000 or $5,000.
+- No separate time-based trial needed: the $0 - $100 revenue allowance is
+  the free tier from Day 1.
 
 
 2. HOW SHOPIFY MANAGES THIS BEHIND THE SCENES
@@ -42,18 +44,32 @@ Instead, here is how we and other top Shopify apps handle it properly:
   exact dollar difference whenever a higher tier is reached.
 
 
-3. STEP 1: FIRST-TIME APP INSTALL & ONE-TIME APPROVAL
+3. STEP 1: FIRST-TIME INSTALL (FREE) & $100 THRESHOLD APPROVAL
 --------------------------------------------------------------------------------
-1. When a merchant installs StackUp for the first time, they are shown our
-   in-app Pricing screen with the 4 tier cards and a button such as:
-   "Start Free -- Approve Usage Billing".
-2. Clicking this opens Shopify's official Billing Approval page showing:
-   - Today's charge: $0.00 (Free to install)
-   - Terms: Free up to $100/month in StackUp-attributed revenue, then $9.99 /
-     $19.99 / $29.99 automatically up to a maximum cap of $29.99 per 30 days.
-3. Merchant approves ONCE.
-   - If the merchant declines or skips approval: Offers cannot be published, and
-     a clear banner prompts them to approve the free usage plan first.
+1. On First Install (Automatic Free Plan -- No Popup):
+   - Merchant installs StackUp and starts immediately on the Free plan ($0)
+     with NO billing popup on install.
+   - All features, offers, storefront widgets, and checkout discounts work right
+     away while attributed bundle revenue is between $0 and $100.
+
+2. When Attributed Revenue Crosses $100:
+   - Storefront widgets and checkout discounts automatically PAUSE (without
+     deleting any offers or product/collection settings).
+   - Every page inside StackUp displays an Upgrade / Approve Billing popup
+     explaining the $9.99 / $19.99 / $29.99 automatic usage plan ($29.99 cap).
+
+3. One-Time Approval:
+   - Merchant clicks "Approve Automatic Billing" once, opening Shopify's
+     official approval page showing:
+       * Today's charge: $0.00 (no extra trial period; fee applies for >$100)
+       * Terms: Automatic usage tiers ($9.99 up to $1k, $19.99 up to $5k,
+         $29.99 max cap up to $10k+) per 30-day cycle.
+   - Immediately upon approval:
+       * All widgets and discounts turn back ON automatically.
+       * The current tier fee ($9.99 for >$100, or $19.99/$29.99 if a large
+         order jumped higher) is recorded right away.
+   - If the merchant declines or cancels approval: widgets stay paused and the
+     upgrade popup remains until approved.
 
 
 4. STEP 2: HOW REVENUE IS TRACKED (PAID VS. COD, CURRENCIES, TAX/SHIPPING)
@@ -91,21 +107,21 @@ C. Store Currency & Multi-Currency (Example: INR vs. USD):
        currency on their invoice (e.g., INR on an Indian store).
 
 
-5. STEP 3: AUTOMATIC TIER UPGRADES (NO DOUBLE CHARGING, NO POPUPS)
+5. STEP 3: AUTOMATIC TIER UPGRADES (NO DOUBLE CHARGING, NO MORE POPUPS)
 --------------------------------------------------------------------------------
-Because the merchant approved a $29.99 monthly cap upfront, our system only ever
-sends the DIFFERENCE (delta) between the new tier and what was already billed in
-the current 30-day cycle:
+Once the merchant completes that single approval at $100 (up to a $29.99
+monthly cap), our system only ever sends the DIFFERENCE (delta) between the
+new tier and what was already billed in the current 30-day cycle:
 
-  - Cycle starts (Revenue $0 - $100)  -> Send $0.00          | Total Billed: $0.00
-  - Crosses $100  (Starter = $9.99)   -> Send +$9.99         | Total Billed: $9.99
-  - Crosses $1,000 (Growth = $19.99)  -> Send +$10.00        | Total Billed: $19.99
-  - Crosses $5,000 (Pro    = $29.99)  -> Send +$10.00        | Total Billed: $29.99
+  - Install ($0 - $100 free)          -> $0.00 billed     | No popup on install
+  - Crosses $100  (Paused -> Approve) -> Send +$9.99      | Total Billed: $9.99
+  - Crosses $1,000 (Growth = $19.99)  -> Send +$10.00     | Total Billed: $19.99 (Auto)
+  - Crosses $5,000 (Pro    = $29.99)  -> Send +$10.00     | Total Billed: $29.99 (Auto)
 
-- If a single large order jumps revenue straight from $50 to $1,500, we send
-  $19.99 once (not separate $9.99 + $10.00 charges).
-- No popup appears for the merchant at $100, $1,000, or $5,000. The fee is
-  silently added to their upcoming Shopify bill.
+- If a single large order jumps revenue straight from $50 to $1,500, widgets
+  pause at $100+ and upon approval we send $19.99 once (not $9.99 + $10.00).
+- After that one-time approval, NO popup appears at $1,000 or $5,000 (and the
+  app stays active above $10,000 at the $29.99 max cap without breaking).
 - Note on Billing Security: Merchants CANNOT pay for their Shopify Store Plan
   and skip paying for the app. Both appear together on ONE single Shopify invoice.
   If the merchant's card fails or they do not pay, Shopify retries payment and

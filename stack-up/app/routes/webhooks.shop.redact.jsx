@@ -8,6 +8,7 @@ import { deleteAllShopData } from "../utils/shopCleanup.server";
  */
 export const action = async ({ request }) => {
   const { shop } = await authenticate.webhook(request);
+  console.log(`[Webhook] Received SHOP.REDACT for ${typeof shop !== "undefined" ? shop : session?.shop || "unknown"}`);
 
   if (shop) {
     try {

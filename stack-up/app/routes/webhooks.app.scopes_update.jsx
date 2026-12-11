@@ -3,6 +3,7 @@ import db from "../db.server";
 
 export const action = async ({ request }) => {
   const { payload, session } = await authenticate.webhook(request);
+  console.log(`[Webhook] Received APP.SCOPES_UPDATE for ${typeof shop !== "undefined" ? shop : session?.shop || "unknown"}`);
   const current = payload.current;
 
   if (session) {

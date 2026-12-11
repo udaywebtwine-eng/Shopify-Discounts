@@ -124,6 +124,7 @@ export function cartLinesDiscountsGenerateRun(input) {
     let tiers = [];
     let offerTitle = '';
     let resolvedOfferId = '';
+    let eligibleVids = [];
 
     // Priority A: Product-level metafield (fast, compact, zero-redundancy)
     if (group.volumeTiersMeta) {
@@ -134,6 +135,9 @@ export function cartLinesDiscountsGenerateRun(input) {
         tiers = parsedProductTiers.tiers || parsedProductTiers.tr || [];
         offerTitle = parsedProductTiers.t || parsedProductTiers.title || '';
         resolvedOfferId = String(parsedProductTiers.id || parsedProductTiers.numericId || '');
+        if (Array.isArray(parsedProductTiers.vids)) {
+          eligibleVids = parsedProductTiers.vids.map((id) => getNumericId(id)).filter(Boolean);
+        }
       }
     }
 
@@ -154,6 +158,10 @@ export function cartLinesDiscountsGenerateRun(input) {
     // Verify line `_stackup_bundle` attributes match this offer/product
     const cleanResolvedOfferId = resolvedOfferId ? getNumericId(resolvedOfferId) : '';
     const matchingLines = group.lines.filter((l) => {
+      if (eligibleVids.length > 0) {
+        const varNumId = getNumericId(l.merchandise?.id);
+        if (!varNumId || !eligibleVids.includes(varNumId)) return false;
+      }
       const tag = l.attribute?.value ? String(l.attribute.value).trim() : '';
       if (!tag.startsWith('volume_')) return false;
       const seg = tag.slice('volume_'.length).split('_')[0] || '';

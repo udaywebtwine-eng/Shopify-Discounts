@@ -1,7 +1,7 @@
 # Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
 
 client_id = "380f85696f0880b3c3cac458c82aefe6"
-application_url = "https://example.com"
+application_url = "https://dale-latitude-fwd-demo.trycloudflare.com"
 embedded = true
 name = "StackUp"
 
@@ -10,7 +10,7 @@ name = "StackUp"
 scopes = "read_products,write_products,read_discounts,write_discounts,read_orders,read_themes,write_app_proxy"
 
 [app_proxy]
-url = "https://example.com/apps/stackup"
+url = "https://dale-latitude-fwd-demo.trycloudflare.com/apps/stackup"
 subpath = "stackup"
 prefix = "apps"
 
@@ -36,6 +36,22 @@ topics = ["app/scopes_update"]
 [[webhooks.subscriptions]]
 uri = "/webhooks/orders/create"
 topics = ["orders/create"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/orders/paid"
+topics = ["orders/paid"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/orders/cancelled"
+topics = ["orders/cancelled"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/refunds/create"
+topics = ["refunds/create"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/app_subscriptions/update"
+topics = ["app_subscriptions/update"]
 
 [[webhooks.subscriptions]]
 uri = "/webhooks/collections/update"
@@ -66,7 +82,7 @@ uri = "/webhooks/shop/redact"
 compliance_topics = ["shop/redact"]
 
 [auth]
-redirect_urls = ["https://example.com/api/auth"]
+redirect_urls = ["https://dale-latitude-fwd-demo.trycloudflare.com/api/auth"]
 
 [build]
 automatically_update_urls_on_dev = true

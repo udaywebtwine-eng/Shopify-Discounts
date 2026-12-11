@@ -62,6 +62,108 @@ function getVolumeTrackTarget(widget) {
       const activeBorder = widget.getAttribute('data-active-border') || '#111827';
       const activeWidth = widget.getAttribute('data-active-border-width') || '2';
       const normalBorder = widget.getAttribute('data-normal-border') || '#e5e7eb';
+      const variantNotice = widget.querySelector('.stackup-volume-variant-notice');
+      const eligibleVariantIds = (widget.dataset.eligibleVariantIds || '')
+        .split(',')
+        .map(cleanVariantId)
+        .filter(Boolean);
+      let variantPrices = {};
+      try {
+        variantPrices = JSON.parse(widget.dataset.variantPrices || '{}');
+      } catch {
+        variantPrices = {};
+      }
+
+      const mainVariantIds = (widget.dataset.mainVariantIds || '')
+        .split(',')
+        .map(cleanVariantId)
+        .filter(Boolean);
+
+      function findProductVariantInput() {
+        const scope = widget.closest('product-info, .product, section, main') || document;
+        const candidates = scope.querySelectorAll('form[action*="/cart/add"] [name="id"], select[name="id"], input[name="id"]');
+        for (const el of candidates) {
+          const val = cleanVariantId(el.value);
+          if (val && (mainVariantIds.includes(val) || Object.prototype.hasOwnProperty.call(variantPrices, val))) {
+            return el;
+          }
+        }
+        return (
+          scope.querySelector('form[action*="/cart/add"] [name="id"]') ||
+          document.querySelector('form[action*="/cart/add"] [name="id"]') ||
+          document.querySelector('select[name="id"], input[name="id"]')
+        );
+      }
+
+      function getCurrentVariantId(preferUrl = false) {
+        const urlVariant = cleanVariantId(new URLSearchParams(window.location.search).get('variant') || '');
+        const input = findProductVariantInput();
+        const inputVal = cleanVariantId((input && input.value) || '');
+        const defaultVal = cleanVariantId(widget.getAttribute('data-default-variant-id') || '');
+        return preferUrl ? (urlVariant || inputVal || defaultVal) : (inputVal || urlVariant || defaultVal);
+      }
+
+      function updateTierPricesForVariant(variantId) {
+        const unitCents = Number(
+          (variantId && variantPrices[variantId]) || widget.getAttribute('data-base-price') || 0
+        );
+        if (!unitCents || unitCents <= 0) return;
+
+        cards.forEach((card) => {
+          const qty = Math.max(1, parseInt(card.getAttribute('data-qty') || '1', 10) || 1);
+          const discountVal = parseFloat(card.getAttribute('data-discount') || '0') || 0;
+          const tierType = (card.getAttribute('data-type') || 'P').toUpperCase();
+          const isFixed = tierType === 'F' || tierType === 'FIXED' || tierType === 'FIXED_AMOUNT';
+          const origTotal = unitCents * qty;
+          let totalCents = origTotal;
+
+          if (discountVal > 0) {
+            if (isFixed) {
+              totalCents = Math.max(0, origTotal - Math.round(discountVal * 100));
+            } else {
+              totalCents = Math.round((origTotal * (100 - discountVal)) / 100);
+            }
+          }
+
+          card.setAttribute('data-orig-price', String(origTotal));
+          card.setAttribute('data-total-price', String(totalCents));
+          card.setAttribute('data-unit-price', String(Math.round(totalCents / qty)));
+
+          const priceEl = card.querySelector('.stackup-tier-price');
+          if (priceEl) priceEl.textContent = formatMoney(totalCents);
+
+          const origEl = card.querySelector('.stackup-tier-orig-price');
+          if (origEl) origEl.textContent = formatMoney(origTotal);
+        });
+      }
+
+      function isVariantEligible(variantId) {
+        if (eligibleVariantIds.length === 0 || !variantId) return true;
+        return eligibleVariantIds.includes(cleanVariantId(variantId));
+      }
+
+      function applyVariantEligibility(variantId) {
+        const eligible = isVariantEligible(variantId);
+        widget._volumeState.isVariantEligible = eligible;
+        Array.from(widget.children).forEach((child) => {
+          if (
+            child.classList.contains('stackup-volume-variant-notice') ||
+            child.classList.contains('stackup-volume-stock-alert')
+          ) {
+            return;
+          }
+          child.style.opacity = eligible ? '' : '0.45';
+          child.style.pointerEvents = eligible ? '' : 'none';
+        });
+        if (atcBtn) {
+          atcBtn.disabled = !eligible;
+          atcBtn.style.cursor = eligible ? 'pointer' : 'not-allowed';
+        }
+        if (variantNotice) {
+          variantNotice.style.display = eligible ? 'none' : 'block';
+        }
+        return eligible;
+      }
 
       let activeCard =
         widget.querySelector(".stackup-volume-tier-card[data-is-default='true']") ||
@@ -73,10 +175,16 @@ function getVolumeTrackTarget(widget) {
         selectedQty: 1,
         activeCard: activeCard,
         variantId: '',
+        isVariantEligible: true,
+        lastCheckedVariantId: '',
       };
 
-      function updateUI() {
+      function updateUI(explicitVariantId) {
         if (!activeCard) return;
+        const currentVariantId = explicitVariantId || getCurrentVariantId();
+        widget._volumeState.lastCheckedVariantId = currentVariantId;
+        updateTierPricesForVariant(currentVariantId);
+        const isEligible = applyVariantEligibility(currentVariantId);
 
         cards.forEach((c) => {
           const isSel = c === activeCard;
@@ -131,7 +239,7 @@ function getVolumeTrackTarget(widget) {
           }
         }
 
-        if (widget.dataset.showAtc === 'false') {
+        if (widget.dataset.showAtc === 'false' && isEligible) {
           const formQtyInput = document.querySelector('form[action*="/cart/add"] input[name="quantity"]');
           if (formQtyInput) {
             formQtyInput.value = qty;
@@ -142,6 +250,7 @@ function getVolumeTrackTarget(widget) {
 
       cards.forEach((card) => {
         card.addEventListener('click', () => {
+          if (!widget._volumeState.isVariantEligible) return;
           activeCard = card;
           widget._volumeState.activeCard = activeCard;
           updateUI();
@@ -151,12 +260,9 @@ function getVolumeTrackTarget(widget) {
       if (atcBtn) {
         atcBtn.addEventListener('click', async () => {
           const qty = parseInt(activeCard?.getAttribute('data-qty') || '1', 10);
-          const variantIdInput =
-            document.querySelector('form[action*="/cart/add"] [name="id"]') ||
-            document.querySelector('select[name="id"], input[name="id"]');
-          const variantId = variantIdInput ? variantIdInput.value : widget.getAttribute('data-default-variant-id');
+          const variantId = getCurrentVariantId();
 
-          if (!variantId) return;
+          if (!variantId || !isVariantEligible(variantId)) return;
 
           widget._volumeState.variantId = variantId;
 
@@ -209,11 +315,13 @@ function getVolumeTrackTarget(widget) {
         type: 'volume',
         offerId: widget.dataset.offerId || '',
         isActiveOnPage: () => checkIsAppEnabled() || widget.dataset.isEditor === 'true',
-        getMainVariantIds: () =>
-          (widget.dataset.mainVariantIds || widget.dataset.defaultVariantId || '')
+        getMainVariantIds: () => {
+          if (eligibleVariantIds.length > 0) return eligibleVariantIds;
+          return (widget.dataset.mainVariantIds || widget.dataset.defaultVariantId || '')
             .split(',')
             .map(cleanVariantId)
-            .filter(Boolean),
+            .filter(Boolean);
+        },
         onOwnershipChange: (usesCustomButton) => {
           if (!usesCustomButton) {
             updateUI();
@@ -224,14 +332,11 @@ function getVolumeTrackTarget(widget) {
             .split(',')
             .map(cleanVariantId)
             .filter(Boolean);
-          const fallbackVarId = cleanVariantId(
-            document.querySelector('form[action*="/cart/add"] [name="id"]')?.value ||
-              widget.dataset.defaultVariantId ||
-              ''
-          );
+          const fallbackVarId = getCurrentVariantId();
           const resolvedVarId = cleanVariantId(variantId) || fallbackVarId;
           if (!resolvedVarId) return null;
           if (mVarIds.length > 0 && !mVarIds.includes(resolvedVarId)) return null;
+          if (!isVariantEligible(resolvedVarId)) return null;
 
           const targetQty = Math.max(1, parseInt(widget._volumeState?.selectedQty || '1', 10) || 1);
           const offerId = widget.dataset.offerId || widget.dataset.productId || 'volume';
@@ -253,6 +358,66 @@ function getVolumeTrackTarget(widget) {
           };
         },
       });
+
+      let lastUrlVariant = cleanVariantId(new URLSearchParams(window.location.search).get('variant') || '');
+      let lastInputVariant = cleanVariantId((findProductVariantInput() && findProductVariantInput().value) || '');
+
+      const syncVariantState = (preferUrl = false) => {
+        const urlVar = cleanVariantId(new URLSearchParams(window.location.search).get('variant') || '');
+        const inputEl = findProductVariantInput();
+        const inputVar = cleanVariantId((inputEl && inputEl.value) || '');
+
+        let changedVar = '';
+        if (urlVar && urlVar !== lastUrlVariant) {
+          lastUrlVariant = urlVar;
+          changedVar = urlVar;
+        } else if (inputVar && inputVar !== lastInputVariant) {
+          lastInputVariant = inputVar;
+          changedVar = inputVar;
+        } else if (preferUrl && urlVar && urlVar !== widget._volumeState.lastCheckedVariantId) {
+          changedVar = urlVar;
+        }
+
+        if (changedVar && changedVar !== widget._volumeState.lastCheckedVariantId) {
+          updateUI(changedVar);
+        }
+      };
+
+      if (!window._stackupHistoryHooked) {
+        window._stackupHistoryHooked = true;
+        ['replaceState', 'pushState'].forEach((method) => {
+          const orig = window.history[method];
+          if (typeof orig === 'function') {
+            window.history[method] = function (...args) {
+              const res = orig.apply(this, args);
+              window.dispatchEvent(new CustomEvent('stackup:urlchange'));
+              return res;
+            };
+          }
+        });
+      }
+
+      document.addEventListener('change', (e) => {
+        if (
+          e.target &&
+          (e.target.closest('form[action*="/cart/add"]') ||
+            e.target.closest('variant-selects, variant-radios') ||
+            e.target.matches('[name="id"]'))
+        ) {
+          setTimeout(() => syncVariantState(false), 10);
+        }
+      });
+
+      document.addEventListener('variant:change', () => syncVariantState(false));
+      document.addEventListener('variantChange', () => syncVariantState(false));
+      window.addEventListener('stackup:urlchange', () => syncVariantState(true));
+      window.addEventListener('popstate', () => syncVariantState(true));
+
+      // Lightweight fallback watcher for themes that mutate URL or input.value inside Shadow DOM or cached history refs
+      setInterval(() => {
+        if (!document.body.contains(widget)) return;
+        syncVariantState(false);
+      }, 200);
 
       updateUI();
     });

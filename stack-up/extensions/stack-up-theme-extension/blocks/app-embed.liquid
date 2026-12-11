@@ -1,3 +1,7 @@
+{% assign stackup_app_enabled_val = shop.metafields.stack_up.stack_up_app_enabled.value %}
+{% if stackup_app_enabled_val == 'false' and request.design_mode == false %}
+{%- comment -%} StackUp paused due to billing status {%- endcomment -%}
+{% else %}
 <span data-stackup-embed-active id="stackup-embed-marker" hidden style="display:none !important;"></span>
 <script>(function(){try{document.documentElement&&document.documentElement.classList.add('stackup-active');if(document.body){document.body.classList.add('stackup-active');}window.StackUpAppEmbedActive=true;}catch(e){}})();</script>
 {% assign cart_goal_data = shop.metafields.stack_up.cart_goal_offers.value %}
@@ -44,6 +48,7 @@
 {% endif %}
 <script id="stackup-pd-page-context" type="application/json">{"productId":{{ product.id | default: 'null' }},"productPriceCents":{{ product.selected_or_first_available_variant.price | default: product.price | default: 0 }},"collectionHandle":{{ collection.handle | json }}}</script>
 <script src="{{ 'product-discount.js' | asset_url }}" defer></script>
+{% endif %}
 {% endif %}
 {% schema %}
 {"name":"StackUp Bundles","target":"body","stylesheet":"stack-up.css","javascript":"stack-up.js","settings":[]}
