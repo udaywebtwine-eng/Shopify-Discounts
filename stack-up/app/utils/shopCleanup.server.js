@@ -89,46 +89,46 @@ export async function deleteAllShopData(shop) {
 
   const where = { shop: { in: shopNames } };
 
-  const billing = await db.shopBilling.findFirst({
-    where,
-    select: { installed: true, lastInstalledAt: true, lastUninstalledAt: true },
+  return db.$transaction(async (tx) => {
+    const billing = await tx.shopBilling.findFirst({
+      where,
+      select: { installed: true, lastInstalledAt: true, lastUninstalledAt: true },
+    });
+
+    if (
+      billing &&
+      billing.installed &&
+      billing.lastInstalledAt &&
+      billing.lastUninstalledAt &&
+      billing.lastInstalledAt > billing.lastUninstalledAt
+    ) {
+      return { deleted: false, skipped: true, reason: "Shop reinstalled after uninstall" };
+    }
+
+    const [usageCharges, billingOrders, shopBillings, orderUsages, analytics, offers, sessions] =
+      await Promise.all([
+        tx.billingUsageCharge.deleteMany({ where }),
+        tx.attributedBillingOrder.deleteMany({ where }),
+        tx.shopBilling.deleteMany({ where }),
+        tx.orderUsage.deleteMany({ where }),
+        tx.offerAnalyticsDaily.deleteMany({ where }),
+        tx.offer.deleteMany({ where }),
+        tx.session.deleteMany({ where }),
+      ]);
+
+    return {
+      deleted: true,
+      counts: {
+        usageCharges: usageCharges.count,
+        billingOrders: billingOrders.count,
+        shopBillings: shopBillings.count,
+        orderUsages: orderUsages.count,
+        analytics: analytics.count,
+        offers: offers.count,
+        sessions: sessions.count,
+      },
+    };
   });
-
-  if (
-    billing &&
-    billing.installed &&
-    billing.lastInstalledAt &&
-    billing.lastUninstalledAt &&
-    billing.lastInstalledAt > billing.lastUninstalledAt
-  ) {
-    return { deleted: false, skipped: true, reason: "Shop reinstalled after uninstall" };
-  }
-
-  const [refundLogs, usageCharges, billingOrders, shopBillings, orderUsages, analytics, offers, sessions] =
-    await db.$transaction([
-      db.billingRefundLog.deleteMany({ where }),
-      db.billingUsageCharge.deleteMany({ where }),
-      db.attributedBillingOrder.deleteMany({ where }),
-      db.shopBilling.deleteMany({ where }),
-      db.orderUsage.deleteMany({ where }),
-      db.offerAnalyticsDaily.deleteMany({ where }),
-      db.offer.deleteMany({ where }),
-      db.session.deleteMany({ where }),
-    ]);
-
-  return {
-    deleted: true,
-    counts: {
-      refundLogs: refundLogs.count,
-      usageCharges: usageCharges.count,
-      billingOrders: billingOrders.count,
-      shopBillings: shopBillings.count,
-      orderUsages: orderUsages.count,
-      analytics: analytics.count,
-      offers: offers.count,
-      sessions: sessions.count,
-    },
-  };
 }
 
 /**

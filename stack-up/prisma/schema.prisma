@@ -131,7 +131,6 @@ model AttributedBillingOrder {
   shopCurrency  String   @default("USD")
   netAmountShop Float    @default(0.0)
   netAmountUsd  Float    @default(0.0)
-  refundedUsd   Float    @default(0.0)
   status        String   @default("PENDING_COD") // PENDING_COD | PAID | CANCELLED
   cycleEnd      DateTime?
   createdAt     DateTime @default(now())
@@ -157,17 +156,4 @@ model BillingUsageCharge {
   updatedAt            DateTime @updatedAt
 
   @@index([shop, cycleEnd])
-}
-
-model BillingRefundLog {
-  id          String   @id @default(uuid())
-  shop        String
-  orderId     String
-  refundId    String
-  amountUsd   Float    @default(0.0)
-  amountShop  Float    @default(0.0)
-  createdAt   DateTime @default(now())
-
-  @@unique([shop, refundId])
-  @@index([shop, orderId])
 }

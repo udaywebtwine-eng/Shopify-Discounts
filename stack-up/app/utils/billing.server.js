@@ -587,49 +587,76 @@ export async function cancelUsageSubscription(admin, shop) {
  * Idempotent per (shop, subscriptionId, cycleEnd, tier).
  */
 export async function ensureUsageChargesUpToDate(admin, shop) {
-  const billing = await db.shopBilling.findFirst({
+  const initialBilling = await db.shopBilling.findFirst({
     where: { OR: getShopConditions(shop) },
   });
-  if (!billing || billing.status !== "ACTIVE" || !billing.usageLineItemId) {
-    return billing;
+  if (!initialBilling || initialBilling.status !== "ACTIVE" || !initialBilling.usageLineItemId) {
+    return initialBilling;
   }
 
-  const tier = getEffectiveTier(billing.cycleRevenueUsd, billing.cycleChargedUsd);
-  const delta = round2(tier.feeUsd - (billing.cycleChargedUsd || 0));
+  const prep = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${initialBilling.shop}))`;
 
-  if (delta <= 0) {
-    if (billing.currentTier !== tier.key) {
-      return db.shopBilling.update({
-        where: { id: billing.id },
-        data: { currentTier: tier.key },
-      });
+    const billing = await tx.shopBilling.findUnique({
+      where: { id: initialBilling.id },
+    });
+    if (!billing || billing.status !== "ACTIVE" || !billing.usageLineItemId) {
+      return { done: true, billing };
     }
-    return billing;
-  }
 
-  const cycleEndIso = (billing.currentPeriodEnd || new Date()).toISOString().slice(0, 10);
-  const idempotencyKey = `${billing.shop}:${billing.subscriptionId || "sub"}:${cycleEndIso}:${tier.key}`;
+    const tier = getEffectiveTier(billing.cycleRevenueUsd, billing.cycleChargedUsd);
+    const delta = round2(tier.feeUsd - (billing.cycleChargedUsd || 0));
 
-  const existingCharge = await db.billingUsageCharge.findUnique({
-    where: { idempotencyKey },
-  });
-  if (existingCharge?.status === "SUCCEEDED") {
-    return db.shopBilling.update({
-      where: { id: billing.id },
-      data: {
-        cycleChargedUsd: Math.max(billing.cycleChargedUsd || 0, tier.feeUsd),
-        currentTier: tier.key,
+    if (delta <= 0) {
+      if (billing.currentTier !== tier.key) {
+        const updated = await tx.shopBilling.update({
+          where: { id: billing.id },
+          data: { currentTier: tier.key },
+        });
+        return { done: true, billing: updated };
+      }
+      return { done: true, billing };
+    }
+
+    const cycleEndDate = billing.currentPeriodEnd || addDays(new Date(), 30);
+    const cycleEndIso = cycleEndDate.toISOString().slice(0, 10);
+    const idempotencyKey = `${billing.shop}:${billing.subscriptionId || "sub"}:${cycleEndIso}:${tier.key}`;
+
+    // Serialized under pg_advisory_xact_lock: if any charge for this cycle is actively in-flight (< 60s),
+    // skip now; the in-flight call re-checks for any higher tier once it finishes.
+    const staleCutoff = new Date(Date.now() - 60 * 1000);
+    const inFlightCharge = await tx.billingUsageCharge.findFirst({
+      where: {
+        shop: billing.shop,
+        cycleEnd: cycleEndDate,
+        status: "PENDING",
+        updatedAt: { gt: staleCutoff },
       },
     });
-  }
+    if (inFlightCharge) {
+      return { done: true, billing };
+    }
 
-  let chargeRow = existingCharge;
-  if (!chargeRow) {
-    try {
-      chargeRow = await db.billingUsageCharge.create({
+    const existingCharge = await tx.billingUsageCharge.findUnique({
+      where: { idempotencyKey },
+    });
+    if (existingCharge?.status === "SUCCEEDED") {
+      const updated = await tx.shopBilling.update({
+        where: { id: billing.id },
+        data: {
+          cycleChargedUsd: Math.max(billing.cycleChargedUsd || 0, tier.feeUsd),
+          currentTier: tier.key,
+        },
+      });
+      return { done: true, billing: updated };
+    }
+
+    let chargeRow = existingCharge;
+    if (!chargeRow) {
+      chargeRow = await tx.billingUsageCharge.create({
         data: {
           shop: billing.shop,
-          cycleEnd: billing.currentPeriodEnd || addDays(new Date(), 30),
+          cycleEnd: cycleEndDate,
           tier: tier.key,
           targetTotalUsd: tier.feeUsd,
           deltaAmountUsd: delta,
@@ -637,23 +664,21 @@ export async function ensureUsageChargesUpToDate(admin, shop) {
           status: "PENDING",
         },
       });
-    } catch (err) {
-      if (err?.code === "P2002") {
-        const concurrent = await db.billingUsageCharge.findUnique({ where: { idempotencyKey } });
-        if (concurrent?.status === "SUCCEEDED") {
-          return db.shopBilling.update({
-            where: { id: billing.id },
-            data: {
-              cycleChargedUsd: Math.max(billing.cycleChargedUsd || 0, tier.feeUsd),
-              currentTier: tier.key,
-            },
-          });
-        }
-        return billing;
-      }
-      throw err;
+    } else {
+      chargeRow = await tx.billingUsageCharge.update({
+        where: { id: chargeRow.id },
+        data: { status: "PENDING", deltaAmountUsd: delta, targetTotalUsd: tier.feeUsd },
+      });
     }
+
+    return { done: false, billing, tier, delta, chargeRow, idempotencyKey };
+  });
+
+  if (prep.done) {
+    return prep.billing;
   }
+
+  const { billing, tier, delta, chargeRow, idempotencyKey } = prep;
 
   try {
     const description = `StackUp ${tier.name} Tier (Attributed bundle revenue: $${round2(billing.cycleRevenueUsd)} -> $${tier.feeUsd}/mo total)`;
@@ -712,13 +737,21 @@ export async function ensureUsageChargesUpToDate(admin, shop) {
       },
     });
 
-    return db.shopBilling.update({
+    const updatedBilling = await db.shopBilling.update({
       where: { id: billing.id },
       data: {
         cycleChargedUsd: tier.feeUsd,
         currentTier: tier.key,
       },
     });
+
+    // If concurrent orders pushed revenue into a higher tier while this charge was in-flight,
+    // immediately process the next tier delta.
+    const nextTier = getEffectiveTier(updatedBilling.cycleRevenueUsd, updatedBilling.cycleChargedUsd);
+    if (nextTier.feeUsd > updatedBilling.cycleChargedUsd) {
+      return ensureUsageChargesUpToDate(admin, shop);
+    }
+    return updatedBilling;
   } catch (err) {
     await db.billingUsageCharge.update({
       where: { id: chargeRow.id },
@@ -856,11 +889,11 @@ export async function recordOrderForBilling(admin, shop, { orderId, netShopAmoun
 }
 
 /**
- * Reverses billing revenue for cancelled orders or refunds within the current cycle.
- * Idempotent via order status / BillingRefundLog.
+ * Reverses billing revenue for cancelled orders within the current cycle.
+ * Idempotent via order status.
  * Returns { billing, applied: boolean } so callers know whether to also reverse analytics.
  */
-export async function reverseBillingRevenue(admin, shop, { orderId, refundId = null, refundShopAmount = 0, isFullCancel = false }) {
+export async function reverseBillingRevenue(admin, shop, { orderId }) {
   const billing = await db.shopBilling.findFirst({
     where: { OR: getShopConditions(shop) },
   });
@@ -870,73 +903,24 @@ export async function reverseBillingRevenue(admin, shop, { orderId, refundId = n
     where: { shop_orderId: { shop: billing.shop, orderId: String(orderId) } },
   });
 
-  if (isFullCancel) {
-    if (!orderRow) return { billing, applied: true };
-    if (orderRow.status === "CANCELLED") return { billing, applied: false };
+  if (!orderRow) return { billing, applied: true };
+  if (orderRow.status === "CANCELLED") return { billing, applied: false };
 
-    const wasPaidInCurrentCycle =
-      orderRow.status === "PAID" && isOrderInCurrentCycle(orderRow, billing);
+  const wasPaidInCurrentCycle =
+    orderRow.status === "PAID" && isOrderInCurrentCycle(orderRow, billing);
 
-    const remainingOrderUsd = Math.max(0, round2((orderRow.netAmountUsd || 0) - (orderRow.refundedUsd || 0)));
-
-    await db.attributedBillingOrder.update({
-      where: { id: orderRow.id },
-      data: { status: "CANCELLED" },
-    });
-
-    if (!wasPaidInCurrentCycle || remainingOrderUsd <= 0) {
-      return { billing, applied: true };
-    }
-
-    const updated = await decrementCycleRevenueAndMaybeUnpause(admin, billing, remainingOrderUsd);
-    return { billing: updated, applied: true };
-  }
-
-  // Partial / post-delivery refund
-  if (!refundId) return { billing, applied: false };
-  try {
-    await db.billingRefundLog.create({
-      data: {
-        shop: billing.shop,
-        orderId: String(orderId),
-        refundId: String(refundId),
-        amountUsd: 0,
-        amountShop: round2(refundShopAmount),
-      },
-    });
-  } catch (err) {
-    if (err?.code === "P2002") {
-      return { billing, applied: false };
-    }
-    throw err;
-  }
-
-  if (!orderRow) {
-    return { billing, applied: true };
-  }
-
-  const refundUsdRaw = await convertShopMoneyToUsd(refundShopAmount, orderRow.shopCurrency);
-  const maxRefundableUsd = Math.max(0, round2((orderRow.netAmountUsd || 0) - (orderRow.refundedUsd || 0)));
-  const effectiveRefundUsd = Math.min(refundUsdRaw, maxRefundableUsd);
-
-  await db.billingRefundLog.update({
-    where: { shop_refundId: { shop: billing.shop, refundId: String(refundId) } },
-    data: { amountUsd: effectiveRefundUsd },
-  });
+  const remainingOrderUsd = Math.max(0, round2(orderRow.netAmountUsd || 0));
 
   await db.attributedBillingOrder.update({
     where: { id: orderRow.id },
-    data: { refundedUsd: round2((orderRow.refundedUsd || 0) + effectiveRefundUsd) },
+    data: { status: "CANCELLED" },
   });
 
-  const paidInCurrentCycle =
-    orderRow.status === "PAID" && isOrderInCurrentCycle(orderRow, billing);
-
-  if (!paidInCurrentCycle || effectiveRefundUsd <= 0) {
+  if (!wasPaidInCurrentCycle || remainingOrderUsd <= 0) {
     return { billing, applied: true };
   }
 
-  const updated = await decrementCycleRevenueAndMaybeUnpause(admin, billing, effectiveRefundUsd);
+  const updated = await decrementCycleRevenueAndMaybeUnpause(admin, billing, remainingOrderUsd);
   return { billing: updated, applied: true };
 }
 

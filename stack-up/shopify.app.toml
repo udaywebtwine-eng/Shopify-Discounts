@@ -46,10 +46,6 @@ uri = "/webhooks/orders/cancelled"
 topics = ["orders/cancelled"]
 
 [[webhooks.subscriptions]]
-uri = "/webhooks/refunds/create"
-topics = ["refunds/create"]
-
-[[webhooks.subscriptions]]
 uri = "/webhooks/app_subscriptions/update"
 topics = ["app_subscriptions/update"]
 

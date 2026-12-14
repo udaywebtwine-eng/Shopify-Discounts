@@ -30,7 +30,6 @@ export const loader = async ({ request }) => {
       shopCurrency: true,
       netAmountShop: true,
       netAmountUsd: true,
-      refundedUsd: true,
       status: true,
       createdAt: true,
     },
@@ -427,14 +426,12 @@ export default function PricingPage() {
               <s-table-header>Status</s-table-header>
               <s-table-header>Net (Shop)</s-table-header>
               <s-table-header>Net (USD)</s-table-header>
-              <s-table-header>Refunded (USD)</s-table-header>
               <s-table-header>Date</s-table-header>
             </s-table-header-row>
             <s-table-body>
               {recentOrders.length === 0 ? (
                 <s-table-row>
                   <s-table-cell>No orders yet</s-table-cell>
-                  <s-table-cell>—</s-table-cell>
                   <s-table-cell>—</s-table-cell>
                   <s-table-cell>—</s-table-cell>
                   <s-table-cell>—</s-table-cell>
@@ -461,7 +458,6 @@ export default function PricingPage() {
                     </s-table-cell>
                     <s-table-cell>{ord.shopCurrency} {Number(ord.netAmountShop || 0).toFixed(2)}</s-table-cell>
                     <s-table-cell>${Number(ord.netAmountUsd || 0).toFixed(2)}</s-table-cell>
-                    <s-table-cell>${Number(ord.refundedUsd || 0).toFixed(2)}</s-table-cell>
                     <s-table-cell>{formatDate(ord.createdAt)}</s-table-cell>
                   </s-table-row>
                 ))

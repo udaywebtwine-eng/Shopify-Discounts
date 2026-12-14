@@ -65,7 +65,7 @@ export const action = async ({ request }) => {
     });
   } catch (err) {
     console.error("-------------------> [Webhook: orders/create] DB query error:", err);
-    return new Response();
+    return new Response("Internal error", { status: 500 });
   }
 
   if (allOffers.length === 0) {
@@ -77,11 +77,17 @@ export const action = async ({ request }) => {
   const hasMasterPaired = appliedTitles.some((t) => (t.includes("stackup") || t.includes("stack-up")) && t.includes("paired"));
   const hasMasterVolume = appliedTitles.some((t) => ((t.includes("stackup") || t.includes("stack-up")) && (t.includes("volume") || t.includes("quantity"))) || t.includes("volume discount") || t.includes("buy more") || t.includes("quantity break"));
   const hasMasterBogo = appliedTitles.some((t) => (t.includes("stackup") || t.includes("stack-up")) && (t.includes("bogo") || t.includes("buy x") || t.includes("buy 1")));
+  const hasStackupOrderMarker =
+    (Array.isArray(payload.note_attributes) &&
+      payload.note_attributes.some((a) => String(a?.name || a?.key || "") === "_stackup_embed_active")) ||
+    orderLines.some((item) =>
+      Array.isArray(item.properties) &&
+      item.properties.some((p) => String(p?.name || p?.key || "") === "_stackup_bundle")
+    );
   const hasMasterCartGoal = appliedTitles.some((t) =>
-    (t.includes("stackup") || t.includes("stack-up")) && (t.includes("cart goal") || t.includes("cart_goal")) ||
+    ((t.includes("stackup") || t.includes("stack-up")) && (t.includes("cart goal") || t.includes("cart_goal"))) ||
     t.includes("cart goal") ||
-    t.includes("free gift") ||
-    t.includes("free shipping")
+    (hasStackupOrderMarker && (t.includes("free gift") || t.includes("free shipping")))
   );
   const hasMasterMixMatch = appliedTitles.some((t) =>
     ((t.includes("stackup") || t.includes("stack-up")) && (t.includes("mix") || t.includes("box"))) ||
@@ -246,6 +252,8 @@ export const action = async ({ request }) => {
         offerAllocatedDiscount += lineDiscount;
 
         purchasedItems.push({
+          lineItemId: item.id ? String(item.id) : "",
+          variantId: item.variant_id ? String(item.variant_id) : "",
           productId: gid,
           title: item.title || "Product",
           quantity: itemQty,
@@ -320,6 +328,8 @@ export const action = async ({ request }) => {
           offerAllocatedDiscount += attributedDiscount;
 
           purchasedItems.push({
+            lineItemId: item.id ? String(item.id) : "",
+            variantId: item.variant_id ? String(item.variant_id) : "",
             productId: gid,
             title: item.title || "Product",
             quantity: itemQty,
@@ -400,7 +410,7 @@ export const action = async ({ request }) => {
     // Record billing revenue using matched StackUp items only (Paid immediately; COD as PENDING_COD)
     const billingNetAmount = computeAttributedNetForOrder(matchedOffers, netSubtotal);
     const finStatus = String(payload.financial_status || "").toLowerCase();
-    const isPaid = finStatus === "paid" || finStatus === "partially_paid";
+    const isPaid = finStatus === "paid";
 
     let admin = null;
     try {
@@ -418,6 +428,7 @@ export const action = async ({ request }) => {
     });
   } catch (dbErr) {
     console.error("-------------------> [Webhook: orders/create] Failed to record order in DB:", dbErr);
+    return new Response("Internal error", { status: 500 });
   }
 
   return new Response();

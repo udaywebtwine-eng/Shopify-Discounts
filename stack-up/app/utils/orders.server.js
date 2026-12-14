@@ -772,26 +772,28 @@ export function computeAttributedNetForOrder(matchedOffers, orderNetSubtotal) {
     return Math.round(maxCap * 100) / 100;
   }
 
-  const seenProducts = new Map();
+  const seenLines = new Map();
   for (const m of matchedOffers) {
-    for (const it of m.purchasedItems || []) {
-      const pid = String(it.productId || it.title || "");
+    (m.purchasedItems || []).forEach((it, idx) => {
+      const key = it.lineItemId
+        ? `line:${it.lineItemId}`
+        : `item:${it.productId || it.title || ""}::${it.variantId || idx}`;
       const gross = (Number(it.price) || 0) * (Number(it.quantity) || 1);
       const disc = Number(it.discountAmount) || 0;
       const net = Math.max(0, gross - disc);
-      const prev = seenProducts.get(pid);
+      const prev = seenLines.get(key);
       if (prev === undefined || net > prev) {
-        seenProducts.set(pid, net);
+        seenLines.set(key, net);
       }
-    }
+    });
   }
 
-  if (seenProducts.size === 0) {
+  if (seenLines.size === 0) {
     return Math.round(maxCap * 100) / 100;
   }
 
   let total = 0;
-  for (const val of seenProducts.values()) {
+  for (const val of seenLines.values()) {
     total += val;
   }
   return Math.round(Math.min(maxCap, total) * 100) / 100;
@@ -818,37 +820,4 @@ export async function reverseCancelledOrderAnalytics(shop, orderId) {
     await cleanupMismatchedOrders(shop);
   }
   return deleted.count;
-}
-
-/**
- * Reduces OrderUsage.totalPrice for a refunded order and recalculates Offer analytics totals.
- */
-export async function recordRefundAnalytics(shop, orderId, refundAmountShop) {
-  const refundAmt = Number(refundAmountShop) || 0;
-  if (!shop || !orderId || refundAmt <= 0) return 0;
-
-  const shopConditions = [
-    { shop },
-    { shop: shop.replace(".myshopify.com", "") },
-    { shop: `${shop.replace(".myshopify.com", "")}.myshopify.com` },
-  ];
-
-  const rows = await db.orderUsage.findMany({
-    where: {
-      AND: [{ OR: shopConditions }, { orderId: String(orderId) }],
-    },
-  });
-
-  if (rows.length === 0) return 0;
-
-  for (const row of rows) {
-    const nextTotal = Math.max(0, Math.round((row.totalPrice - refundAmt) * 100) / 100);
-    await db.orderUsage.update({
-      where: { id: row.id },
-      data: { totalPrice: nextTotal },
-    });
-  }
-
-  await cleanupMismatchedOrders(shop);
-  return rows.length;
 }
