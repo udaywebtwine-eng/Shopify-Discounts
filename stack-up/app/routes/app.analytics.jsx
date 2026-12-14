@@ -161,7 +161,7 @@ export const loader = async ({ request }) => {
         console.warn("Could not query DB for analytics:", err);
     }
 
-    // 4. Aggregate KPI Summary (deduplicating multi-offer orders)
+    // 4. Aggregate KPI Summary (deduplicating multi-offer orders, Paid vs Pending COD)
     const uniqueOrderMap = new Map();
     ordersInRange.forEach((o) => {
         if (!uniqueOrderMap.has(o.orderId)) {
@@ -169,9 +169,85 @@ export const loader = async ({ request }) => {
         }
     });
 
-    const totalOrders = uniqueOrderMap.size;
-    const revenueGenerated = Array.from(uniqueOrderMap.values()).reduce((acc, o) => acc + (o.totalPrice || 0), 0);
-    const totalDiscountAmount = ordersInRange.reduce((acc, o) => acc + (o.discountAmount || 0), 0);
+    const billingStatusByOrderId = new Map();
+    const billingOrdersInRange = [];
+    try {
+        const allBillingIds = Array.from(uniqueOrderMap.keys());
+        const billingRows = await db.attributedBillingOrder.findMany({
+            where: {
+                AND: [
+                    { OR: shopConditions },
+                    {
+                        OR: [
+                            ...(allBillingIds.length > 0 ? [{ orderId: { in: allBillingIds } }] : []),
+                            { createdAt: dateFilter },
+                        ],
+                    },
+                ],
+            },
+            select: { orderId: true, status: true, netAmountShop: true, createdAt: true },
+        });
+        billingRows.forEach((row) => {
+            billingStatusByOrderId.set(String(row.orderId), row.status);
+            billingOrdersInRange.push(row);
+        });
+    } catch (billingErr) {
+        console.warn("Could not query AttributedBillingOrder in analytics:", billingErr);
+    }
+
+    const paidOrdersList = [];
+    const pendingOrdersList = [];
+    let pendingCodRevenue = 0;
+    let pendingCodCount = 0;
+
+    uniqueOrderMap.forEach((o, orderId) => {
+        const bStatus = billingStatusByOrderId.get(String(orderId));
+        if (bStatus === "CANCELLED") return;
+        if (bStatus === "PENDING_COD") {
+            pendingCodRevenue += o.totalPrice || 0;
+            pendingCodCount += 1;
+            pendingOrdersList.push(o);
+            return;
+        }
+        paidOrdersList.push(o);
+    });
+
+    // Include paid/pending billing orders in the date range even if their OrderUsage row was cleaned up
+    // (e.g. when an older test offer was deleted), so Analytics Paid Revenue matches Billing 1:1.
+    const inRangeStartMs = startDate.getTime();
+    const inRangeEndMs = endDate.getTime();
+    billingOrdersInRange.forEach((row) => {
+        const oid = String(row.orderId);
+        if (uniqueOrderMap.has(oid)) return;
+        const rowTime = row.createdAt ? new Date(row.createdAt).getTime() : 0;
+        if (rowTime < inRangeStartMs || rowTime > inRangeEndMs) return;
+
+        if (row.status === "PAID") {
+            paidOrdersList.push({
+                orderId: oid,
+                totalPrice: Number(row.netAmountShop) || 0,
+                discountAmount: 0,
+                createdAt: row.createdAt,
+            });
+        } else if (row.status === "PENDING_COD") {
+            const amt = Number(row.netAmountShop) || 0;
+            pendingCodRevenue += amt;
+            pendingCodCount += 1;
+            pendingOrdersList.push({
+                orderId: oid,
+                totalPrice: amt,
+                discountAmount: 0,
+                createdAt: row.createdAt,
+            });
+        }
+    });
+
+    const paidOrderIds = new Set(paidOrdersList.map((o) => String(o.orderId)));
+    const totalOrders = paidOrdersList.length;
+    const revenueGenerated = paidOrdersList.reduce((acc, o) => acc + (o.totalPrice || 0), 0);
+    const totalDiscountAmount = ordersInRange
+        .filter((o) => paidOrderIds.has(String(o.orderId)))
+        .reduce((acc, o) => acc + (o.discountAmount || 0), 0);
     const aov = totalOrders > 0 ? revenueGenerated / totalOrders : 0;
     const roi =
         revenueGenerated > 0 && totalDiscountAmount > 0
@@ -185,34 +261,51 @@ export const loader = async ({ request }) => {
         bucketMap[b.key] = idx;
     });
 
-    Array.from(uniqueOrderMap.values()).forEach((order) => {
-        const orderDate = new Date(order.createdAt);
-        let matchIdx;
-
+    const findBucketIndex = (createdAt) => {
+        const orderDate = new Date(createdAt);
         if (intervalType === "hour") {
-            const hourKey = String(orderDate.getHours()).padStart(2, "0");
-            matchIdx = bucketMap[hourKey];
-        } else if (intervalType === "day") {
-            const dateStr = formatDate(orderDate);
-            matchIdx = bucketMap[dateStr];
-        } else if (intervalType === "week") {
+            return bucketMap[String(orderDate.getHours()).padStart(2, "0")];
+        }
+        if (intervalType === "day") {
+            return bucketMap[formatDate(orderDate)];
+        }
+        if (intervalType === "week") {
             const orderTime = orderDate.getTime();
-            matchIdx = chartBuckets.findIndex(
+            return chartBuckets.findIndex(
                 (b) => orderTime >= b.startTime && orderTime <= b.endTime
             );
-        } else if (intervalType === "month") {
-            const monthKey = `${orderDate.getFullYear()}-${String(orderDate.getMonth() + 1).padStart(2, "0")}`;
-            matchIdx = bucketMap[monthKey];
         }
+        if (intervalType === "month") {
+            return bucketMap[`${orderDate.getFullYear()}-${String(orderDate.getMonth() + 1).padStart(2, "0")}`];
+        }
+        return -1;
+    };
 
+    chartBuckets.forEach((b) => {
+        b.pendingOrders = 0;
+        b.pendingSales = 0;
+        b.pendingAov = 0;
+    });
+
+    paidOrdersList.forEach((order) => {
+        const matchIdx = findBucketIndex(order.createdAt);
         if (matchIdx !== undefined && matchIdx !== -1 && chartBuckets[matchIdx]) {
             chartBuckets[matchIdx].orders += 1;
             chartBuckets[matchIdx].sales += order.totalPrice || 0;
         }
     });
 
+    pendingOrdersList.forEach((order) => {
+        const matchIdx = findBucketIndex(order.createdAt);
+        if (matchIdx !== undefined && matchIdx !== -1 && chartBuckets[matchIdx]) {
+            chartBuckets[matchIdx].pendingOrders += 1;
+            chartBuckets[matchIdx].pendingSales += order.totalPrice || 0;
+        }
+    });
+
     chartBuckets.forEach((b) => {
         b.aov = b.orders > 0 ? b.sales / b.orders : 0;
+        b.pendingAov = b.pendingOrders > 0 ? b.pendingSales / b.pendingOrders : 0;
     });
 
     // Helper to safely extract products from any offer type
@@ -270,12 +363,16 @@ export const loader = async ({ request }) => {
     );
 
     const offersData = allOffers.map((off) => {
-        const offOrders = off.orders || [];
-        const ordersCount = offOrders.length || off.usageCount || 0;
+        // Include both Paid and Pending COD orders (exclude Cancelled) so COD-heavy stores see full offer performance
+        const offOrders = (off.orders || []).filter((o) => {
+            const st = billingStatusByOrderId.get(String(o.orderId));
+            return st !== "CANCELLED";
+        });
+        const ordersCount = offOrders.length;
         let salesAmount = 0;
         if (off.type === "CART_GOAL") {
             // Cart Goal applies storewide to the entire cart spend threshold
-            salesAmount = offOrders.reduce((sum, o) => sum + (o.totalPrice || 0), 0) || off.totalRevenue || 0;
+            salesAmount = offOrders.reduce((sum, o) => sum + (o.totalPrice || 0), 0);
         } else {
             // Product-specific offers (BOGO, PAIRED, SELECTED, VOLUME): calculate strictly from participating items
             let hasItemized = false;
@@ -445,61 +542,63 @@ export const loader = async ({ request }) => {
     const productMap = {};
     const productOrdersMap = new Map(); // canonicalId -> Set of unique orderIds
 
-    ordersInRange.forEach((orderUsage) => {
-        let items = [];
-        if (orderUsage.purchasedProducts) {
-            try {
-                items = JSON.parse(orderUsage.purchasedProducts);
-            } catch {
-                items = [];
+    ordersInRange
+        .filter((orderUsage) => billingStatusByOrderId.get(String(orderUsage.orderId)) !== "CANCELLED")
+        .forEach((orderUsage) => {
+            let items = [];
+            if (orderUsage.purchasedProducts) {
+                try {
+                    items = JSON.parse(orderUsage.purchasedProducts);
+                } catch {
+                    items = [];
+                }
             }
-        }
 
-        if (Array.isArray(items) && items.length > 0) {
-            // Deduplicate per order with a Set
-            const seenProductIdsInOrder = new Set();
-            const orderKey = orderUsage.orderId ? String(orderUsage.orderId) : String(orderUsage.id);
+            if (Array.isArray(items) && items.length > 0) {
+                // Deduplicate per order with a Set
+                const seenProductIdsInOrder = new Set();
+                const orderKey = orderUsage.orderId ? String(orderUsage.orderId) : String(orderUsage.id);
 
-            items.forEach((item) => {
-                if (!item || !item.productId) return;
-                const pid = String(item.productId);
-                const numericId = pid.split("/").pop();
-                const canonicalId = pid.startsWith("gid://shopify/Product/")
-                    ? pid
-                    : `gid://shopify/Product/${pid}`;
+                items.forEach((item) => {
+                    if (!item || !item.productId) return;
+                    const pid = String(item.productId);
+                    const numericId = pid.split("/").pop();
+                    const canonicalId = pid.startsWith("gid://shopify/Product/")
+                        ? pid
+                        : `gid://shopify/Product/${pid}`;
 
-                const details = shopifyProductDetails[canonicalId] || shopifyProductDetails[pid] || shopifyProductDetails[numericId] || {};
+                    const details = shopifyProductDetails[canonicalId] || shopifyProductDetails[pid] || shopifyProductDetails[numericId] || {};
 
-                if (!productMap[canonicalId]) {
-                    productMap[canonicalId] = {
-                        id: canonicalId,
-                        name: details.title || item.title || "Product",
-                        image: details.image || "",
-                        price: details.price || (item.price ? `$${Number(item.price).toFixed(2)}` : ""),
-                        bundleCount: 0,
-                        totalOrders: 0,
-                        availableQuantity: details.availableQuantity !== undefined ? details.availableQuantity : 0,
-                    };
-                    productOrdersMap.set(canonicalId, new Set());
-                }
-
-                // Deduplicate per order: increment totalOrders only once per unique order
-                if (!seenProductIdsInOrder.has(canonicalId)) {
-                    seenProductIdsInOrder.add(canonicalId);
-                    if (numericId) seenProductIdsInOrder.add(numericId);
-
-                    const orderSet = productOrdersMap.get(canonicalId);
-                    if (!orderSet.has(orderKey)) {
-                        orderSet.add(orderKey);
-                        productMap[canonicalId].totalOrders += 1;
+                    if (!productMap[canonicalId]) {
+                        productMap[canonicalId] = {
+                            id: canonicalId,
+                            name: details.title || item.title || "Product",
+                            image: details.image || "",
+                            price: details.price || (item.price ? `$${Number(item.price).toFixed(2)}` : ""),
+                            bundleCount: 0,
+                            totalOrders: 0,
+                            availableQuantity: details.availableQuantity !== undefined ? details.availableQuantity : 0,
+                        };
+                        productOrdersMap.set(canonicalId, new Set());
                     }
-                }
 
-                // Sum total purchased units across all lines
-                productMap[canonicalId].bundleCount += (item.quantity || 1);
-            });
-        }
-    });
+                    // Deduplicate per order: increment totalOrders only once per unique order
+                    if (!seenProductIdsInOrder.has(canonicalId)) {
+                        seenProductIdsInOrder.add(canonicalId);
+                        if (numericId) seenProductIdsInOrder.add(numericId);
+
+                        const orderSet = productOrdersMap.get(canonicalId);
+                        if (!orderSet.has(orderKey)) {
+                            orderSet.add(orderKey);
+                            productMap[canonicalId].totalOrders += 1;
+                        }
+                    }
+
+                    // Sum total purchased units across all lines
+                    productMap[canonicalId].bundleCount += (item.quantity || 1);
+                });
+            }
+        });
 
     const productsList = Object.values(productMap).sort((a, b) => b.totalOrders - a.totalOrders);
 
@@ -513,6 +612,8 @@ export const loader = async ({ request }) => {
         ianaTimezone,
         kpi: {
             revenueGenerated,
+            pendingCodRevenue,
+            pendingCodCount,
             totalOrders,
             aov,
             roi,
@@ -578,20 +679,22 @@ export default function Analytics() {
         (Boolean(searchParams.get("range")) && searchParams.get("range") !== "30d");
 
     // 4 KPI Summary Cards Configuration
+    const combinedRevenue = kpi.revenueGenerated + (kpi.pendingCodRevenue || 0);
+    const combinedOrders = kpi.totalOrders + (kpi.pendingCodCount || 0);
     const kpiCards = [
         {
             title: "Revenue generated",
-            value: `${currencySymbol}${kpi.revenueGenerated.toLocaleString(undefined, {
+            value: `${currencySymbol}${combinedRevenue.toLocaleString(undefined, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
             })}`,
-            subtext: "Gross bundle sales",
+            subtext: "Total bundle sales (Paid + Pending COD)",
             icon: <s-icon type="money" />,
         },
         {
             title: "Total Orders",
-            value: kpi.totalOrders.toLocaleString(),
-            subtext: "Paired product orders",
+            value: combinedOrders.toLocaleString(),
+            subtext: "Total bundle orders (Paid + Pending COD)",
             icon: <s-icon type="order" />,
         },
         {
@@ -686,13 +789,12 @@ export default function Analytics() {
                                 />
                             ) : null,
 
-                            <s-clickable
+                            <s-box
                                 key={`card-${i}`}
                                 interestFor={`kpi-tooltip-${i}`}
                                 paddingBlock="small-400"
                                 paddingInline="small-100"
                                 borderRadius="base"
-                                disabled="true"
                             >
                                 <s-stack
                                     direction="inline"
@@ -711,13 +813,69 @@ export default function Analytics() {
                                         <s-heading>{card.title}</s-heading>
 
                                         {i === 0 ? (
-                                            <s-badge tone="success">
-                                                {card.value}
-                                            </s-badge>
+                                            <s-stack direction="inline" gap="small-200" alignItems="center">
+                                                <s-badge tone="success">
+                                                    {card.value}
+                                                </s-badge>
+                                                <s-button
+                                                    icon="chevron-down"
+                                                    variant="tertiary"
+                                                    accessibilityLabel="View Paid and COD breakdown"
+                                                    commandFor="revenue-breakdown-popover"
+                                                />
+                                                <s-popover id="revenue-breakdown-popover">
+                                                    <s-box padding="small">
+                                                        <s-stack gap="small-200">
+                                                            <s-stack direction="inline" justifyContent="space-between" gap="base" alignItems="center">
+                                                                <s-text tone="subdued">Paid (Billing):</s-text>
+                                                                <s-badge tone="success">
+                                                                    {currencySymbol}
+                                                                    {kpi.revenueGenerated.toLocaleString(undefined, {
+                                                                        minimumFractionDigits: 2,
+                                                                        maximumFractionDigits: 2,
+                                                                    })}
+                                                                </s-badge>
+                                                            </s-stack>
+                                                            <s-stack direction="inline" justifyContent="space-between" gap="base" alignItems="center">
+                                                                <s-text tone="subdued">Pending COD:</s-text>
+                                                                <s-badge tone="warning">
+                                                                    {currencySymbol}
+                                                                    {(kpi.pendingCodRevenue || 0).toLocaleString(undefined, {
+                                                                        minimumFractionDigits: 2,
+                                                                        maximumFractionDigits: 2,
+                                                                    })}
+                                                                </s-badge>
+                                                            </s-stack>
+                                                        </s-stack>
+                                                    </s-box>
+                                                </s-popover>
+                                            </s-stack>
                                         ) : i === 1 ? (
-                                            <s-badge tone="info">
-                                                {card.value}
-                                            </s-badge>
+                                            <s-stack direction="inline" gap="small-200" alignItems="center">
+                                                <s-badge tone="info">
+                                                    {card.value}
+                                                </s-badge>
+                                                <s-button
+                                                    icon="chevron-down"
+                                                    variant="tertiary"
+                                                    accessibilityLabel="View Paid and COD orders breakdown"
+                                                    commandFor="orders-breakdown-popover"
+                                                />
+                                                <s-popover id="orders-breakdown-popover">
+                                                    <s-box padding="small">
+                                                        <s-stack gap="small-200">
+                                                            <s-stack direction="inline" justifyContent="space-between" gap="base" alignItems="center">
+                                                                <s-text tone="subdued">Paid Orders:</s-text>
+                                                                <s-badge tone="info">{kpi.totalOrders}</s-badge>
+                                                            </s-stack>
+                                                            <s-stack direction="inline" justifyContent="space-between" gap="base" alignItems="center">
+                                                                <s-text tone="subdued">Pending COD:</s-text>
+                                                                <s-badge tone="warning">{kpi.pendingCodCount || 0}</s-badge>
+                                                            </s-stack>
+                                                        </s-stack>
+                                                    </s-box>
+                                                </s-popover>
+                                            </s-stack>
                                         ) : i === 2 ? (
                                             <s-badge tone="caution">
                                                 {card.value}
@@ -729,7 +887,7 @@ export default function Analytics() {
                                         )}
                                     </s-stack>
                                 </s-stack>
-                            </s-clickable>,
+                            </s-box>,
                         ])}
                     </s-grid>
                 </s-section>

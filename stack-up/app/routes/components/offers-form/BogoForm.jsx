@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types, jsx-a11y/label-has-associated-control, jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import {
   useActionData,
   useNavigation,
@@ -13,6 +13,7 @@ import {
   generateTimeOptions,
 } from "../../../utils/timezone";
 import BogoWidgetPreview from "../Preview/BogoWidgetPreview";
+import { formatMoney } from "../../../utils/currency";
 import ThemeBlockStatusBanner from "../ThemeBlockStatusBanner";
 import OfferScheduleSection from "../time-schedule/OfferScheduleSection";
 
@@ -55,10 +56,19 @@ export default function BogoForm({
   const isDeleting = isEdit && isSubmitting && submittingIntent === "delete";
   const isActivating = isEdit && isSubmitting && submittingIntent === "activate";
 
+  const lastHandledActionRef = useRef(null);
+
   // Handle toast notifications & modal hides based on query params
   useEffect(() => {
     if (!isEdit) return;
-    if (actionData?.success === "deactivated" || searchParams.get("deactivated") === "true") {
+    const actionSuccess =
+      actionData && lastHandledActionRef.current !== actionData
+        ? actionData.success
+        : null;
+    if (actionData) {
+      lastHandledActionRef.current = actionData;
+    }
+    if (actionSuccess === "deactivated" || searchParams.get("deactivated") === "true") {
       shopify.toast.show("Offer deactivated successfully!");
       shopify.modal.hide("deactivate-offer-modal");
       const modal = document.getElementById("deactivate-offer-modal");
@@ -73,7 +83,7 @@ export default function BogoForm({
         }, { replace: true });
       }
     }
-    if (actionData?.success === "activated" || searchParams.get("activated") === "true") {
+    if (actionSuccess === "activated" || searchParams.get("activated") === "true") {
       setHasEndDate(Boolean(offer?.hasEndDate));
       setEndsAtDate(offer?.endsAtDate || "");
       setEndsAtTime(offer?.endsAtTime || "23:59:59");
@@ -86,7 +96,7 @@ export default function BogoForm({
         }, { replace: true });
       }
     }
-    if (actionData?.success === "saved" || searchParams.get("saved") === "true" || searchParams.get("updated") === "true") {
+    if (actionSuccess === "saved" || searchParams.get("saved") === "true" || searchParams.get("updated") === "true") {
       shopify.toast.show("Offer updated successfully!");
       if (searchParams.has("saved") || searchParams.has("updated")) {
         setSearchParams((prev) => {
@@ -740,7 +750,7 @@ export default function BogoForm({
                               <s-text weight="semibold">{p.title}</s-text>
                               {p.price && (
                                 <s-text tone="subdued" size="small">
-                                  {p.price}
+                                  {formatMoney(p.price, shopCurrency)}
                                 </s-text>
                               )}
                             </s-stack>
@@ -912,7 +922,7 @@ export default function BogoForm({
                             <s-text weight="semibold">{getProducts[0].title}</s-text>
                             {getProducts[0].price && (
                               <s-text tone="subdued" size="small">
-                                {getProducts[0].price}
+                                {formatMoney(getProducts[0].price, shopCurrency)}
                               </s-text>
                             )}
                           </s-stack>

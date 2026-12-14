@@ -14,7 +14,6 @@ export default function DailyTrendChart({
     dailyBuckets = [],
     kpi = { totalOrders: 0, revenueGenerated: 0, aov: 0 },
     currencySymbol = "$",
-    intervalType = "day",
     intervalTitle = "Daily breakdown over the selected date range",
     isMounted = true,
 }) {
@@ -35,21 +34,33 @@ export default function DailyTrendChart({
                 ? "areaGradSales"
                 : "areaGradAov";
 
+    const pendingKey =
+        chart1Metric === "orders"
+            ? "pendingOrders"
+            : chart1Metric === "sales"
+                ? "pendingSales"
+                : "pendingAov";
+
     // Custom Tooltip for Trend Area Chart
     const CustomChart1Tooltip = ({ active, payload, label }) => {
         if (active && payload && payload.length) {
             const dataPoint = payload[0].payload;
             const displayLabel = dataPoint?.fullLabel || label;
-            const val = payload[0].value ?? 0;
+            const val = dataPoint?.[chart1Metric] ?? 0;
+            const pendingVal = dataPoint?.[pendingKey] ?? 0;
             const formattedVal =
                 chart1Metric === "orders"
-                    ? `${val} orders`
+                    ? `${val} paid orders`
                     : `${currencySymbol}${Number(val).toFixed(2)}`;
+            const formattedPending =
+                chart1Metric === "orders"
+                    ? `${pendingVal} pending COD`
+                    : `${currencySymbol}${Number(pendingVal).toFixed(2)} pending COD`;
             const metricLabel =
                 chart1Metric === "orders"
-                    ? "Total Orders"
+                    ? "Paid Orders"
                     : chart1Metric === "sales"
-                        ? "Total Sales"
+                        ? "Paid Sales"
                         : "Average Order Value (AOV)";
 
             return (
@@ -107,6 +118,20 @@ export default function DailyTrendChart({
                     >
                         {metricLabel}
                     </div>
+                    {Number(pendingVal) > 0 && (
+                        <div
+                            style={{
+                                fontSize: "12px",
+                                fontWeight: "700",
+                                color: "#d97706",
+                                marginTop: "6px",
+                                paddingTop: "6px",
+                                borderTop: "1px dashed #fde68a",
+                            }}
+                        >
+                            + {formattedPending}
+                        </div>
+                    )}
                 </div>
             );
         }
@@ -255,6 +280,27 @@ export default function DailyTrendChart({
                                         style: { filter: "drop-shadow(0 2px 5px rgba(0,0,0,0.2))" },
                                     }}
                                 />
+                                {Number(kpi?.pendingCodCount || 0) > 0 && (
+                                    <Area
+                                        key={`pending-${chart1Metric}`}
+                                        type="monotone"
+                                        dataKey={pendingKey}
+                                        stroke="#d97706"
+                                        strokeWidth={2}
+                                        strokeDasharray="4 4"
+                                        fillOpacity={0.12}
+                                        fill="#f59e0b"
+                                        isAnimationActive={true}
+                                        animationDuration={500}
+                                        dot={{ r: 3, fill: "#d97706", stroke: "#ffffff", strokeWidth: 1.5 }}
+                                        activeDot={{
+                                            r: 5,
+                                            fill: "#d97706",
+                                            stroke: "#ffffff",
+                                            strokeWidth: 2,
+                                        }}
+                                    />
+                                )}
                             </AreaChart>
                         </ResponsiveContainer>
                     ) : (

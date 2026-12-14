@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useLoaderData, useFetcher, useSearchParams } from "react-router";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
@@ -37,9 +37,21 @@ export const loader = async ({ request }) => {
 
   const codAgg = await prisma.attributedBillingOrder.aggregate({
     where: { shop, status: "PENDING_COD" },
-    _sum: { netAmountUsd: true },
+    _sum: { netAmountUsd: true, netAmountShop: true },
   });
   const pendingCodUsd = Number(codAgg?._sum?.netAmountUsd || 0);
+  const pendingCodShop = Number(codAgg?._sum?.netAmountShop || 0);
+  let pendingCodFormatted = `$${pendingCodShop.toFixed(2)}`;
+  try {
+    pendingCodFormatted = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: display?.shopCurrency || "USD",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(pendingCodShop);
+  } catch {
+    pendingCodFormatted = `${display?.shopCurrency || "USD"} ${pendingCodShop.toFixed(2)}`;
+  }
 
   return {
     billing,
@@ -47,6 +59,8 @@ export const loader = async ({ request }) => {
     shop,
     recentOrders,
     pendingCodUsd,
+    pendingCodShop,
+    pendingCodFormatted,
   };
 };
 
@@ -96,10 +110,15 @@ function formatDate(iso) {
 }
 
 export default function PricingPage() {
-  const { billing, display, recentOrders = [], pendingCodUsd = 0 } = useLoaderData();
+  const {
+    billing,
+    display,
+    recentOrders = [],
+    pendingCodUsd = 0,
+    pendingCodFormatted = "",
+  } = useLoaderData();
   const fetcher = useFetcher();
   const [searchParams] = useSearchParams();
-  const [showCancelModal, setShowCancelModal] = useState(false);
 
   const isSubmitting = fetcher.state !== "idle";
   const actionData = fetcher.data;
@@ -107,12 +126,6 @@ export default function PricingPage() {
   useEffect(() => {
     if (actionData?.confirmationUrl) {
       window.open(actionData.confirmationUrl, "_top");
-    }
-  }, [actionData]);
-
-  useEffect(() => {
-    if (actionData?.cancelled) {
-      setShowCancelModal(false);
     }
   }, [actionData]);
 
@@ -215,10 +228,32 @@ export default function PricingPage() {
                   <s-icon type="chart-vertical" />
                 </s-box>
                 <s-stack gap="small-500">
-                  <s-heading>Bundle sales ({shopCurrency})</s-heading>
-                  <s-badge tone="success">
-                    {display?.cycleRevenueFormatted}{!isActiveSub ? ` / ${display?.freeLimitFormatted}` : ""}
-                  </s-badge>
+                  <s-heading>Paid sales ({shopCurrency})</s-heading>
+                  <s-stack direction="inline" gap="small-200" alignItems="center">
+                    <s-badge tone="success">
+                      {display?.cycleRevenueFormatted}{!isActiveSub ? ` / ${display?.freeLimitFormatted}` : ""}
+                    </s-badge>
+                    <s-button
+                      icon="chevron-down"
+                      variant="tertiary"
+                      accessibilityLabel="View Paid and COD breakdown"
+                      commandFor="pricing-sales-breakdown-popover"
+                    />
+                    <s-popover id="pricing-sales-breakdown-popover">
+                      <s-box padding="small">
+                        <s-stack gap="small-200">
+                          <s-stack direction="inline" justifyContent="space-between" gap="base" alignItems="center">
+                            <s-text tone="subdued">Paid (Billing):</s-text>
+                            <s-badge tone="success">{display?.cycleRevenueFormatted}</s-badge>
+                          </s-stack>
+                          <s-stack direction="inline" justifyContent="space-between" gap="base" alignItems="center">
+                            <s-text tone="subdued">Pending COD:</s-text>
+                            <s-badge tone="warning">{pendingCodFormatted}</s-badge>
+                          </s-stack>
+                        </s-stack>
+                      </s-box>
+                    </s-popover>
+                  </s-stack>
                 </s-stack>
               </s-stack>
             </s-box>
@@ -253,15 +288,6 @@ export default function PricingPage() {
         >
           {tiers.map((t) => {
             const isCurrent = currentTierKey === t.key;
-            const isNonUsd = shopCurrency !== "USD";
-            const usdLabel =
-              t.key === "FREE"
-                ? "$100"
-                : t.key === "STARTER"
-                  ? "$100 – $1,000"
-                  : t.key === "GROWTH"
-                    ? "$1,000 – $5,000"
-                    : "$5,000+";
             const limitBullet =
               t.key === "FREE"
                 ? `Up to ${t.maxShopFormatted} bundle sales`
@@ -270,12 +296,6 @@ export default function PricingPage() {
                   : t.key === "GROWTH"
                     ? `${t.minShopFormatted} – ${t.maxShopFormatted} bundle sales`
                     : `Over ${t.minShopFormatted} (max cap)`;
-            const shortSubtitle =
-              t.key === "FREE"
-                ? `Free until StackUp adds ${t.maxShopFormatted}${isNonUsd ? ` (${usdLabel})` : ""} in a cycle.`
-                : t.key === "PRO"
-                  ? `Max monthly cap for ${t.minShopFormatted}+${isNonUsd ? ` (${usdLabel})` : ""} sales.`
-                  : `Auto-applies for ${t.minShopFormatted} – ${t.maxShopFormatted}${isNonUsd ? ` (${usdLabel})` : ""}.`;
 
             return (
               <s-section
@@ -411,7 +431,7 @@ export default function PricingPage() {
                 </s-stack>
               </s-box>
               <s-text>
-                Every new Shopify billing cycle starts fresh at Free (0 revenue), and cancelled or refunded orders are subtracted automatically.
+                Every new Shopify billing cycle starts fresh at Free (0 revenue). Unpaid COD orders cancelled before payment are never counted; once an order is paid, it stays locked in.
               </s-text>
             </s-stack>
 

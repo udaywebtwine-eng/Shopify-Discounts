@@ -56,27 +56,6 @@ function isOrderInCurrentCycle(orderRow, billing) {
   return Math.abs(new Date(orderRow.cycleEnd).getTime() - new Date(billing.currentPeriodEnd).getTime()) < 86400000;
 }
 
-async function decrementCycleRevenueAndMaybeUnpause(admin, billing, subtractUsd) {
-  if (!billing || subtractUsd <= 0) return billing;
-  const nextRevenueUsd = Math.max(0, round2((billing.cycleRevenueUsd || 0) - subtractUsd));
-  const canUnpauseFree =
-    billing.status === "FREE_ACTIVE" && nextRevenueUsd <= FREE_REVENUE_LIMIT_USD;
-
-  const updated = await db.shopBilling.update({
-    where: { id: billing.id },
-    data: {
-      cycleRevenueUsd: nextRevenueUsd,
-      currentTier: getEffectiveTier(nextRevenueUsd, billing.cycleChargedUsd).key,
-      ...(canUnpauseFree ? { billingPaused: false } : {}),
-    },
-  });
-
-  if (canUnpauseFree && admin) {
-    await syncAppStatusMetafield(admin);
-  }
-  return updated;
-}
-
 export function getTierForRevenue(revenueUsd) {
   const rev = Number(revenueUsd) || 0;
   if (rev <= 100) return BILLING_TIERS[0];
@@ -889,11 +868,11 @@ export async function recordOrderForBilling(admin, shop, { orderId, netShopAmoun
 }
 
 /**
- * Reverses billing revenue for cancelled orders within the current cycle.
- * Idempotent via order status.
+ * Marks an unpaid (PENDING_COD) order as CANCELLED when cancelled before payment.
+ * Once an order is PAID, it stays locked in for billing and analytics.
  * Returns { billing, applied: boolean } so callers know whether to also reverse analytics.
  */
-export async function reverseBillingRevenue(admin, shop, { orderId }) {
+export async function reverseBillingRevenue(_admin, shop, { orderId }) {
   const billing = await db.shopBilling.findFirst({
     where: { OR: getShopConditions(shop) },
   });
@@ -904,23 +883,15 @@ export async function reverseBillingRevenue(admin, shop, { orderId }) {
   });
 
   if (!orderRow) return { billing, applied: true };
-  if (orderRow.status === "CANCELLED") return { billing, applied: false };
-
-  const wasPaidInCurrentCycle =
-    orderRow.status === "PAID" && isOrderInCurrentCycle(orderRow, billing);
-
-  const remainingOrderUsd = Math.max(0, round2(orderRow.netAmountUsd || 0));
+  if (orderRow.status === "PAID" || orderRow.status === "CANCELLED") {
+    return { billing, applied: false };
+  }
 
   await db.attributedBillingOrder.update({
     where: { id: orderRow.id },
     data: { status: "CANCELLED" },
   });
 
-  if (!wasPaidInCurrentCycle || remainingOrderUsd <= 0) {
-    return { billing, applied: true };
-  }
-
-  const updated = await decrementCycleRevenueAndMaybeUnpause(admin, billing, remainingOrderUsd);
-  return { billing: updated, applied: true };
+  return { billing, applied: true };
 }
 

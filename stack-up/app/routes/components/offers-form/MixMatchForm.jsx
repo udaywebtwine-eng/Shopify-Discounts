@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   useActionData,
   useNavigation,
@@ -102,10 +102,19 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
   }), [todayStr, defaultStartTime]);
   const offer = isEdit ? loadedOffer : createOfferDefaults;
 
+  const lastHandledActionRef = useRef(null);
+
   // Toast notifications for redirect actions
   useEffect(() => {
     if (!isEdit) return;
-    if (actionData?.success === "deactivated" || searchParams.get("deactivated") === "true") {
+    const actionSuccess =
+      actionData && lastHandledActionRef.current !== actionData
+        ? actionData.success
+        : null;
+    if (actionData) {
+      lastHandledActionRef.current = actionData;
+    }
+    if (actionSuccess === "deactivated" || searchParams.get("deactivated") === "true") {
       shopify.toast.show("Offer deactivated successfully!");
       shopify.modal.hide("deactivate-offer-modal");
       const modal = document.getElementById("deactivate-offer-modal");
@@ -120,7 +129,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
         }, { replace: true });
       }
     }
-    if (actionData?.success === "activated" || searchParams.get("activated") === "true") {
+    if (actionSuccess === "activated" || searchParams.get("activated") === "true") {
       setHasEndDate(Boolean(offer?.hasEndDate));
       setEndsAtDate(offer?.endsAtDate || "");
       setEndsAtTime(offer?.endsAtTime || "23:59:59");
@@ -133,7 +142,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
         }, { replace: true });
       }
     }
-    if (actionData?.success === "saved" || searchParams.get("saved") === "true") {
+    if (actionSuccess === "saved" || searchParams.get("saved") === "true") {
       shopify.toast.show("Mix & Match offer updated successfully!");
       if (searchParams.has("saved")) {
         setSearchParams((prev) => {
@@ -366,19 +375,29 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
             setConflictBanner(null);
           }
 
-          setEligibleCollections(
-            validSelected.map((c) => ({
-              id: c.id,
-              title: c.title,
-              handle: c.handle || "",
-            }))
-          );
+          const mapPickedCollection = (c) => ({
+            id: c.id,
+            title: c.title,
+            handle: c.handle || "",
+            image:
+              c.image?.originalSrc ||
+              c.image?.url ||
+              c.image?.src ||
+              (typeof c.image === "string" ? c.image : ""),
+          });
+
+          setEligibleCollections(validSelected.map(mapPickedCollection));
         } else {
           setEligibleCollections(
             selected.map((c) => ({
               id: c.id,
               title: c.title,
               handle: c.handle || "",
+              image:
+                c.image?.originalSrc ||
+                c.image?.url ||
+                c.image?.src ||
+                (typeof c.image === "string" ? c.image : ""),
             }))
           );
         }

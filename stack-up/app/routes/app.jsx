@@ -1,7 +1,8 @@
 import { useEffect } from "react";
-import { Outlet, useLoaderData, useRouteError, useLocation, useFetcher } from "react-router";
+import { Outlet, useLoaderData, useRouteError, useLocation, useFetcher, useNavigation } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
+import { useAppBridge } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 import { getOrInitShopBilling, syncActiveSubscription, buildBillingDisplay } from "../utils/billing.server";
 
@@ -12,10 +13,12 @@ export const loader = async ({ request }) => {
   let billingDisplay = null;
   try {
     billing = await getOrInitShopBilling(session.shop);
-    if (billing && (billing.status === "ACTIVE" || billing.status === "PENDING_APPROVAL")) {
+    if (billing?.status === "PENDING_APPROVAL") {
       billing = (await syncActiveSubscription(admin, session.shop)) || billing;
     }
-    billingDisplay = await buildBillingDisplay(admin, billing);
+    if (billing?.billingPaused) {
+      billingDisplay = await buildBillingDisplay(admin, billing);
+    }
   } catch (err) {
     console.warn("[App] Billing status check warning:", err?.message || err);
   }
@@ -32,6 +35,16 @@ export default function App() {
   const { apiKey, billing, billingDisplay } = useLoaderData();
   const location = useLocation();
   const fetcher = useFetcher();
+  const navigation = useNavigation();
+  const shopify = useAppBridge();
+
+  useEffect(() => {
+    try {
+      shopify.loading(navigation.state !== "idle");
+    } catch {
+      // ignore outside embedded bridge
+    }
+  }, [navigation.state, shopify]);
 
   const isOnPricingPage = location.pathname.startsWith("/app/pricing");
   const showUpgradePopup = Boolean(billing?.billingPaused) && !isOnPricingPage;

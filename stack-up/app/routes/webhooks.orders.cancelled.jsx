@@ -3,8 +3,8 @@ import { reverseCancelledOrderAnalytics } from "../utils/orders.server";
 import { reverseBillingRevenue } from "../utils/billing.server";
 
 /**
- * Reverses Analytics (OrderUsage + Offer totals) and subtracts current-cycle
- * billing revenue when an attributed order is cancelled.
+ * Cancels unpaid (PENDING_COD) orders in Billing and Analytics.
+ * Once an order is PAID, it stays locked in and is not reversed.
  */
 export const action = async ({ request }) => {
   let payload, shop;
@@ -24,8 +24,6 @@ export const action = async ({ request }) => {
   const orderIdStr = String(payload.id);
 
   try {
-    await reverseCancelledOrderAnalytics(shop, orderIdStr);
-
     let admin = null;
     try {
       const ctx = await unauthenticated.admin(shop);
@@ -34,12 +32,16 @@ export const action = async ({ request }) => {
       console.warn("[Webhook: orders/cancelled] Could not load admin client:", adminErr?.message || adminErr);
     }
 
-    await reverseBillingRevenue(admin, shop, {
+    const { applied } = await reverseBillingRevenue(admin, shop, {
       orderId: orderIdStr,
-      isFullCancel: true,
     });
+
+    if (applied) {
+      await reverseCancelledOrderAnalytics(shop, orderIdStr);
+    }
   } catch (err) {
     console.error("[Webhook: orders/cancelled] Error:", err);
+    return new Response("Internal error", { status: 500 });
   }
 
   return new Response(null, { status: 200 });

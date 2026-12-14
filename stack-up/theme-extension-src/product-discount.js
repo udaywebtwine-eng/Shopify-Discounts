@@ -53,7 +53,7 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
       discountValue: Number(raw.discountValue ?? raw.dv ?? raw.percentage ?? 0),
       maxCap: Number(raw.maxCap ?? raw.mc ?? 0) || 0,
       applyTo: String(raw.applyTo || raw.apTo || 'ALL').toUpperCase(),
-      products: raw.products || [],
+      products: raw.products || raw.pids || [],
       collectionProductIds: raw.collectionProductIds || [],
       collectionHandles: raw.collectionHandles || [],
       excludedProductIds: raw.excludedProductIds || raw.ex || [],
@@ -449,7 +449,11 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
   }
 
   function isExcludedContainer(el) {
-    if (el.closest('predictive-search, .predictive-search, search-modal, [id*="search-modal"], [role="dialog"]')) {
+    if (
+      el.closest(
+        'predictive-search, predictive-search-component, .predictive-search, search-modal, [id*="search-modal"], [id*="predictive-search"], [role="dialog"], dialog'
+      )
+    ) {
       return Boolean(el.closest('[hidden], template'));
     }
     return Boolean(
@@ -917,6 +921,7 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
   }
 
   function init() {
+    const pageCtx = safeParseJson('stackup-pd-page-context') || {};
     const rawShopOffers = safeParseJson('stackup-product-discount-config');
     const shopList = Array.isArray(rawShopOffers)
       ? rawShopOffers
@@ -925,10 +930,11 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
         : [];
 
     const rawProdOffer = safeParseJson('stackup-pd-product-offer');
-    const prodList = rawProdOffer
+    const prodList = rawProdOffer && pageCtx?.productId
       ? (Array.isArray(rawProdOffer) ? rawProdOffer : [rawProdOffer]).map((item) => ({
         ...item,
-        apTo: 'ALL',
+        apTo: 'PRODUCTS',
+        products: [String(pageCtx.productId)],
       }))
       : [];
 
@@ -951,7 +957,6 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
     if (combined.length === 0 && !hasCatalogOffers) return;
 
     const settings = safeParseJson('stackup-product-discount-widget-settings') || {};
-    const pageCtx = safeParseJson('stackup-pd-page-context') || {};
 
     injectScopedStyles();
 
@@ -984,8 +989,23 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
     }
 
     // Render discounted prices + sale pills on Collection / Search / Related product cards
-    const runCards = () => {
-      renderProductCardBadges(combined, settings, catalogMap, catalogById);
+    let isRunningCards = false;
+    let rerunCardsPending = false;
+    const runCards = async () => {
+      if (isRunningCards) {
+        rerunCardsPending = true;
+        return;
+      }
+      isRunningCards = true;
+      try {
+        await renderProductCardBadges(combined, settings, catalogMap, catalogById);
+      } finally {
+        isRunningCards = false;
+        if (rerunCardsPending) {
+          rerunCardsPending = false;
+          setTimeout(runCards, 50);
+        }
+      }
     };
     runCards();
     document.addEventListener('shopify:section:load', runCards);
@@ -996,16 +1016,36 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
       const obsTarget = document.body || document.documentElement;
       if (obsTarget) {
         const obs = new MutationObserver((mutations) => {
-          const hasRelevantChange = mutations.some(
-            (m) => m.addedNodes.length > 0 && !m.target?.closest?.('.stackup-pd-price-wrap')
-          );
+          const hasRelevantChange = mutations.some((m) => {
+            if (m.type === 'attributes') {
+              return Boolean(
+                m.target?.closest?.(
+                  'predictive-search, predictive-search-component, .predictive-search, search-modal, [id*="search-modal"], [id*="predictive-search"], [role="dialog"], dialog'
+                )
+              );
+            }
+            const hasDomChange = m.addedNodes.length > 0 || m.removedNodes.length > 0;
+            return hasDomChange && !m.target?.closest?.('.stackup-pd-price-wrap');
+          });
           if (!hasRelevantChange) return;
           if (cardTimer) clearTimeout(cardTimer);
-          cardTimer = setTimeout(runCards, 250);
+          cardTimer = setTimeout(runCards, 80);
         });
-        obs.observe(obsTarget, { childList: true, subtree: true });
+        obs.observe(obsTarget, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['hidden', 'open', 'aria-hidden'],
+        });
       }
     }
+
+    document.addEventListener('input', (e) => {
+      if (e.target && e.target.matches('input[type="search"], input[name="q"]')) {
+        setTimeout(runCards, 150);
+        setTimeout(runCards, 450);
+      }
+    });
   }
 
   if (document.readyState === 'loading') {

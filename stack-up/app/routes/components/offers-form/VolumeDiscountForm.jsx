@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   useActionData,
   useNavigation,
@@ -13,6 +13,7 @@ import {
   generateTimeOptions,
 } from "../../../utils/timezone";
 import VolumeWidgetPreview from "../Preview/VolumeWidgetPreview";
+import { formatMoney } from "../../../utils/currency";
 import ThemeBlockStatusBanner from "../ThemeBlockStatusBanner";
 import OfferScheduleSection from "../time-schedule/OfferScheduleSection";
 
@@ -91,9 +92,18 @@ export default function VolumeDiscountForm({
   const todayStr = useMemo(() => getShopTodayDate(shopTimezone), [shopTimezone]);
   const defaultStartTime = currentTime || "00:00:00";
 
+  const lastHandledActionRef = useRef(null);
+
   useEffect(() => {
     if (!isEdit) return;
-    if (actionData?.success === "deactivated" || searchParams.get("deactivated") === "true") {
+    const actionSuccess =
+      actionData && lastHandledActionRef.current !== actionData
+        ? actionData.success
+        : null;
+    if (actionData) {
+      lastHandledActionRef.current = actionData;
+    }
+    if (actionSuccess === "deactivated" || searchParams.get("deactivated") === "true") {
       shopify.toast.show("Offer deactivated successfully!");
       shopify.modal.hide("deactivate-offer-modal");
       const modal = document.getElementById("deactivate-offer-modal");
@@ -108,7 +118,7 @@ export default function VolumeDiscountForm({
         }, { replace: true });
       }
     }
-    if (actionData?.success === "activated" || searchParams.get("activated") === "true") {
+    if (actionSuccess === "activated" || searchParams.get("activated") === "true") {
       setHasEndDate(Boolean(offer?.hasEndDate));
       setEndsAtDate(offer?.endsAtDate || "");
       setEndsAtTime(offer?.endsAtTime || "23:59:59");
@@ -121,7 +131,7 @@ export default function VolumeDiscountForm({
         }, { replace: true });
       }
     }
-    if (actionData?.success === "saved" || searchParams.get("saved") === "true") {
+    if (actionSuccess === "saved" || searchParams.get("saved") === "true") {
       shopify.toast.show("Volume offer updated successfully!");
       if (searchParams.has("saved")) {
         setSearchParams((prev) => {
@@ -780,7 +790,7 @@ export default function VolumeDiscountForm({
                                 <s-text weight="semibold">{p.title}</s-text>
                                 {p.price && (
                                   <s-text tone="subdued" size="small">
-                                    {p.price}
+                                    {formatMoney(p.price, shopCurrency)}
                                   </s-text>
                                 )}
                               </s-stack>

@@ -10,6 +10,7 @@ import {
 import { getProductDiscountConflictBanner } from "../../../utils/productDiscountConstants";
 import OfferScheduleSection from "../time-schedule/OfferScheduleSection";
 import ProductDiscountWidgetPreview from "../Preview/ProductDiscountWidgetPreview";
+import { formatMoney } from "../../../utils/currency";
 
 function SelectedResourceList({
   items,
@@ -18,6 +19,7 @@ function SelectedResourceList({
   buttonVariant = "primary",
   emptyText,
   showPrice = false,
+  shopCurrency = "USD",
   onBrowse,
   onRemove,
 }) {
@@ -48,7 +50,7 @@ function SelectedResourceList({
                     <s-stack gap="extra-tight">
                       <s-text weight="semibold">{item.title}</s-text>
                       {showPrice && item.price && (
-                        <s-text tone="subdued" size="small">{item.price}</s-text>
+                        <s-text tone="subdued" size="small">{formatMoney(item.price, shopCurrency)}</s-text>
                       )}
                     </s-stack>
                   </s-stack>
@@ -322,7 +324,7 @@ export default function ProductDiscountForm({
           title: p.title,
           handle: p.handle,
           image: p.images?.[0]?.originalSrc || "",
-          price: p.variants?.[0]?.price ? `${shopCurrency} ${p.variants[0].price}` : "",
+          price: p.variants?.[0]?.price ? String(p.variants[0].price) : "",
         }));
         if (target === "exclude") setExcludedProducts(mapped);
         else setSelectedProducts(mapped);
@@ -656,6 +658,7 @@ export default function ProductDiscountForm({
                   buttonLabel="Browse Products"
                   emptyText='No products selected yet. Click "Browse Products" to pick items.'
                   showPrice
+                  shopCurrency={shopCurrency}
                   onBrowse={() => handlePickProducts("include")}
                   onRemove={(id) =>
                     setSelectedProducts((prev) => prev.filter((x) => x.id !== id))
@@ -682,6 +685,7 @@ export default function ProductDiscountForm({
                 buttonLabel="Select Exclusions"
                 buttonVariant="secondary"
                 showPrice
+                shopCurrency={shopCurrency}
                 onBrowse={() => handlePickProducts("exclude")}
                 onRemove={(id) =>
                   setExcludedProducts((prev) => prev.filter((x) => x.id !== id))

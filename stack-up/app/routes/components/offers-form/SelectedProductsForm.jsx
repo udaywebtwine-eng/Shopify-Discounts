@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   useActionData,
   useNavigation,
@@ -7,6 +7,7 @@ import {
   useSearchParams,
 } from "react-router";
 import { useAppBridge, SaveBar } from "@shopify/app-bridge-react";
+import { formatMoney } from "../../../utils/currency";
 import {
   getShopTodayDate,
   formatTime12h,
@@ -125,9 +126,7 @@ function CreateSelectedProductsOffer({
               p.image?.src ||
               "";
             const rawPrice = p.variants?.[0]?.price ?? p.price ?? "";
-            const price = rawPrice
-              ? (String(rawPrice).startsWith("$") ? String(rawPrice) : `$${rawPrice}`)
-              : "";
+            const price = rawPrice ? String(rawPrice) : "";
             const existing = targetProducts.find((item) => item.id === p.id);
             return {
               id: p.id,
@@ -174,9 +173,7 @@ function CreateSelectedProductsOffer({
               p.image?.src ||
               "";
             const rawPrice = p.variants?.[0]?.price ?? p.price ?? "";
-            const price = rawPrice
-              ? (String(rawPrice).startsWith("$") ? String(rawPrice) : `$${rawPrice}`)
-              : "";
+            const price = rawPrice ? String(rawPrice) : "";
             const existing = offeredProducts.find((item) => item.id === p.id);
             return {
               id: p.id,
@@ -519,7 +516,7 @@ function CreateSelectedProductsOffer({
                                 <s-text weight="semibold">{p.title}</s-text>
                                 {p.price && (
                                   <s-text tone="subdued" size="small">
-                                    {p.price}
+                                    {formatMoney(p.price, shopCurrency)}
                                   </s-text>
                                 )}
                               </s-stack>
@@ -601,7 +598,7 @@ function CreateSelectedProductsOffer({
                                 <s-text weight="semibold">{p.title}</s-text>
                                 {p.price && (
                                   <s-text tone="subdued" size="small">
-                                    {p.price}
+                                    {formatMoney(p.price, shopCurrency)}
                                   </s-text>
                                 )}
                               </s-stack>
@@ -794,10 +791,18 @@ function EditSelectedProductOffer(props) {
     const submit = useSubmit();
     const [searchParams, setSearchParams] = useSearchParams();
     const shopify = useAppBridge();
+    const lastHandledActionRef = useRef(null);
 
     // Handle toast notifications & modal hides based on actionData or query params
     useEffect(() => {
-        if (actionData?.success === "deactivated" || searchParams.get("deactivated") === "true") {
+        const actionSuccess =
+            actionData && lastHandledActionRef.current !== actionData
+                ? actionData.success
+                : null;
+        if (actionData) {
+            lastHandledActionRef.current = actionData;
+        }
+        if (actionSuccess === "deactivated" || searchParams.get("deactivated") === "true") {
             shopify.toast.show("Offer deactivated successfully!");
             shopify.modal.hide("deactivate-offer-modal");
             const modal = document.getElementById("deactivate-offer-modal");
@@ -812,7 +817,7 @@ function EditSelectedProductOffer(props) {
                 }, { replace: true });
             }
         }
-        if (actionData?.success === "activated" || searchParams.get("activated") === "true") {
+        if (actionSuccess === "activated" || searchParams.get("activated") === "true") {
             setHasEndDate(Boolean(data.hasEndDate));
             setEndsAtDate(data.endsAtDate || data.endsAt || "");
             setEndsAtTime(data.endsAtTime || "23:59:59");
@@ -825,7 +830,7 @@ function EditSelectedProductOffer(props) {
                 }, { replace: true });
             }
         }
-        if (actionData?.success === "saved") {
+        if (actionSuccess === "saved") {
             shopify.saveBar?.hide("edit-selected-offer-save-bar");
             shopify.toast.show("Offer updated successfully!");
         }
@@ -1015,9 +1020,7 @@ function EditSelectedProductOffer(props) {
                             p.image?.src ||
                             "";
                         const rawPrice = p.variants?.[0]?.price ?? p.price ?? "";
-                        const price = rawPrice
-                            ? (String(rawPrice).startsWith("$") ? String(rawPrice) : `$${rawPrice}`)
-                            : "";
+                        const price = rawPrice ? String(rawPrice) : "";
                         const existing = targetProducts.find((item) => item.id === p.id);
                         return {
                             id: p.id,
@@ -1064,9 +1067,7 @@ function EditSelectedProductOffer(props) {
                             p.image?.src ||
                             "";
                         const rawPrice = p.variants?.[0]?.price ?? p.price ?? "";
-                        const price = rawPrice
-                            ? (String(rawPrice).startsWith("$") ? String(rawPrice) : `$${rawPrice}`)
-                            : "";
+                        const price = rawPrice ? String(rawPrice) : "";
                         const existing = offeredProducts.find((item) => item.id === p.id);
                         return {
                             id: p.id,
@@ -1508,7 +1509,7 @@ function EditSelectedProductOffer(props) {
                                                                 <s-text weight="semibold">{p.title}</s-text>
                                                                 {p.price && (
                                                                     <s-text tone="subdued" size="small">
-                                                                        {p.price}
+                                                                        {formatMoney(p.price, data.shopCurrency)}
                                                                     </s-text>
                                                                 )}
                                                             </s-stack>
@@ -1590,7 +1591,7 @@ function EditSelectedProductOffer(props) {
                                                                 <s-text weight="semibold">{p.title}</s-text>
                                                                 {p.price && (
                                                                     <s-text tone="subdued" size="small">
-                                                                        {p.price}
+                                                                        {formatMoney(p.price, data.shopCurrency)}
                                                                     </s-text>
                                                                 )}
                                                             </s-stack>
