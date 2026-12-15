@@ -175,7 +175,7 @@ data-get-qty="{{ get_qty }}"
 data-discount-type="{{ discount_type }}"
 data-discount-val="{{ discount_val }}"
 data-reward-handle="{{ reward_handle | escape }}"
-data-reward-currency-converted="{% if is_self_bogo or reward_prod_obj != blank %}true{% else %}false{% endif %}"
+data-reward-currency-converted="{% if is_different_reward == false or reward_prod_obj != blank %}true{% else %}false{% endif %}"
 >
 {% if show_widget_title %}
 <div class="stackup-bogo-header">
