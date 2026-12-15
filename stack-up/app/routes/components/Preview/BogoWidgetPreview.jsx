@@ -499,7 +499,7 @@ export default function BogoWidgetPreview({
             </s-box>
           ) : (
             <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 500 }}>
-              {buyProducts.length === 0 ? "✨ Showing sample preview" : "✨ Live widget preview"}
+              {buyProducts.length === 0 ? "Showing sample preview" : "Live widget preview"}
             </span>
           )}
 

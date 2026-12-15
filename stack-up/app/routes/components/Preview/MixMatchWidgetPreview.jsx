@@ -744,7 +744,7 @@ export default function MixMatchWidgetPreview({
             </s-box>
           ) : (
             <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 500 }}>
-              {activeTargetList.length === 0 ? "✨ Sample Preview" : "✨ Live widget preview"}
+              {activeTargetList.length === 0 ? "Sample Preview" : "Live widget preview"}
             </span>
           )}
 

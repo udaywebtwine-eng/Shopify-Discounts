@@ -182,7 +182,6 @@ export default function SelectedWidgetPreview({
               gap: "5px",
             }}
           >
-            <span style={{ fontSize: "11px" }}>✨</span>
             <span>{resolvedHeading}</span>
           </div>
         )}
@@ -203,7 +202,6 @@ export default function SelectedWidgetPreview({
               whiteSpace: "nowrap",
             }}
           >
-            <span>⚡</span>
             <span>{badgeLabel}</span>
           </span>
         )}
@@ -409,7 +407,6 @@ export default function SelectedWidgetPreview({
                 whiteSpace: "nowrap",
               }}
             >
-              <span>⚡</span>
               <span>Save {formatMoney(totalSavings, shopCurrency)}</span>
             </span>
           )}
@@ -514,7 +511,7 @@ export default function SelectedWidgetPreview({
             </s-box>
           ) : (
             <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 500 }}>
-              {targetProducts.length === 0 ? "✨ Showing sample preview" : "✨ Live widget preview"}
+              {targetProducts.length === 0 ? "Showing sample preview" : "Live widget preview"}
             </span>
           )}
 

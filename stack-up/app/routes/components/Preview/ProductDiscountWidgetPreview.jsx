@@ -287,7 +287,7 @@ export default function ProductDiscountWidgetPreview({
             </s-box>
           ) : (
             <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 500 }}>
-              {activeProduct || activeCollection ? "✨ Live widget preview" : "✨ Showing sample preview"}
+              {activeProduct || activeCollection ? "Live widget preview" : "Showing sample preview"}
             </span>
           )}
 

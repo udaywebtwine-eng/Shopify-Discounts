@@ -1042,7 +1042,7 @@ export default function CartGoalWidgetPreview({
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
           <s-stack direction="inline" alignItems="center" justifyContent="space-between">
             <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 500 }}>
-              ✨ Live widget preview (/cart)
+              Live widget preview (/cart)
             </span>
             {viewOnStoreUrl ? (
               <s-button href={viewOnStoreUrl} target="_blank" icon="view">

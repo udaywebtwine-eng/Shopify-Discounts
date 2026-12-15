@@ -165,13 +165,11 @@ Showing sample add-ons for visual configuration.</span
 <div class="stackup-addons-header">
 {% if show_title %}
 <div class="stackup-addons-title-wrap">
-<span class="stackup-sparkle-icon">✨</span>
 <h3 class="stackup-addons-title">{{ heading_text }}</h3>
 </div>
 {% endif %}
 {% if show_badge and discount_pct > 0 %}
 <div class="stackup-addons-badge">
-<span class="stackup-savings-bolt">⚡</span>
 <span>{{ badge_label }}</span>
 </div>
 {% endif %}
@@ -469,7 +467,6 @@ class="stackup-addons-savings-pill"
 style="display: none;"
 {% endif %}
 >
-<span class="stackup-savings-bolt">⚡</span>
 <span class="stackup-addons-savings-text"
 >Save {{ initial_savings | money }} ({{ discount_pct }}% OFF)</span
 >

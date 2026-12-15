@@ -472,7 +472,7 @@ export default function VolumeWidgetPreview({
             </s-box>
           ) : (
             <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 500 }}>
-              {products.length === 0 ? "✨ Sample Preview" : "✨ Live widget preview"}
+              {products.length === 0 ? "Sample Preview" : "Live widget preview"}
             </span>
           )}
 

@@ -172,7 +172,7 @@ export default function WidgetPreview({
             </s-box>
           ) : (
             <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 500 }}>
-              {activeMain.isSample ? "✨ Showing sample preview" : "✨ Live widget preview"}
+              {activeMain.isSample ? "Showing sample preview" : "Live widget preview"}
             </span>
           )}
 
@@ -220,7 +220,6 @@ export default function WidgetPreview({
                 paddingBottom: "1px",
               }}
             >
-              <span style={{ fontSize: "11px" }}>✨</span>
               <span>{content.heading}</span>
             </div>
           )}
@@ -537,7 +536,6 @@ export default function WidgetPreview({
                     whiteSpace: "nowrap",
                   }}
                 >
-                  <span>⚡</span>
                   <span>
                     Save {formatMoney(savings, shopCurrency)} ({discountVal}% OFF)
                   </span>
