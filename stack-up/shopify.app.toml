@@ -1,16 +1,16 @@
 # Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
 
 client_id = "380f85696f0880b3c3cac458c82aefe6"
-application_url = "https://dale-latitude-fwd-demo.trycloudflare.com"
+application_url = "https://example.com"
 embedded = true
-name = "StackUp"
+name = "StackUp Dev"
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
 scopes = "read_products,write_products,read_discounts,write_discounts,read_orders,read_themes,write_app_proxy"
 
 [app_proxy]
-url = "https://dale-latitude-fwd-demo.trycloudflare.com/apps/stackup"
+url = "https://example.com/apps/stackup"
 subpath = "stackup"
 prefix = "apps"
 
@@ -78,7 +78,10 @@ uri = "/webhooks/shop/redact"
 compliance_topics = ["shop/redact"]
 
 [auth]
-redirect_urls = ["https://dale-latitude-fwd-demo.trycloudflare.com/api/auth"]
+redirect_urls = ["https://example.com/api/auth"]
 
 [build]
 automatically_update_urls_on_dev = true
+
+[network_access]
+allowed_sources = []

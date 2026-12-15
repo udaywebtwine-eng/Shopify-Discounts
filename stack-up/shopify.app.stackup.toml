@@ -1,0 +1,87 @@
+# Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
+
+client_id = "bd77de33eea9546fba557ba7ce048cfb"
+application_url = "https://stackup-app.onrender.com"
+embedded = true
+name = "StackUp"
+
+[access_scopes]
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
+scopes = "read_products,write_products,read_discounts,write_discounts,read_orders,read_themes,write_app_proxy"
+
+[app_proxy]
+url = "https://stackup-app.onrender.com/apps/stackup"
+subpath = "stackup"
+prefix = "apps"
+
+[discount.metafields.app.function_configuration]
+type = "json"
+name = "Function Configuration"
+description = "Stores configuration (mode, percentage, product IDs) for the discount function"
+
+[discount.metafields.app.function_configuration.access]
+admin = "merchant_read_write"
+
+[webhooks]
+api_version = "2026-07"
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/app/uninstalled"
+topics = ["app/uninstalled"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/app/scopes_update"
+topics = ["app/scopes_update"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/orders/create"
+topics = ["orders/create"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/orders/paid"
+topics = ["orders/paid"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/orders/cancelled"
+topics = ["orders/cancelled"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/app_subscriptions/update"
+topics = ["app_subscriptions/update"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/collections/update"
+topics = ["collections/update"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/collections/delete"
+topics = ["collections/delete"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/products/update"
+topics = ["products/update"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/products/delete"
+topics = ["products/delete"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/customers/data_request"
+compliance_topics = ["customers/data_request"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/customers/redact"
+compliance_topics = ["customers/redact"]
+
+[[webhooks.subscriptions]]
+uri = "/webhooks/shop/redact"
+compliance_topics = ["shop/redact"]
+
+[auth]
+redirect_urls = ["https://stackup-app.onrender.com/api/auth"]
+
+[build]
+automatically_update_urls_on_dev = false
+
+[network_access]
+allowed_sources = []
