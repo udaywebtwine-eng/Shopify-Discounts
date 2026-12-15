@@ -181,6 +181,45 @@ export const loader = async ({ request, params }) => {
     );
   }
 
+  let hydratedCollections = Array.isArray(cfg.eligibleCollections) ? cfg.eligibleCollections : [];
+  const missingImageIds = hydratedCollections
+    .filter((c) => c && c.id && !c.image)
+    .map((c) => (String(c.id).startsWith("gid://") ? c.id : `gid://shopify/Collection/${c.id}`));
+
+  if (missingImageIds.length > 0) {
+    try {
+      const colRes = await admin.graphql(
+        `#graphql
+        query HydrateMixMatchCollectionImages($ids: [ID!]!) {
+          nodes(ids: $ids) {
+            ... on Collection {
+              id
+              image {
+                url
+              }
+            }
+          }
+        }`,
+        { variables: { ids: missingImageIds } }
+      );
+      const colJson = await colRes.json();
+      const imageMap = new Map();
+      (colJson?.data?.nodes || []).forEach((n) => {
+        if (n?.id && n?.image?.url) {
+          imageMap.set(n.id, n.image.url);
+          imageMap.set(String(n.id).split("/").pop(), n.image.url);
+        }
+      });
+      hydratedCollections = hydratedCollections.map((c) => {
+        if (!c || c.image) return c;
+        const foundUrl = imageMap.get(c.id) || imageMap.get(String(c.id).split("/").pop()) || "";
+        return foundUrl ? { ...c, image: foundUrl } : c;
+      });
+    } catch (imgErr) {
+      console.warn("[MixMatchEdit:Loader] Collection image hydration warning:", imgErr);
+    }
+  }
+
   return {
     offer: {
       id: offer.id,
@@ -196,7 +235,7 @@ export const loader = async ({ request, params }) => {
       allowDuplicates: cfg.allowDuplicates !== false,
       maxQuantityPerProduct: cfg.maxQuantityPerProduct || "",
       eligibleProducts: cfg.eligibleProducts || [],
-      eligibleCollections: cfg.eligibleCollections || [],
+      eligibleCollections: hydratedCollections,
       targetProducts,
       tiers: normalizeMixMatchTiers(cfg.tiers || []),
       status: offer.status,

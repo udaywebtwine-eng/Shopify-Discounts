@@ -7,7 +7,8 @@ import { authenticate } from "../shopify.server";
  * there are no customer records to delete, so we return HTTP 200 OK.
  */
 export const action = async ({ request }) => {
-  await authenticate.webhook(request);
+  const { shop } = await authenticate.webhook(request);
+  console.log(`[Webhook] Received CUSTOMERS.REDACT for ${shop}`);
 
   return new Response(null, { status: 200 });
 };

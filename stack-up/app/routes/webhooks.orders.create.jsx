@@ -1,11 +1,19 @@
-import { authenticate } from "../shopify.server";
+import { authenticate, unauthenticated } from "../shopify.server";
 import db from "../db.server";
-import { getOfferProductIds, safeSaveOrderUsage, cleanupMismatchedOrders } from "../utils/orders.server";
+import {
+  getOfferProductIds,
+  safeSaveOrderUsage,
+  cleanupMismatchedOrders,
+  computeAttributedNetForOffer,
+  computeAttributedNetForOrder,
+} from "../utils/orders.server";
+import { recordOrderForBilling } from "../utils/billing.server";
 
 export const action = async ({ request }) => {
   let payload, shop;
   try {
     const auth = await authenticate.webhook(request);
+    console.log(`[Webhook] Received ORDERS_CREATE for ${auth.shop}`);
     payload = auth.payload;
     shop = auth.shop;
   } catch (authErr) {
@@ -57,7 +65,7 @@ export const action = async ({ request }) => {
     });
   } catch (err) {
     console.error("-------------------> [Webhook: orders/create] DB query error:", err);
-    return new Response();
+    return new Response("Internal error", { status: 500 });
   }
 
   if (allOffers.length === 0) {
@@ -69,11 +77,17 @@ export const action = async ({ request }) => {
   const hasMasterPaired = appliedTitles.some((t) => (t.includes("stackup") || t.includes("stack-up")) && t.includes("paired"));
   const hasMasterVolume = appliedTitles.some((t) => ((t.includes("stackup") || t.includes("stack-up")) && (t.includes("volume") || t.includes("quantity"))) || t.includes("volume discount") || t.includes("buy more") || t.includes("quantity break"));
   const hasMasterBogo = appliedTitles.some((t) => (t.includes("stackup") || t.includes("stack-up")) && (t.includes("bogo") || t.includes("buy x") || t.includes("buy 1")));
+  const hasStackupOrderMarker =
+    (Array.isArray(payload.note_attributes) &&
+      payload.note_attributes.some((a) => String(a?.name || a?.key || "") === "_stackup_embed_active")) ||
+    orderLines.some((item) =>
+      Array.isArray(item.properties) &&
+      item.properties.some((p) => String(p?.name || p?.key || "") === "_stackup_bundle")
+    );
   const hasMasterCartGoal = appliedTitles.some((t) =>
-    (t.includes("stackup") || t.includes("stack-up")) && (t.includes("cart goal") || t.includes("cart_goal")) ||
+    ((t.includes("stackup") || t.includes("stack-up")) && (t.includes("cart goal") || t.includes("cart_goal"))) ||
     t.includes("cart goal") ||
-    t.includes("free gift") ||
-    t.includes("free shipping")
+    (hasStackupOrderMarker && (t.includes("free gift") || t.includes("free shipping")))
   );
   const hasMasterMixMatch = appliedTitles.some((t) =>
     ((t.includes("stackup") || t.includes("stack-up")) && (t.includes("mix") || t.includes("box"))) ||
@@ -238,6 +252,8 @@ export const action = async ({ request }) => {
         offerAllocatedDiscount += lineDiscount;
 
         purchasedItems.push({
+          lineItemId: item.id ? String(item.id) : "",
+          variantId: item.variant_id ? String(item.variant_id) : "",
           productId: gid,
           title: item.title || "Product",
           quantity: itemQty,
@@ -312,6 +328,8 @@ export const action = async ({ request }) => {
           offerAllocatedDiscount += attributedDiscount;
 
           purchasedItems.push({
+            lineItemId: item.id ? String(item.id) : "",
+            variantId: item.variant_id ? String(item.variant_id) : "",
             productId: gid,
             title: item.title || "Product",
             quantity: itemQty,
@@ -346,9 +364,19 @@ export const action = async ({ request }) => {
     return new Response();
   }
 
-  const totalPrice = parseFloat(payload.total_price) || 0;
+  const totalPriceRaw = parseFloat(payload.total_price) || 0;
   const totalDiscounts = parseFloat(payload.total_discounts) || 0;
-  const currency = payload.currency || "USD";
+  const currency =
+    payload.subtotal_price_set?.shop_money?.currency_code ||
+    payload.total_price_set?.shop_money?.currency_code ||
+    payload.currency ||
+    "USD";
+  const netSubtotal =
+    parseFloat(payload.current_subtotal_price_set?.shop_money?.amount) ||
+    parseFloat(payload.subtotal_price_set?.shop_money?.amount) ||
+    parseFloat(payload.current_subtotal_price) ||
+    parseFloat(payload.subtotal_price) ||
+    Math.max(0, totalPriceRaw - (parseFloat(payload.total_tax) || 0));
 
   try {
     for (const matched of matchedOffers) {
@@ -357,11 +385,17 @@ export const action = async ({ request }) => {
         finalDiscount = matchedOffers.length === 1 ? totalDiscounts : (totalDiscounts / matchedOffers.length);
       }
 
+      const offerNetTotal = computeAttributedNetForOffer(
+        matched.offer.type,
+        matched.purchasedItems,
+        netSubtotal
+      );
+
       await safeSaveOrderUsage({
         shop,
         orderId: orderIdStr,
         orderName: payload.name || `#${payload.order_number || payload.id}`,
-        totalPrice,
+        totalPrice: offerNetTotal,
         discountAmount: finalDiscount,
         currency,
         purchasedProducts: matched.purchasedItems,
@@ -373,8 +407,28 @@ export const action = async ({ request }) => {
     // Audit to guarantee numbers match perfectly
     await cleanupMismatchedOrders(shop);
 
+    // Record billing revenue using matched StackUp items only (Paid immediately; COD as PENDING_COD)
+    const billingNetAmount = computeAttributedNetForOrder(matchedOffers, netSubtotal);
+    const finStatus = String(payload.financial_status || "").toLowerCase();
+    const isPaid = finStatus === "paid";
+
+    let admin = null;
+    try {
+      const ctx = await unauthenticated.admin(shop);
+      admin = ctx?.admin || null;
+    } catch (adminErr) {
+      console.warn("[Webhook: orders/create] Could not load admin client for billing:", adminErr?.message || adminErr);
+    }
+
+    await recordOrderForBilling(admin, shop, {
+      orderId: orderIdStr,
+      netShopAmount: billingNetAmount,
+      shopCurrency: currency,
+      isPaid,
+    });
   } catch (dbErr) {
     console.error("-------------------> [Webhook: orders/create] Failed to record order in DB:", dbErr);
+    return new Response("Internal error", { status: 500 });
   }
 
   return new Response();

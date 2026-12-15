@@ -35,22 +35,33 @@ function getShopVariants(shop) {
 }
 
 /**
- * Deletes every database record belonging to a shop across all 4 tables
- * (`OrderUsage`, `OfferAnalyticsDaily`, `Offer`, `Session`) in one transaction.
- * Matches both bare and `.myshopify.com` shop domain variants.
+ * On `app/uninstalled`, deletes operational store data (`OrderUsage`,
+ * `OfferAnalyticsDaily`, `Offer`, `Session`) and clears active subscription
+ * references on `ShopBilling` while retaining the 30-day cycle ledger until
+ * `shop/redact` (48h) so quick reinstalls cannot bypass revenue thresholds.
  */
-export async function deleteAllShopData(shop) {
+export async function deleteAppDataOnUninstall(shop) {
   const shopNames = getShopVariants(shop);
   if (shopNames.length === 0) {
     return { deleted: false };
   }
 
   const where = { shop: { in: shopNames } };
-  const [orderUsages, analytics, offers, sessions] = await db.$transaction([
+  const [orderUsages, analytics, offers, sessions, billingUpdate] = await db.$transaction([
     db.orderUsage.deleteMany({ where }),
     db.offerAnalyticsDaily.deleteMany({ where }),
     db.offer.deleteMany({ where }),
     db.session.deleteMany({ where }),
+    db.shopBilling.updateMany({
+      where,
+      data: {
+        installed: false,
+        subscriptionId: null,
+        usageLineItemId: null,
+        status: "UNINSTALLED",
+        lastUninstalledAt: new Date(),
+      },
+    }),
   ]);
 
   return {
@@ -60,8 +71,64 @@ export async function deleteAllShopData(shop) {
       analytics: analytics.count,
       offers: offers.count,
       sessions: sessions.count,
+      billingMarkedUninstalled: billingUpdate.count,
     },
   };
+}
+
+/**
+ * Deletes every database record belonging to a shop across all tables
+ * (`shop/redact` compliance webhook). Aborts if the shop reinstalled
+ * more recently than the last uninstall to prevent wiping active stores.
+ */
+export async function deleteAllShopData(shop) {
+  const shopNames = getShopVariants(shop);
+  if (shopNames.length === 0) {
+    return { deleted: false };
+  }
+
+  const where = { shop: { in: shopNames } };
+
+  return db.$transaction(async (tx) => {
+    const billing = await tx.shopBilling.findFirst({
+      where,
+      select: { installed: true, lastInstalledAt: true, lastUninstalledAt: true },
+    });
+
+    if (
+      billing &&
+      billing.installed &&
+      billing.lastInstalledAt &&
+      billing.lastUninstalledAt &&
+      billing.lastInstalledAt > billing.lastUninstalledAt
+    ) {
+      return { deleted: false, skipped: true, reason: "Shop reinstalled after uninstall" };
+    }
+
+    const [usageCharges, billingOrders, shopBillings, orderUsages, analytics, offers, sessions] =
+      await Promise.all([
+        tx.billingUsageCharge.deleteMany({ where }),
+        tx.attributedBillingOrder.deleteMany({ where }),
+        tx.shopBilling.deleteMany({ where }),
+        tx.orderUsage.deleteMany({ where }),
+        tx.offerAnalyticsDaily.deleteMany({ where }),
+        tx.offer.deleteMany({ where }),
+        tx.session.deleteMany({ where }),
+      ]);
+
+    return {
+      deleted: true,
+      counts: {
+        usageCharges: usageCharges.count,
+        billingOrders: billingOrders.count,
+        shopBillings: shopBillings.count,
+        orderUsages: orderUsages.count,
+        analytics: analytics.count,
+        offers: offers.count,
+        sessions: sessions.count,
+      },
+    };
+  });
 }
 
 /**

@@ -1,15 +1,16 @@
 import { authenticate } from "../shopify.server";
-import { deleteAllShopData } from "../utils/shopCleanup.server";
+import { deleteAppDataOnUninstall } from "../utils/shopCleanup.server";
 
 export const action = async ({ request }) => {
   const { shop, topic } = await authenticate.webhook(request);
   console.log(`[Uninstall] Webhook received: topic=${topic}, shop=${shop}`);
 
-  // Remove all store data (OrderUsage, OfferAnalyticsDaily, Offer, Session) on uninstall
+  // Remove operational store data (OrderUsage, OfferAnalyticsDaily, Offer, Session)
+  // while preserving ShopBilling cycle state until shop/redact (48h)
   if (shop) {
     try {
       console.log(`[Uninstall] Starting data cleanup for ${shop}...`);
-      const result = await deleteAllShopData(shop);
+      const result = await deleteAppDataOnUninstall(shop);
       console.log(`[Uninstall] Cleanup completed for ${shop}:`, result);
     } catch (err) {
       console.error(`[Uninstall] Failed to clean up data for ${shop}:`, err);

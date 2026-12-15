@@ -302,9 +302,31 @@ export async function syncAllActiveProductDiscountOffersToShopMetafield(admin) {
           productShards.get(pid).push(shardEntry);
         }
 
-        // If this targeted offer wants a storewide ("ALL" pages) Announcement Bar,
-        // store a tiny bar-only entry (~120 bytes) in the shop metafield without any product IDs.
-        if (showAnnouncementBar && announcementPages === "ALL") {
+        // For Specific Products offers (<= 200 products), include compact pids in shopOffersPayload
+        // so predictive search popups and dynamic cards match ONLY the selected products on any page.
+        const numericPids = targetProductIds
+          .filter((pid) => !excludedSet.has(pid))
+          .map((pid) => String(pid).split("/").pop())
+          .filter(Boolean);
+
+        if (applyTo === "PRODUCTS" && numericPids.length > 0 && numericPids.length <= 200) {
+          const shopTargetedEntry = {
+            id: offer.numericId,
+            t: offer.title,
+            dt: discountType === "FIXED" ? "F" : "P",
+            dv: discountValue,
+            apTo: "PRODUCTS",
+            pids: numericPids,
+            ab: showAnnouncementBar,
+            ap: announcementPages,
+          };
+          if (startsAt) shopTargetedEntry.s = startsAt;
+          if (endsAt) shopTargetedEntry.e = endsAt;
+          if (startLocalDate) shopTargetedEntry.sd = startLocalDate;
+          if (endLocalDate) shopTargetedEntry.ed = endLocalDate;
+          if (announcementText) shopTargetedEntry.at = announcementText;
+          shopOffersPayload.push(shopTargetedEntry);
+        } else if (showAnnouncementBar && announcementPages === "ALL") {
           const barEntry = {
             id: offer.numericId,
             barOnly: true,

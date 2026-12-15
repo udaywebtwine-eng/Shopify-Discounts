@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import {
   useActionData,
   useNavigation,
@@ -174,10 +174,19 @@ export default function CartGoalForm({
   const startTimeOptions = useMemo(() => generateTimeOptions(false, startsAtTime), [startsAtTime]);
   const endTimeOptions = useMemo(() => generateTimeOptions(true, endsAtTime), [endsAtTime]);
 
+  const lastHandledActionRef = useRef(null);
+
   // Toast notifications & modal cleanup based on query params
   useEffect(() => {
     if (!isEdit) return;
-    if (actionData?.success === "deactivated" || searchParams.get("deactivated") === "true") {
+    const actionSuccess =
+      actionData && lastHandledActionRef.current !== actionData
+        ? actionData.success
+        : null;
+    if (actionData) {
+      lastHandledActionRef.current = actionData;
+    }
+    if (actionSuccess === "deactivated" || searchParams.get("deactivated") === "true") {
       shopify.toast.show("Offer deactivated successfully!");
       shopify.modal.hide("deactivate-offer-modal");
       const modal = document.getElementById("deactivate-offer-modal");
@@ -192,7 +201,7 @@ export default function CartGoalForm({
         }, { replace: true });
       }
     }
-    if (actionData?.success === "activated" || searchParams.get("activated") === "true") {
+    if (actionSuccess === "activated" || searchParams.get("activated") === "true") {
       setHasEndDate(Boolean(offer?.hasEndDate));
       setEndsAtDate(offer?.endsAtDate || "");
       setEndsAtTime(offer?.endsAtTime || "23:59:59");
@@ -205,7 +214,7 @@ export default function CartGoalForm({
         }, { replace: true });
       }
     }
-    if (actionData?.success === "saved" || searchParams.get("saved") === "true") {
+    if (actionSuccess === "saved" || searchParams.get("saved") === "true") {
       shopify.toast.show("Cart Goal offer updated successfully!");
       shopify.saveBar?.hide(isEdit ? "edit-cart-goal-save-bar" : "create-cart-goal-save-bar");
       if (searchParams.has("saved")) {

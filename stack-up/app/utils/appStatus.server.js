@@ -1,3 +1,5 @@
+import db from "../db.server.js";
+
 /**
  * Extracts raw text content from a GraphQL theme file response (nodes or edges).
  */
@@ -59,6 +61,7 @@ export async function syncAppStatusMetafield(admin) {
       query CheckThemeEmbedAndMetafield {
         shop {
           id
+          myshopifyDomain
           metafield(namespace: "stack_up", key: "stack_up_app_enabled") {
             value
           }
@@ -134,7 +137,20 @@ export async function syncAppStatusMetafield(admin) {
     }
 
     const isEnabledAnywhere = enabledMain || Boolean(firstEnabledDraftId);
-    const desiredValue = isEnabledAnywhere ? "true" : "false";
+    let isBillingPaused = false;
+    if (shop?.myshopifyDomain) {
+      try {
+        const bare = shop.myshopifyDomain.replace(/\.myshopify\.com$/i, "");
+        const billing = await db.shopBilling.findFirst({
+          where: { shop: { in: [shop.myshopifyDomain, bare, `${bare}.myshopify.com`] } },
+          select: { billingPaused: true },
+        });
+        isBillingPaused = Boolean(billing?.billingPaused);
+      } catch {
+        // Ignore if billing table not yet pushed
+      }
+    }
+    const desiredValue = isEnabledAnywhere && !isBillingPaused ? "true" : "false";
 
     // Admin UI status strictly targets the Live (MAIN) theme so setup progress
     // stays pending until the merchant enables App Embed on their live theme.
@@ -177,4 +193,53 @@ export async function syncAppStatusMetafield(admin) {
   }
 
   return { isAppEmbedEnabled, numericThemeId };
+}
+
+/**
+ * Explicitly sets the global shop metafield "stack_up.stack_up_app_enabled"
+ * (used when billing pauses or resumes the app without touching offer/product metafields).
+ */
+export async function forceAppStatusMetafield(admin, enabled) {
+  if (!admin) return false;
+  try {
+    const shopRes = await admin.graphql(`#graphql
+      query GetShopIdForBillingToggle {
+        shop {
+          id
+        }
+      }
+    `);
+    const shopJson = await shopRes.json();
+    const shopId = shopJson?.data?.shop?.id;
+    if (!shopId) return false;
+
+    await admin.graphql(
+      `#graphql
+      mutation ForceStackUpAppStatus($metafields: [MetafieldsSetInput!]!) {
+        metafieldsSet(metafields: $metafields) {
+          userErrors {
+            field
+            message
+          }
+        }
+      }`,
+      {
+        variables: {
+          metafields: [
+            {
+              ownerId: shopId,
+              namespace: "stack_up",
+              key: "stack_up_app_enabled",
+              type: "single_line_text_field",
+              value: enabled ? "true" : "false",
+            },
+          ],
+        },
+      }
+    );
+    return true;
+  } catch (err) {
+    console.warn("[StackUp] Could not force app status metafield:", err?.message || err);
+    return false;
+  }
 }

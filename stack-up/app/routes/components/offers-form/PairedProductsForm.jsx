@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useActionData, useNavigation, useSubmit, useSearchParams } from "react-router";
 import { useAppBridge, SaveBar } from "@shopify/app-bridge-react";
 import {
@@ -826,10 +826,18 @@ function PairedProductsEdit(data) {
     const submit = useSubmit();
     const [searchParams, setSearchParams] = useSearchParams();
     const shopify = useAppBridge();
+    const lastHandledActionRef = useRef(null);
 
     // Handle toast notifications & modal hides based on actionData or query params
     useEffect(() => {
-        if (actionData?.success === "deactivated" || searchParams.get("deactivated") === "true") {
+        const actionSuccess =
+            actionData && lastHandledActionRef.current !== actionData
+                ? actionData.success
+                : null;
+        if (actionData) {
+            lastHandledActionRef.current = actionData;
+        }
+        if (actionSuccess === "deactivated" || searchParams.get("deactivated") === "true") {
             shopify.toast.show("Offer deactivated successfully!");
             shopify.modal.hide("deactivate-offer-modal");
             const modal = document.getElementById("deactivate-offer-modal");
@@ -844,7 +852,7 @@ function PairedProductsEdit(data) {
                 }, { replace: true });
             }
         }
-        if (actionData?.success === "activated" || searchParams.get("activated") === "true") {
+        if (actionSuccess === "activated" || searchParams.get("activated") === "true") {
             setHasEndDate(Boolean(data.hasEndDate));
             setEndsAtDate(data.endsAtDate || data.endsAt || "");
             setEndsAtTime(data.endsAtTime || "23:59:59");
@@ -857,7 +865,7 @@ function PairedProductsEdit(data) {
                 }, { replace: true });
             }
         }
-        if (actionData?.success === "saved") {
+        if (actionSuccess === "saved") {
             shopify.saveBar?.hide("edit-paired-offer-save-bar");
             shopify.toast.show("Offer updated successfully!");
         }
