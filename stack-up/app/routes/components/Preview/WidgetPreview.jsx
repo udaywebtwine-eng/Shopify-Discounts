@@ -44,16 +44,27 @@ export default function WidgetPreview({
   // Fallback defaults matching saved widget settings
   const styles = {
     cardSurface: widgetSettings?.styles?.cardSurface || "#ffffff",
+    itemCardBg: widgetSettings?.styles?.itemCardBg || "#ffffff",
     borderColor: widgetSettings?.styles?.borderColor || "#e2e8f0",
+    borderWidth: widgetSettings?.styles?.borderWidth ?? 1,
     borderRadius: widgetSettings?.styles?.borderRadius ?? 12,
+    cardShadow: widgetSettings?.styles?.cardShadow || "soft",
+    headingColor: widgetSettings?.styles?.headingColor || "#0f172a",
+    headingWeight: widgetSettings?.styles?.headingWeight || "700",
+    textColor: widgetSettings?.styles?.textColor || "#0f172a",
+    subTextColor: widgetSettings?.styles?.subTextColor || "#64748b",
+    priceColor: widgetSettings?.styles?.priceColor || "#0f172a",
+    comparePriceColor: widgetSettings?.styles?.comparePriceColor || "#94a3b8",
+    imageRadius: widgetSettings?.styles?.imageRadius ?? 5,
     plusIconBg: widgetSettings?.styles?.plusIconBg || "#f8fafc",
     plusIconColor: widgetSettings?.styles?.plusIconColor || "#475569",
     totalBoxBg: widgetSettings?.styles?.totalBoxBg || "#f8fafc",
-    totalBoxBorderColor: widgetSettings?.styles?.totalBoxBorderColor || "#f1f5f9",
+    totalBoxBorderColor: widgetSettings?.styles?.totalBoxBorderColor || widgetSettings?.styles?.borderColor || "#f1f5f9",
     badgeBg: widgetSettings?.styles?.badgeBg || "#ede9fe",
     badgeTextColor: widgetSettings?.styles?.badgeTextColor || "#6d28d9",
     buttonBg: widgetSettings?.styles?.buttonBg || "#0f172a",
     buttonTextColor: widgetSettings?.styles?.buttonTextColor || "#ffffff",
+    buttonRadius: widgetSettings?.styles?.buttonRadius ?? Math.max(6, (widgetSettings?.styles?.borderRadius ?? 12) - 4),
   };
 
   const rawHeading = widgetSettings?.content?.heading;
@@ -73,11 +84,15 @@ export default function WidgetPreview({
   const content = {
     heading: resolvedHeading,
     buttonText: widgetSettings?.content?.buttonText || "Add in cart",
+    subProductLabel: widgetSettings?.content?.subProductLabel || "Pair with:",
   };
 
   const display = {
     showWidgetTitle: widgetSettings?.display?.showWidgetTitle !== false,
+    showImages: widgetSettings?.display?.showImages !== false,
+    showSubProductLabel: widgetSettings?.display?.showSubProductLabel !== false,
     showTotalBox: widgetSettings?.display?.showTotalBox !== false,
+    showComparePrice: widgetSettings?.display?.showComparePrice !== false,
     showPlusIcon: widgetSettings?.display?.showPlusIcon !== false,
     showSaleBadge: widgetSettings?.display?.showSaleBadge !== false,
   };
@@ -198,13 +213,19 @@ export default function WidgetPreview({
         <div
           style={{
             background: styles.cardSurface,
-            border: `1px solid ${styles.borderColor}`,
+            border: `${styles.borderWidth}px solid ${styles.borderColor}`,
             borderRadius: `${Math.max(8, styles.borderRadius - 2)}px`,
             padding: "10px",
             display: "flex",
             flexDirection: "column",
             gap: "6px",
             boxSizing: "border-box",
+            boxShadow:
+              styles.cardShadow === "none"
+                ? "none"
+                : styles.cardShadow === "elevated"
+                  ? "0 8px 20px -4px rgba(0,0,0,0.16)"
+                  : "0 2px 8px rgba(0,0,0,0.04)",
           }}
         >
           {/* Widget Heading */}
@@ -212,8 +233,8 @@ export default function WidgetPreview({
             <div
               style={{
                 fontSize: "12px",
-                fontWeight: 700,
-                color: "#0f172a",
+                fontWeight: Number(styles.headingWeight) || 700,
+                color: styles.headingColor,
                 display: "flex",
                 alignItems: "center",
                 gap: "5px",
@@ -233,7 +254,7 @@ export default function WidgetPreview({
                 alignItems: "center",
                 gap: "7px",
                 padding: "6px 8px",
-                background: "#ffffff",
+                background: styles.itemCardBg,
                 border: `1px solid ${styles.borderColor}`,
                 borderRadius: `${Math.max(5, styles.borderRadius - 6)}px`,
               }}
@@ -258,30 +279,32 @@ export default function WidgetPreview({
               </div>
 
               {/* Thumb */}
-              <div
-                style={{
-                  width: "34px",
-                  height: "34px",
-                  borderRadius: "5px",
-                  border: "1px solid #f1f5f9",
-                  background: "#f8fafc",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  overflow: "hidden",
-                  flexShrink: 0,
-                }}
-              >
-                {activeMain.image ? (
-                  <img
-                    src={activeMain.image}
-                    alt={activeMain.title}
-                    style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                  />
-                ) : (
-                  <span style={{ fontSize: "14px" }}>👕</span>
-                )}
-              </div>
+              {display.showImages && (
+                <div
+                  style={{
+                    width: "34px",
+                    height: "34px",
+                    borderRadius: `${styles.imageRadius}px`,
+                    border: `1px solid ${styles.borderColor}`,
+                    background: "#f8fafc",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    overflow: "hidden",
+                    flexShrink: 0,
+                  }}
+                >
+                  {activeMain.image ? (
+                    <img
+                      src={activeMain.image}
+                      alt={activeMain.title}
+                      style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                    />
+                  ) : (
+                    <span style={{ fontSize: "14px" }}>👕</span>
+                  )}
+                </div>
+              )}
 
               {/* Title & Qty Pill */}
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -289,7 +312,7 @@ export default function WidgetPreview({
                   style={{
                     fontSize: "11px",
                     fontWeight: 600,
-                    color: "#0f172a",
+                    color: styles.textColor,
                     lineHeight: 1.25,
                     wordBreak: "break-word",
                   }}
@@ -303,11 +326,11 @@ export default function WidgetPreview({
                       style={{
                         fontSize: "9px",
                         fontWeight: 600,
-                        background: "#f1f5f9",
-                        color: "#475569",
+                        background: styles.totalBoxBg,
+                        color: styles.subTextColor,
                         padding: "1px 5px",
                         borderRadius: "8px",
-                        border: "1px solid #e2e8f0",
+                        border: `1px solid ${styles.borderColor}`,
                       }}
                     >
                       Qty: {mainQty}
@@ -318,11 +341,11 @@ export default function WidgetPreview({
 
               {/* Price */}
               <div style={{ textAlign: "right", flexShrink: 0 }}>
-                <div style={{ fontSize: "11px", fontWeight: 700, color: "#0f172a" }}>
+                <div style={{ fontSize: "11px", fontWeight: 700, color: styles.priceColor }}>
                   {formatMoney(mainLinePrice, shopCurrency)}
                 </div>
                 {mainQty > 1 && (
-                  <div style={{ fontSize: "9px", color: "#64748b" }}>
+                  <div style={{ fontSize: "9px", color: styles.subTextColor }}>
                     ({formatMoney(mainUnitPrice, shopCurrency)} each)
                   </div>
                 )}
@@ -377,7 +400,7 @@ export default function WidgetPreview({
                     alignItems: "center",
                     gap: "7px",
                     padding: "6px 8px",
-                    background: "#ffffff",
+                    background: styles.itemCardBg,
                     border: `1px solid ${styles.borderColor}`,
                     borderRadius: `${Math.max(5, styles.borderRadius - 6)}px`,
                   }}
@@ -402,38 +425,45 @@ export default function WidgetPreview({
                   </div>
 
                   {/* Thumb */}
-                  <div
-                    style={{
-                      width: "34px",
-                      height: "34px",
-                      borderRadius: "5px",
-                      border: "1px solid #f1f5f9",
-                      background: "#f8fafc",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      overflow: "hidden",
-                      flexShrink: 0,
-                    }}
-                  >
-                    {sub.image ? (
-                      <img
-                        src={sub.image}
-                        alt={sub.title}
-                        style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                      />
-                    ) : (
-                      <span style={{ fontSize: "14px" }}>🎁</span>
-                    )}
-                  </div>
+                  {display.showImages && (
+                    <div
+                      style={{
+                        width: "34px",
+                        height: "34px",
+                        borderRadius: `${styles.imageRadius}px`,
+                        border: `1px solid ${styles.borderColor}`,
+                        background: "#f8fafc",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        overflow: "hidden",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {sub.image ? (
+                        <img
+                          src={sub.image}
+                          alt={sub.title}
+                          style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                        />
+                      ) : (
+                        <span style={{ fontSize: "14px" }}>🎁</span>
+                      )}
+                    </div>
+                  )}
 
                   {/* Title & Qty Pill (identical to storefront widget) */}
                   <div style={{ flex: 1, minWidth: 0 }}>
+                    {display.showSubProductLabel && content.subProductLabel && (
+                      <div style={{ fontSize: "8.5px", fontWeight: 700, color: styles.subTextColor, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                        {content.subProductLabel}
+                      </div>
+                    )}
                     <div
                       style={{
                         fontSize: "11px",
                         fontWeight: 600,
-                        color: "#0f172a",
+                        color: styles.textColor,
                         lineHeight: 1.25,
                         wordBreak: "break-word",
                       }}
@@ -447,11 +477,11 @@ export default function WidgetPreview({
                           style={{
                             fontSize: "9px",
                             fontWeight: 600,
-                            background: "#f1f5f9",
-                            color: "#475569",
+                            background: styles.totalBoxBg,
+                            color: styles.subTextColor,
                             padding: "1px 5px",
                             borderRadius: "8px",
-                            border: "1px solid #e2e8f0",
+                            border: `1px solid ${styles.borderColor}`,
                           }}
                         >
                           Qty: {subQty}
@@ -462,11 +492,11 @@ export default function WidgetPreview({
 
                   {/* Price */}
                   <div style={{ textAlign: "right", flexShrink: 0 }}>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "#0f172a" }}>
+                    <div style={{ fontSize: "11px", fontWeight: 700, color: styles.priceColor }}>
                       {formatMoney(subLinePrice, shopCurrency)}
                     </div>
                     {subQty > 1 && (
-                      <div style={{ fontSize: "9px", color: "#64748b" }}>
+                      <div style={{ fontSize: "9px", color: styles.subTextColor }}>
                         ({formatMoney(subUnitPrice, shopCurrency)} each)
                       </div>
                     )}
@@ -496,7 +526,7 @@ export default function WidgetPreview({
                   style={{
                     fontSize: "9px",
                     fontWeight: 600,
-                    color: "#64748b",
+                    color: styles.subTextColor,
                     textTransform: "uppercase",
                     letterSpacing: "0.04em",
                   }}
@@ -504,14 +534,14 @@ export default function WidgetPreview({
                   BUNDLE SUBTOTAL
                 </div>
                 <div style={{ display: "flex", alignItems: "baseline", gap: "5px", marginTop: "1px" }}>
-                  <span style={{ fontSize: "14px", fontWeight: 800, color: "#0f172a" }}>
+                  <span style={{ fontSize: "14px", fontWeight: 800, color: styles.priceColor }}>
                     {formatMoney(finalTotal, shopCurrency)}
                   </span>
-                  {discountVal > 0 && (
+                  {discountVal > 0 && display.showComparePrice && (
                     <span
                       style={{
                         fontSize: "10px",
-                        color: "#94a3b8",
+                        color: styles.comparePriceColor,
                         textDecoration: "line-through",
                       }}
                     >
@@ -553,7 +583,7 @@ export default function WidgetPreview({
               padding: "0 12px",
               background: styles.buttonBg,
               color: styles.buttonTextColor,
-              borderRadius: `${Math.max(6, styles.borderRadius - 4)}px`,
+              borderRadius: `${styles.buttonRadius}px`,
               border: "none",
               fontWeight: 700,
               fontSize: "11px",

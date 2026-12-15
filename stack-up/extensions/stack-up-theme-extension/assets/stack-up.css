@@ -5,13 +5,14 @@
 .stackup-paired-widget {
   display: none !important;
   background-color: var(--stackup-card-bg, #ffffff);
+  color: var(--stackup-text-color, #0f172a);
   border: var(--stackup-border-width, 1px) solid var(--stackup-border-color, #e2e8f0);
   border-radius: var(--stackup-radius, 12px);
-  padding: 18px;
+  padding: var(--stackup-card-padding, 18px);
   margin: 22px 0;
   box-sizing: border-box;
   font-family: inherit;
-  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 2px 6px -1px rgba(0, 0, 0, 0.02);
+  box-shadow: var(--stackup-card-shadow, 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 2px 6px -1px rgba(0, 0, 0, 0.02));
   -webkit-font-smoothing: antialiased;
 }
 
@@ -38,10 +39,10 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   flex-wrap: wrap;
 }
 
-.stackup-widget-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: #0f172a;
+.stackup-paired-widget .stackup-widget-title {
+  font-size: var(--stackup-heading-size, 16px);
+  font-weight: var(--stackup-heading-weight, 700);
+  color: var(--stackup-heading-color, #0f172a);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -60,21 +61,62 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   gap: 8px;
 }
 
+@media (min-width: 521px) {
+  .stackup-paired-widget.stackup-layout-grid .stackup-products-list {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .stackup-paired-widget.stackup-layout-grid .stackup-product-item {
+    flex: 1 1 160px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .stackup-paired-widget.stackup-layout-grid .stackup-content-wrap {
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .stackup-paired-widget.stackup-layout-grid .stackup-price-wrap,
+  .stackup-paired-widget.stackup-layout-grid .stackup-unit-price {
+    text-align: left;
+  }
+
+  .stackup-paired-widget.stackup-layout-grid .stackup-plus-wrap {
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+    align-self: center;
+  }
+
+  .stackup-paired-widget.stackup-layout-grid .stackup-plus-line {
+    display: none;
+  }
+}
+
 .stackup-product-item {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  background: #ffffff;
+  background: var(--stackup-item-bg, #ffffff);
   border: 1px solid var(--stackup-border-color, #e2e8f0);
   border-radius: max(6px, calc(var(--stackup-radius, 12px) - 4px));
   box-sizing: border-box;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.stackup-product-item:hover {
-  border-color: #cbd5e1;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
+.stackup-paired-widget .stackup-product-item:hover {
+  border-color: var(--stackup-border-color, #cbd5e1);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
 }
 
 /* Custom Animated Checkbox */
@@ -113,12 +155,13 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   box-sizing: border-box;
 }
 
-.stackup-checkbox-wrap input[type="checkbox"]:checked + .stackup-custom-check {
+.stackup-checkbox-wrap input[type="checkbox"]:checked+.stackup-custom-check {
   background: var(--stackup-btn-bg, #0f172a);
   border-color: var(--stackup-btn-bg, #0f172a);
+  color: var(--stackup-btn-color, #ffffff);
 }
 
-.stackup-checkbox-wrap input[type="checkbox"]:checked + .stackup-custom-check svg {
+.stackup-checkbox-wrap input[type="checkbox"]:checked+.stackup-custom-check svg {
   opacity: 1;
   transform: scale(1);
 }
@@ -129,18 +172,18 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   transition: all 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
-.stackup-checkbox-wrap input[type="checkbox"]:disabled + .stackup-custom-check {
+.stackup-checkbox-wrap input[type="checkbox"]:disabled+.stackup-custom-check {
   opacity: 0.85;
   cursor: default;
 }
 
 /* Thumbnail Frame */
 .stackup-thumb {
-  width: 52px;
-  height: 52px;
+  width: var(--stackup-img-size, 52px);
+  height: var(--stackup-img-size, 52px);
   flex-shrink: 0;
-  border-radius: 8px;
-  border: 1px solid #f1f5f9;
+  border-radius: var(--stackup-img-radius, 8px);
+  border: 1px solid var(--stackup-border-color, #f1f5f9);
   overflow: hidden;
   background: #f8fafc;
   display: flex;
@@ -181,10 +224,19 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   flex-wrap: wrap;
 }
 
+.stackup-sub-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--stackup-sub-text-color, #64748b);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+}
+
 .stackup-item-title {
   font-size: 14px;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--stackup-text-color, #0f172a);
   line-height: 1.35;
   white-space: nowrap;
   overflow: hidden;
@@ -193,7 +245,7 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
 
 .stackup-item-variant {
   font-size: 12px;
-  color: #64748b;
+  color: var(--stackup-sub-text-color, #64748b);
   margin-top: 2px;
 }
 
@@ -208,19 +260,19 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   border-radius: 12px;
   font-size: 11px;
   font-weight: 600;
-  background: #f1f5f9;
-  color: #334155;
-  border: 1px solid #e2e8f0;
+  background: var(--stackup-total-bg, #f1f5f9);
+  color: var(--stackup-sub-text-color, #334155);
+  border: 1px solid var(--stackup-border-color, #e2e8f0);
 }
 
-.stackup-variant-select {
+.stackup-paired-widget .stackup-variant-select {
   margin-top: 6px;
   padding: 5px 9px;
   font-size: 12px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--stackup-border-color, #cbd5e1);
   border-radius: 6px;
-  background: #ffffff;
-  color: #334155;
+  background-color: var(--stackup-item-bg, #ffffff);
+  color: var(--stackup-text-color, #334155);
   cursor: pointer;
   max-width: 100%;
   outline: none;
@@ -240,14 +292,14 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
 .stackup-price {
   font-size: 15px;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--stackup-price-color, #0f172a);
   letter-spacing: -0.01em;
 }
 
 .stackup-unit-price {
   display: block;
   font-size: 11px;
-  color: #64748b;
+  color: var(--stackup-sub-text-color, #64748b);
   font-weight: 500;
   margin-top: 2px;
   text-align: right;
@@ -327,10 +379,11 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   transition: opacity 0.2s ease;
 }
 
-.stackup-plus-line {
+.stackup-paired-widget .stackup-plus-line {
   flex: 1;
   height: 1px;
-  background: #f1f5f9;
+  background: var(--stackup-border-color, #e2e8f0);
+  opacity: 0.6;
 }
 
 .stackup-plus-circle {
@@ -352,7 +405,7 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   margin-top: 16px;
   padding: 14px 16px;
   background: var(--stackup-total-bg, #f8fafc);
-  border: 1px solid var(--stackup-border-color, #e2e8f0);
+  border: 1px solid var(--stackup-total-border-color, var(--stackup-border-color, #e2e8f0));
   border-radius: max(6px, calc(var(--stackup-radius, 12px) - 4px));
   display: flex;
   justify-content: space-between;
@@ -364,7 +417,7 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
 .stackup-total-label {
   font-size: 11px;
   font-weight: 600;
-  color: #64748b;
+  color: var(--stackup-sub-text-color, #64748b);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -376,21 +429,21 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   margin-top: 3px;
 }
 
-.stackup-final-price {
+.stackup-paired-widget .stackup-final-price {
   font-size: 21px;
   font-weight: 800;
-  color: #0f172a;
+  color: var(--stackup-price-color, #0f172a);
   letter-spacing: -0.02em;
 }
 
-.stackup-original-price {
-  font-size: 14px;
-  color: #94a3b8;
+.stackup-paired-widget .stackup-original-price {
+  font-size: 12px;
+  color: var(--stackup-compare-price-color, #94a3b8);
   text-decoration: line-through;
   font-weight: 500;
 }
 
-.stackup-savings-pill {
+.stackup-paired-widget .stackup-savings-pill {
   background: var(--stackup-badge-bg, linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%));
   color: var(--stackup-badge-color, #065f46);
   border: 1px solid rgba(16, 185, 129, 0.25);
@@ -409,15 +462,15 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
 }
 
 /* 1-Click Action Button */
-.stackup-add-button {
+.stackup-paired-widget .stackup-add-button {
   width: 100%;
   margin-top: 14px;
-  padding: 14px 20px;
+  padding: var(--stackup-btn-padding, 14px 20px);
   background-color: var(--stackup-btn-bg, #0f172a);
   color: var(--stackup-btn-color, #ffffff);
   border: none;
-  border-radius: var(--stackup-radius, 12px);
-  font-size: 15px;
+  border-radius: var(--stackup-btn-radius, var(--stackup-radius, 12px));
+  font-size: var(--stackup-btn-font-size, 15px);
   font-weight: 700;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -466,6 +519,7 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   from {
     transform: rotate(0deg);
   }
+
   to {
     transform: rotate(360deg);
   }
@@ -584,6 +638,7 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
     opacity: 0;
     transform: translateY(-4px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -952,23 +1007,23 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
 }
 
 .stackup-cart-goal-scope-badge {
-    /* display: inline-flex; */
-    /* align-items: center; */
-    /* justify-content: center; */
-    gap: 6px;
-    font-size: 11.5px;
-    /* font-weight: 500; */
-    /* line-height: 1.2; */
-    padding: 4px 12px;
-    border-radius: 9999px;
-    background-color: #f8fafc;
-    color: #475569;
-    border: 1px solid #e2e8f0;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-    max-width: 90%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    flex-wrap: wrap;
+  /* display: inline-flex; */
+  /* align-items: center; */
+  /* justify-content: center; */
+  gap: 6px;
+  font-size: 11.5px;
+  /* font-weight: 500; */
+  /* line-height: 1.2; */
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background-color: #f8fafc;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-wrap: wrap;
 }
 
 .stackup-cart-goal-scope-badge strong {
@@ -1058,8 +1113,13 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
 }
 
 @keyframes stackupGoalShimmer {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 .stackup-cart-goal-fill.is-completed {
@@ -1127,6 +1187,7 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
 }
 
 @media screen and (max-width: 577px) {
+
   .stackup-cart-goal-wrapper,
   .stackup-cart-goal-card {
     width: 100%;
@@ -1551,8 +1612,13 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
 
 /* Rounded Rotating Spinner Loader */
 @keyframes stackup-spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 .stackup-spin {
@@ -2259,6 +2325,16 @@ html:not(.stackup-active) .stackup-cart-goal-wrapper:not([data-is-editor="true"]
     overflow: hidden;
   }
 
+  .stackup-total-box {
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .stackup-total-label {
+    text-align: center;
+  }
+
   .stackup-bogo-heading {
     min-width: 0;
     white-space: normal;
@@ -2278,7 +2354,7 @@ html:not(.stackup-active) .stackup-cart-goal-wrapper:not([data-is-editor="true"]
     gap: 8px;
   }
 
-  .stackup-bogo-product-row > img {
+  .stackup-bogo-product-row>img {
     width: 52px;
     height: 52px;
   }
@@ -2307,7 +2383,7 @@ html:not(.stackup-active) .stackup-cart-goal-wrapper:not([data-is-editor="true"]
     text-align: left;
   }
 
-  .stackup-bogo-product-price > div {
+  .stackup-bogo-product-price>div {
     white-space: normal;
   }
 
@@ -2333,7 +2409,7 @@ html:not(.stackup-active) .stackup-cart-goal-wrapper:not([data-is-editor="true"]
     grid-template-columns: 44px minmax(0, 1fr);
   }
 
-  .stackup-bogo-product-row > img {
+  .stackup-bogo-product-row>img {
     width: 44px;
     height: 44px;
   }

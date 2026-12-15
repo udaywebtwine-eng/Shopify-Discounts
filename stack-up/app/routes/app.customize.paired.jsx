@@ -16,22 +16,168 @@ const DEFAULT_SETTINGS = {
   },
   styles: {
     cardSurface: "#ffffff",
+    itemCardBg: "#ffffff",
     borderColor: "#e5e7eb",
     borderWidth: 1,
     borderRadius: 12,
+    cardPadding: 18,
+    cardShadow: "soft",
+    headingColor: "#0f172a",
+    headingSize: 16,
+    headingWeight: "700",
+    textColor: "#0f172a",
+    subTextColor: "#64748b",
+    priceColor: "#0f172a",
+    comparePriceColor: "#94a3b8",
+    savingsColor: "#6d28d9",
+    plusIconBg: "#ffffff",
+    plusIconColor: "#64748b",
+    imageRadius: 8,
+    imageSize: "md",
     totalBoxBg: "#f9fafb",
+    totalBoxBorderColor: "#e5e7eb",
     badgeBg: "#ede9fe",
     badgeTextColor: "#6d28d9",
     buttonBg: "#111827",
     buttonTextColor: "#ffffff",
+    buttonRadius: 12,
+    buttonSize: "medium",
   },
   display: {
+    layout: "list",
     showWidgetTitle: true,
+    showImages: true,
+    showSubProductLabel: true,
     showTotalBox: true,
+    showComparePrice: true,
     showPlusIcon: true,
     showSaleBadge: true,
   },
 };
+
+const STYLE_PRESETS = [
+  {
+    id: "minimal-light",
+    name: "Minimal Light",
+    swatches: ["#ffffff", "#f9fafb", "#111827"],
+    styles: {
+      cardSurface: "#ffffff",
+      itemCardBg: "#ffffff",
+      borderColor: "#e5e7eb",
+      borderWidth: 1,
+      borderRadius: 12,
+      cardPadding: 18,
+      cardShadow: "soft",
+      headingColor: "#0f172a",
+      textColor: "#0f172a",
+      subTextColor: "#64748b",
+      priceColor: "#0f172a",
+      comparePriceColor: "#94a3b8",
+      plusIconBg: "#ffffff",
+      plusIconColor: "#64748b",
+      totalBoxBg: "#f9fafb",
+      totalBoxBorderColor: "#e5e7eb",
+      badgeBg: "#ede9fe",
+      badgeTextColor: "#6d28d9",
+      buttonBg: "#111827",
+      buttonTextColor: "#ffffff",
+      buttonRadius: 10,
+    },
+  },
+  {
+    id: "modern-purple",
+    name: "Modern Purple",
+    swatches: ["#faf5ff", "#ede9fe", "#6d28d9"],
+    styles: {
+      cardSurface: "#faf5ff",
+      itemCardBg: "#ffffff",
+      borderColor: "#ddd6fe",
+      borderWidth: 1,
+      borderRadius: 16,
+      cardPadding: 20,
+      cardShadow: "soft",
+      headingColor: "#3b0764",
+      textColor: "#1e1b4b",
+      subTextColor: "#6b7280",
+      priceColor: "#4c1d95",
+      comparePriceColor: "#9ca3af",
+      plusIconBg: "#ede9fe",
+      plusIconColor: "#6d28d9",
+      totalBoxBg: "#f3e8ff",
+      totalBoxBorderColor: "#d8b4fe",
+      badgeBg: "#6d28d9",
+      badgeTextColor: "#ffffff",
+      buttonBg: "#6d28d9",
+      buttonTextColor: "#ffffff",
+      buttonRadius: 14,
+    },
+  },
+  {
+    id: "warm-sand",
+    name: "Warm Sand",
+    swatches: ["#fdfbf7", "#f5efe6", "#78350f"],
+    styles: {
+      cardSurface: "#fdfbf7",
+      itemCardBg: "#ffffff",
+      borderColor: "#e7dccb",
+      borderWidth: 1,
+      borderRadius: 12,
+      cardPadding: 18,
+      cardShadow: "none",
+      headingColor: "#451a03",
+      textColor: "#292524",
+      subTextColor: "#78716c",
+      priceColor: "#451a03",
+      comparePriceColor: "#a8a29e",
+      plusIconBg: "#f5efe6",
+      plusIconColor: "#78350f",
+      totalBoxBg: "#f5efe6",
+      totalBoxBorderColor: "#e7dccb",
+      badgeBg: "#fef3c7",
+      badgeTextColor: "#92400e",
+      buttonBg: "#78350f",
+      buttonTextColor: "#ffffff",
+      buttonRadius: 8,
+    },
+  },
+  {
+    id: "dark-mode",
+    name: "Dark Mode",
+    swatches: ["#111827", "#1f2937", "#f9fafb"],
+    styles: {
+      cardSurface: "#111827",
+      itemCardBg: "#1f2937",
+      borderColor: "#374151",
+      borderWidth: 1,
+      borderRadius: 14,
+      cardPadding: 18,
+      cardShadow: "elevated",
+      headingColor: "#f9fafb",
+      textColor: "#f3f4f6",
+      subTextColor: "#9ca3af",
+      priceColor: "#ffffff",
+      comparePriceColor: "#6b7280",
+      plusIconBg: "#374151",
+      plusIconColor: "#f9fafb",
+      totalBoxBg: "#1f2937",
+      totalBoxBorderColor: "#374151",
+      badgeBg: "#FFFFFF",
+      badgeTextColor: "#052e16",
+      buttonBg: "#ffffff",
+      buttonTextColor: "#111827",
+      buttonRadius: 10,
+    },
+  },
+];
+
+function mergePairedSettings(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  return {
+    content: { ...DEFAULT_SETTINGS.content, ...(src.content || {}) },
+    styles: { ...DEFAULT_SETTINGS.styles, ...(src.styles || {}) },
+    display: { ...DEFAULT_SETTINGS.display, ...(src.display || {}) },
+  };
+}
 
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
@@ -102,7 +248,7 @@ export const loader = async ({ request }) => {
     : `https://admin.shopify.com/store/${shopName}/themes/current/editor?context=apps`;
 
   return {
-    settings: savedSettings || DEFAULT_SETTINGS,
+    settings: mergePairedSettings(savedSettings),
     themeEditorUrl: blockDeepLinkUrl || themeEditorUrl,
     isBlockAdded,
     isAppEmbedEnabled,
@@ -191,9 +337,9 @@ export default function PairedProductsCustomize() {
     (navigation.state === "loading" && navigation.formMethod?.toLowerCase() === "post");
 
   // Form State
-  const [content, setContent] = useState(initialSettings.content || DEFAULT_SETTINGS.content);
-  const [styles, setStyles] = useState(initialSettings.styles || DEFAULT_SETTINGS.styles);
-  const [display, setDisplay] = useState(initialSettings.display || DEFAULT_SETTINGS.display);
+  const [content, setContent] = useState(initialSettings.content);
+  const [styles, setStyles] = useState(initialSettings.styles);
+  const [display, setDisplay] = useState(initialSettings.display);
 
   // Accordion Section Expansion State
   const [expanded, setExpanded] = useState({
@@ -205,18 +351,28 @@ export default function PairedProductsCustomize() {
   // Track if changes have been made (Dirty check)
   const isDirty = useMemo(() => {
     return (
-      JSON.stringify(content) !== JSON.stringify(initialSettings.content || DEFAULT_SETTINGS.content) ||
-      JSON.stringify(styles) !== JSON.stringify(initialSettings.styles || DEFAULT_SETTINGS.styles) ||
-      JSON.stringify(display) !== JSON.stringify(initialSettings.display || DEFAULT_SETTINGS.display)
+      JSON.stringify(content) !== JSON.stringify(initialSettings.content) ||
+      JSON.stringify(styles) !== JSON.stringify(initialSettings.styles) ||
+      JSON.stringify(display) !== JSON.stringify(initialSettings.display)
     );
   }, [content, styles, display, initialSettings]);
 
   // Handle SaveBar discard
   const handleDiscard = () => {
-    setContent(initialSettings.content || DEFAULT_SETTINGS.content);
-    setStyles(initialSettings.styles || DEFAULT_SETTINGS.styles);
-    setDisplay(initialSettings.display || DEFAULT_SETTINGS.display);
+    setContent(initialSettings.content);
+    setStyles(initialSettings.styles);
+    setDisplay(initialSettings.display);
     shopify.saveBar?.hide("customize-paired-widget-savebar");
+  };
+
+  const handleApplyPreset = (preset) => {
+    setStyles((prev) => ({ ...prev, ...preset.styles }));
+  };
+
+  const handleResetDefaults = () => {
+    setContent({ ...DEFAULT_SETTINGS.content });
+    setStyles({ ...DEFAULT_SETTINGS.styles });
+    setDisplay({ ...DEFAULT_SETTINGS.display });
   };
 
   // Handle SaveBar save
@@ -240,6 +396,19 @@ export default function PairedProductsCustomize() {
       shopify.toast.show(actionData.error, { isError: true });
     }
   }, [actionData, shopify]);
+
+  const previewShadow =
+    styles.cardShadow === "none"
+      ? "none"
+      : styles.cardShadow === "elevated"
+        ? "0 12px 28px -4px rgba(0,0,0,0.14), 0 4px 10px -2px rgba(0,0,0,0.06)"
+        : "0 4px 20px -2px rgba(0,0,0,0.06), 0 2px 6px -1px rgba(0,0,0,0.03)";
+  const previewImagePx = styles.imageSize === "sm" ? 40 : styles.imageSize === "lg" ? 60 : 48;
+  const previewButtonPadding =
+    styles.buttonSize === "compact" ? "10px 16px" : styles.buttonSize === "large" ? "16px 24px" : "14px 20px";
+  const previewButtonFontSize =
+    styles.buttonSize === "compact" ? "13px" : styles.buttonSize === "large" ? "16px" : "15px";
+  const isGridLayout = display.layout === "grid";
 
   return (
     <s-page heading="Frequently Bought Customization">
@@ -304,6 +473,79 @@ export default function PairedProductsCustomize() {
               </s-button>
             </s-banner>
           )}
+
+          {/* QUICK STYLE PRESETS */}
+          <s-section>
+            <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="center">
+              <s-stack direction="inline" gap="small-200" alignItems="center">
+                <s-icon type="magic" size="small" />
+                <s-heading size="small">Quick Style Presets</s-heading>
+              </s-stack>
+              <s-button
+                variant="tertiary"
+                tone="neutral"
+                onClick={handleResetDefaults}
+              >
+                Reset to Default
+              </s-button>
+            </s-grid>
+            <s-text tone="subdued" size="small">
+              Pick a ready-made look in one click, then adjust any color or size below.
+            </s-text>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gap: "8px",
+                marginTop: "10px",
+              }}
+            >
+              {STYLE_PRESETS.map((preset) => {
+                const isSelected =
+                  styles.cardSurface === preset.styles.cardSurface &&
+                  styles.buttonBg === preset.styles.buttonBg &&
+                  styles.badgeBg === preset.styles.badgeBg;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleApplyPreset(preset)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "8px",
+                      padding: "9px 11px",
+                      borderRadius: "8px",
+                      border: isSelected ? "1.5px solid #4f46e5" : "1px solid #e2e8f0",
+                      background: isSelected ? "#eef2ff" : "#ffffff",
+                      cursor: "pointer",
+                      textAlign: "left",
+                      transition: "all 0.12s ease",
+                    }}
+                  >
+                    <span style={{ fontSize: "12.5px", fontWeight: 600, color: "#0f172a" }}>
+                      {preset.name}
+                    </span>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}>
+                      {preset.swatches.map((hex, i) => (
+                        <span
+                          key={i}
+                          style={{
+                            width: "12px",
+                            height: "12px",
+                            borderRadius: "50%",
+                            background: hex,
+                            border: "1px solid rgba(15, 23, 42, 0.18)",
+                          }}
+                        />
+                      ))}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </s-section>
 
           {/* 1. CONTENT ACCORDION */}
           <s-section>
@@ -396,27 +638,46 @@ export default function PairedProductsCustomize() {
                   {/* Surface & Border Colors */}
                   <s-grid gridTemplateColumns="1fr 1fr" gap="base">
                     <s-color-field
-                      label="Card Background"
+                      label="Widget Background"
                       value={styles.cardSurface}
                       onInput={(e) => setStyles({ ...styles, cardSurface: e.target.value })}
                       onChange={(e) => setStyles({ ...styles, cardSurface: e.target.value })}
                     ></s-color-field>
 
                     <s-color-field
+                      label="Product Card Background"
+                      value={styles.itemCardBg}
+                      onInput={(e) => setStyles({ ...styles, itemCardBg: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, itemCardBg: e.target.value })}
+                    ></s-color-field>
+                  </s-grid>
+
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                    <s-color-field
                       label="Border Color"
                       value={styles.borderColor}
                       onInput={(e) => setStyles({ ...styles, borderColor: e.target.value })}
                       onChange={(e) => setStyles({ ...styles, borderColor: e.target.value })}
                     ></s-color-field>
+
+                    <s-select
+                      label="Card Shadow"
+                      value={styles.cardShadow}
+                      onChange={(e) => setStyles({ ...styles, cardShadow: e.target.value })}
+                    >
+                      <s-option value="none">None (Flat)</s-option>
+                      <s-option value="soft">Soft Shadow</s-option>
+                      <s-option value="elevated">Elevated Shadow</s-option>
+                    </s-select>
                   </s-grid>
 
-                  {/* Border Radius & Width */}
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                  {/* Border Radius, Width & Padding */}
+                  <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
                     <s-number-field
                       label="Corner Radius (px)"
                       value={String(styles.borderRadius)}
                       min={0}
-                      max={50}
+                      max={32}
                       onInput={(e) => setStyles({ ...styles, borderRadius: Number(e.target.value) })}
                     ></s-number-field>
 
@@ -424,18 +685,138 @@ export default function PairedProductsCustomize() {
                       label="Border Width (px)"
                       value={String(styles.borderWidth)}
                       min={0}
-                      max={10}
+                      max={8}
                       onInput={(e) => setStyles({ ...styles, borderWidth: Number(e.target.value) })}
+                    ></s-number-field>
+
+                    <s-number-field
+                      label="Inner Padding (px)"
+                      value={String(styles.cardPadding)}
+                      min={10}
+                      max={28}
+                      onInput={(e) => setStyles({ ...styles, cardPadding: Number(e.target.value) })}
                     ></s-number-field>
                   </s-grid>
 
-                  {/* Total Box Background */}
-                  <s-color-field
-                    label="Total Box Background"
-                    value={styles.totalBoxBg}
-                    onInput={(e) => setStyles({ ...styles, totalBoxBg: e.target.value })}
-                    onChange={(e) => setStyles({ ...styles, totalBoxBg: e.target.value })}
-                  ></s-color-field>
+                  <s-divider />
+
+                  {/* Text & Typography */}
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                    <s-color-field
+                      label="Heading Color"
+                      value={styles.headingColor}
+                      onInput={(e) => setStyles({ ...styles, headingColor: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, headingColor: e.target.value })}
+                    ></s-color-field>
+
+                    <s-color-field
+                      label="Product Title Color"
+                      value={styles.textColor}
+                      onInput={(e) => setStyles({ ...styles, textColor: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, textColor: e.target.value })}
+                    ></s-color-field>
+                  </s-grid>
+
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                    <s-color-field
+                      label="Subtitle & Variant Color"
+                      value={styles.subTextColor}
+                      onInput={(e) => setStyles({ ...styles, subTextColor: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, subTextColor: e.target.value })}
+                    ></s-color-field>
+
+                    <s-color-field
+                      label="Price Color"
+                      value={styles.priceColor}
+                      onInput={(e) => setStyles({ ...styles, priceColor: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, priceColor: e.target.value })}
+                    ></s-color-field>
+                  </s-grid>
+
+                  <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
+                    <s-color-field
+                      label="Original Price Color"
+                      value={styles.comparePriceColor}
+                      onInput={(e) => setStyles({ ...styles, comparePriceColor: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, comparePriceColor: e.target.value })}
+                    ></s-color-field>
+
+                    <s-number-field
+                      label="Heading Size (px)"
+                      value={String(styles.headingSize)}
+                      min={13}
+                      max={24}
+                      onInput={(e) => setStyles({ ...styles, headingSize: Number(e.target.value) })}
+                    ></s-number-field>
+
+                    <s-select
+                      label="Heading Weight"
+                      value={String(styles.headingWeight)}
+                      onChange={(e) => setStyles({ ...styles, headingWeight: e.target.value })}
+                    >
+                      <s-option value="600">Semibold</s-option>
+                      <s-option value="700">Bold</s-option>
+                      <s-option value="800">Extra Bold</s-option>
+                    </s-select>
+                  </s-grid>
+
+                  <s-divider />
+
+                  {/* Product Images & Plus Icon */}
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                    <s-select
+                      label="Product Image Size"
+                      value={styles.imageSize}
+                      onChange={(e) => setStyles({ ...styles, imageSize: e.target.value })}
+                    >
+                      <s-option value="sm">Small (40px)</s-option>
+                      <s-option value="md">Medium (48px)</s-option>
+                      <s-option value="lg">Large (60px)</s-option>
+                    </s-select>
+
+                    <s-number-field
+                      label="Image Corner Radius (px)"
+                      value={String(styles.imageRadius)}
+                      min={0}
+                      max={24}
+                      onInput={(e) => setStyles({ ...styles, imageRadius: Number(e.target.value) })}
+                    ></s-number-field>
+                  </s-grid>
+
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                    <s-color-field
+                      label="Plus (+) Icon Background"
+                      value={styles.plusIconBg}
+                      onInput={(e) => setStyles({ ...styles, plusIconBg: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, plusIconBg: e.target.value })}
+                    ></s-color-field>
+
+                    <s-color-field
+                      label="Plus (+) Icon Color"
+                      value={styles.plusIconColor}
+                      onInput={(e) => setStyles({ ...styles, plusIconColor: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, plusIconColor: e.target.value })}
+                    ></s-color-field>
+                  </s-grid>
+
+                  <s-divider />
+
+                  {/* Total Box Colors */}
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                    <s-color-field
+                      label="Total Box Background"
+                      value={styles.totalBoxBg}
+                      onInput={(e) => setStyles({ ...styles, totalBoxBg: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, totalBoxBg: e.target.value })}
+                    ></s-color-field>
+
+                    <s-color-field
+                      label="Total Box Border"
+                      value={styles.totalBoxBorderColor}
+                      onInput={(e) => setStyles({ ...styles, totalBoxBorderColor: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, totalBoxBorderColor: e.target.value })}
+                    ></s-color-field>
+                  </s-grid>
 
                   <s-divider />
 
@@ -474,6 +855,26 @@ export default function PairedProductsCustomize() {
                       onChange={(e) => setStyles({ ...styles, buttonTextColor: e.target.value })}
                     ></s-color-field>
                   </s-grid>
+
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                    <s-number-field
+                      label="Button Corner Radius (px)"
+                      value={String(styles.buttonRadius)}
+                      min={0}
+                      max={30}
+                      onInput={(e) => setStyles({ ...styles, buttonRadius: Number(e.target.value) })}
+                    ></s-number-field>
+
+                    <s-select
+                      label="Button Size"
+                      value={styles.buttonSize}
+                      onChange={(e) => setStyles({ ...styles, buttonSize: e.target.value })}
+                    >
+                      <s-option value="compact">Compact</s-option>
+                      <s-option value="medium">Medium</s-option>
+                      <s-option value="large">Large</s-option>
+                    </s-select>
+                  </s-grid>
                 </s-grid>
               </>
             )}
@@ -508,6 +909,17 @@ export default function PairedProductsCustomize() {
               <>
                 <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
+                  <s-select
+                    label="Widget Layout"
+                    value={display.layout}
+                    onChange={(e) => setDisplay({ ...display, layout: e.target.value })}
+                  >
+                    <s-option value="list">Vertical List (Stacked)</s-option>
+                    <s-option value="grid">Compact Grid (Side-by-Side)</s-option>
+                  </s-select>
+
+                  <s-divider />
+
                   <s-checkbox
                     label="Show widget title"
                     checked={Boolean(display.showWidgetTitle)}
@@ -515,15 +927,33 @@ export default function PairedProductsCustomize() {
                   ></s-checkbox>
 
                   <s-checkbox
-                    label="Show total & savings summary box"
+                    label="Show product images"
+                    checked={Boolean(display.showImages)}
+                    onChange={(e) => setDisplay({ ...display, showImages: e.target.checked })}
+                  ></s-checkbox>
+
+                  <s-checkbox
+                    label="Show 'Pair with:' label on add-on product"
+                    checked={Boolean(display.showSubProductLabel)}
+                    onChange={(e) => setDisplay({ ...display, showSubProductLabel: e.target.checked })}
+                  ></s-checkbox>
+
+                  <s-checkbox
+                    label="Show plus (+) icon between products"
+                    checked={Boolean(display.showPlusIcon)}
+                    onChange={(e) => setDisplay({ ...display, showPlusIcon: e.target.checked })}
+                  ></s-checkbox>
+
+                  <s-checkbox
+                    label="Show total & savings box"
                     checked={Boolean(display.showTotalBox)}
                     onChange={(e) => setDisplay({ ...display, showTotalBox: e.target.checked })}
                   ></s-checkbox>
 
                   <s-checkbox
-                    label="Show plus (+) separator icon"
-                    checked={Boolean(display.showPlusIcon)}
-                    onChange={(e) => setDisplay({ ...display, showPlusIcon: e.target.checked })}
+                    label="Show original (strikethrough) price"
+                    checked={Boolean(display.showComparePrice)}
+                    onChange={(e) => setDisplay({ ...display, showComparePrice: e.target.checked })}
                   ></s-checkbox>
 
                   <s-checkbox
@@ -622,8 +1052,8 @@ export default function PairedProductsCustomize() {
                   background: styles.cardSurface,
                   borderRadius: `${styles.borderRadius}px`,
                   border: `${styles.borderWidth}px solid ${styles.borderColor}`,
-                  padding: "18px",
-                  boxShadow: "0 4px 20px -2px rgba(0,0,0,0.05), 0 2px 6px -1px rgba(0,0,0,0.02)",
+                  padding: `${styles.cardPadding}px`,
+                  boxShadow: previewShadow,
                   transition: "all 0.15s ease",
                 }}
               >
@@ -631,16 +1061,15 @@ export default function PairedProductsCustomize() {
                 {display.showWidgetTitle && (
                   <div
                     style={{
-                      fontSize: "15px",
-                      fontWeight: 700,
-                      color: "#0f172a",
+                      fontSize: `${styles.headingSize}px`,
+                      fontWeight: Number(styles.headingWeight) || 700,
+                      color: styles.headingColor,
                       marginBottom: "14px",
                       display: "flex",
                       alignItems: "center",
                       gap: "6px",
                     }}
                   >
-                    <span>✨</span>
                     <span>
                       {(content.heading || "{widgettitle}")
                         .replace(/{widgettitle}/gi, "Frequently Bought Together")
@@ -650,16 +1079,28 @@ export default function PairedProductsCustomize() {
                   </div>
                 )}
 
-                {/* Products Stack */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                {/* Products Stack / Grid */}
+                <div
+                  style={
+                    isGridLayout
+                      ? {
+                        display: "grid",
+                        gridTemplateColumns: display.showPlusIcon ? "1fr auto 1fr" : "1fr 1fr",
+                        gap: "8px",
+                        alignItems: "stretch",
+                      }
+                      : { display: "flex", flexDirection: "column", gap: "8px" }
+                  }
+                >
                   {/* Item 1: Main Product */}
                   <div
                     style={{
                       display: "flex",
-                      alignItems: "center",
-                      gap: "12px",
-                      padding: "10px 12px",
-                      background: "#ffffff",
+                      flexDirection: isGridLayout ? "column" : "row",
+                      alignItems: isGridLayout ? "flex-start" : "center",
+                      gap: isGridLayout ? "8px" : "12px",
+                      padding: isGridLayout ? "12px" : "10px 12px",
+                      background: styles.itemCardBg,
                       border: `1px solid ${styles.borderColor}`,
                       borderRadius: `${Math.max(6, styles.borderRadius - 4)}px`,
                       boxShadow: "0 1px 2px rgba(0,0,0,0.02)",
@@ -667,87 +1108,124 @@ export default function PairedProductsCustomize() {
                   >
                     <div
                       style={{
-                        width: "20px",
-                        height: "20px",
-                        borderRadius: "5px",
-                        background: styles.buttonBg,
                         display: "flex",
                         alignItems: "center",
-                        justifyContent: "center",
-                        color: styles.buttonTextColor,
-                        flexShrink: 0,
+                        justifyContent: "space-between",
+                        width: isGridLayout ? "100%" : "auto",
+                        gap: "10px",
                       }}
                     >
-                      <svg width="11" height="9" viewBox="0 0 11 9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="1.5 4.5 4 7 9.5 1.5" />
-                      </svg>
+                      <div
+                        style={{
+                          width: "20px",
+                          height: "20px",
+                          borderRadius: "5px",
+                          background: styles.buttonBg,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          color: styles.buttonTextColor,
+                          flexShrink: 0,
+                        }}
+                      >
+                        <svg width="11" height="9" viewBox="0 0 11 9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="1.5 4.5 4 7 9.5 1.5" />
+                        </svg>
+                      </div>
+                      {display.showImages && (
+                        <div
+                          style={{
+                            width: `${previewImagePx}px`,
+                            height: `${previewImagePx}px`,
+                            background: "#f8fafc",
+                            border: `1px solid ${styles.borderColor}`,
+                            borderRadius: `${styles.imageRadius}px`,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: previewImagePx >= 56 ? "26px" : "21px",
+                            flexShrink: 0,
+                          }}
+                        >
+                          👕
+                        </div>
+                      )}
                     </div>
-                    <div
-                      style={{
-                        width: "48px",
-                        height: "48px",
-                        background: "#f8fafc",
-                        border: "1px solid #f1f5f9",
-                        borderRadius: "8px",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontSize: "22px",
-                        flexShrink: 0,
-                      }}
-                    >
-                      👕
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: "14px", fontWeight: 600, color: "#0f172a" }}>Everyday Cotton Tee</div>
-                      <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>Size: M • White</div>
+                    <div style={{ flex: 1, minWidth: 0, width: isGridLayout ? "100%" : "auto" }}>
+                      <div style={{ fontSize: "14px", fontWeight: 600, color: styles.textColor }}>Everyday Cotton Tee</div>
+                      <div style={{ fontSize: "12px", color: styles.subTextColor, marginTop: "2px" }}>Size: M • White</div>
                       <div style={{ marginTop: "4px" }}>
-                        <span style={{ fontSize: "11px", fontWeight: 600, background: "#f1f5f9", color: "#334155", padding: "2px 8px", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
+                        <span style={{ fontSize: "11px", fontWeight: 600, background: styles.totalBoxBg, color: styles.subTextColor, padding: "2px 8px", borderRadius: "12px", border: `1px solid ${styles.borderColor}` }}>
                           Qty: 2
                         </span>
                       </div>
                     </div>
-                    <div style={{ textAlign: "right", flexShrink: 0 }}>
-                      <div style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>{formatMoney(48, shopCurrency)}</div>
-                      <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 500, marginTop: "2px" }}>({formatMoney(24, shopCurrency)} each)</div>
+                    <div style={{ textAlign: isGridLayout ? "left" : "right", flexShrink: 0 }}>
+                      <div style={{ fontSize: "15px", fontWeight: 700, color: styles.priceColor }}>{formatMoney(48, shopCurrency)}</div>
+                      <div style={{ fontSize: "11px", color: styles.subTextColor, fontWeight: 500, marginTop: "2px" }}>({formatMoney(24, shopCurrency)} each)</div>
                     </div>
                   </div>
 
                   {/* Plus Icon Separator */}
                   {display.showPlusIcon && (
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", margin: "-2px 0" }}>
-                      <div style={{ flex: 1, height: "1px", background: "#f1f5f9" }} />
-                      <div
-                        style={{
-                          width: "24px",
-                          height: "24px",
-                          borderRadius: "50%",
-                          background: styles.plusIconBg,
-                          color: styles.plusIconColor,
-                          border: `1px solid ${styles.borderColor}`,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontSize: "14px",
-                          fontWeight: "bold",
-                          boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
-                          flexShrink: 0,
-                        }}
-                      >
-                        +
+                    isGridLayout ? (
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <div
+                          style={{
+                            width: "24px",
+                            height: "24px",
+                            borderRadius: "50%",
+                            background: styles.plusIconBg,
+                            color: styles.plusIconColor,
+                            border: `1px solid ${styles.borderColor}`,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: "14px",
+                            fontWeight: "bold",
+                            boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+                            flexShrink: 0,
+                          }}
+                        >
+                          +
+                        </div>
                       </div>
-                      <div style={{ flex: 1, height: "1px", background: "#f1f5f9" }} />
-                    </div>
+                    ) : (
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", margin: "-2px 0" }}>
+                        <div style={{ flex: 1, height: "1px", background: styles.borderColor, opacity: 0.5 }} />
+                        <div
+                          style={{
+                            width: "24px",
+                            height: "24px",
+                            borderRadius: "50%",
+                            background: styles.plusIconBg,
+                            color: styles.plusIconColor,
+                            border: `1px solid ${styles.borderColor}`,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: "14px",
+                            fontWeight: "bold",
+                            boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+                            flexShrink: 0,
+                          }}
+                        >
+                          +
+                        </div>
+                        <div style={{ flex: 1, height: "1px", background: styles.borderColor, opacity: 0.5 }} />
+                      </div>
+                    )
                   )}
 
                   {/* Item 2: Sub / Add-on Product */}
                   <div
                     style={{
                       display: "flex",
-                      alignItems: "center",
-                      gap: "12px",
-                      padding: "10px 12px",
-                      background: "#ffffff",
+                      flexDirection: isGridLayout ? "column" : "row",
+                      alignItems: isGridLayout ? "flex-start" : "center",
+                      gap: isGridLayout ? "8px" : "12px",
+                      padding: isGridLayout ? "12px" : "10px 12px",
+                      background: styles.itemCardBg,
                       border: `1px solid ${styles.borderColor}`,
                       borderRadius: `${Math.max(6, styles.borderRadius - 4)}px`,
                       boxShadow: "0 1px 2px rgba(0,0,0,0.02)",
@@ -755,43 +1233,60 @@ export default function PairedProductsCustomize() {
                   >
                     <div
                       style={{
-                        width: "20px",
-                        height: "20px",
-                        borderRadius: "5px",
-                        background: styles.buttonBg,
                         display: "flex",
                         alignItems: "center",
-                        justifyContent: "center",
-                        color: styles.buttonTextColor,
-                        flexShrink: 0,
+                        justifyContent: "space-between",
+                        width: isGridLayout ? "100%" : "auto",
+                        gap: "10px",
                       }}
                     >
-                      <svg width="11" height="9" viewBox="0 0 11 9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="1.5 4.5 4 7 9.5 1.5" />
-                      </svg>
+                      <div
+                        style={{
+                          width: "20px",
+                          height: "20px",
+                          borderRadius: "5px",
+                          background: styles.buttonBg,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          color: styles.buttonTextColor,
+                          flexShrink: 0,
+                        }}
+                      >
+                        <svg width="11" height="9" viewBox="0 0 11 9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="1.5 4.5 4 7 9.5 1.5" />
+                        </svg>
+                      </div>
+                      {display.showImages && (
+                        <div
+                          style={{
+                            width: `${previewImagePx}px`,
+                            height: `${previewImagePx}px`,
+                            background: "#f8fafc",
+                            border: `1px solid ${styles.borderColor}`,
+                            borderRadius: `${styles.imageRadius}px`,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: previewImagePx >= 56 ? "26px" : "21px",
+                            flexShrink: 0,
+                          }}
+                        >
+                          🧢
+                        </div>
+                      )}
                     </div>
-                    <div
-                      style={{
-                        width: "48px",
-                        height: "48px",
-                        background: "#f8fafc",
-                        border: "1px solid #f1f5f9",
-                        borderRadius: "8px",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontSize: "22px",
-                        flexShrink: 0,
-                      }}
-                    >
-                      🧢
+                    <div style={{ flex: 1, minWidth: 0, width: isGridLayout ? "100%" : "auto" }}>
+                      {display.showSubProductLabel && content.subProductLabel && (
+                        <div style={{ fontSize: "10.5px", fontWeight: 700, color: styles.subTextColor, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>
+                          {content.subProductLabel}
+                        </div>
+                      )}
+                      <div style={{ fontSize: "14px", fontWeight: 600, color: styles.textColor }}>Summer Classic Cap</div>
+                      <div style={{ fontSize: "12px", color: styles.subTextColor, marginTop: "2px" }}>Color: Navy Blue</div>
                     </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: "14px", fontWeight: 600, color: "#0f172a" }}>Summer Classic Cap</div>
-                      <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>Color: Navy Blue</div>
-                    </div>
-                    <div style={{ textAlign: "right", flexShrink: 0 }}>
-                      <div style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>{formatMoney(24, shopCurrency)}</div>
+                    <div style={{ textAlign: isGridLayout ? "left" : "right", flexShrink: 0 }}>
+                      <div style={{ fontSize: "15px", fontWeight: 700, color: styles.priceColor }}>{formatMoney(24, shopCurrency)}</div>
                     </div>
                   </div>
                 </div>
@@ -812,10 +1307,12 @@ export default function PairedProductsCustomize() {
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: "11px", fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.04em" }}>Bundle Subtotal</div>
+                      <div style={{ fontSize: "11px", fontWeight: 600, color: styles.subTextColor, textTransform: "uppercase", letterSpacing: "0.04em" }}>Bundle Subtotal</div>
                       <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginTop: "3px" }}>
-                        <span style={{ fontSize: "18px", fontWeight: 800, color: "#0f172a" }}>{formatMoney(57.6, shopCurrency)}</span>
-                        <span style={{ fontSize: "13px", color: "#94a3b8", textDecoration: "line-through" }}>{formatMoney(72, shopCurrency)}</span>
+                        <span style={{ fontSize: "18px", fontWeight: 800, color: styles.priceColor }}>{formatMoney(57.6, shopCurrency)}</span>
+                        {display.showComparePrice && (
+                          <span style={{ fontSize: "13px", color: styles.comparePriceColor, textDecoration: "line-through" }}>{formatMoney(72, shopCurrency)}</span>
+                        )}
                       </div>
                     </div>
                     {display.showSaleBadge && (
@@ -834,7 +1331,6 @@ export default function PairedProductsCustomize() {
                             boxShadow: "0 1px 2px rgba(0, 0, 0, 0.05)",
                           }}
                         >
-                          <span>⚡</span>
                           <span>{content.badgeText ? content.badgeText.replace("{percentage}", "20") : "Save 20% OFF"}</span>
                         </span>
                       </div>
@@ -848,13 +1344,13 @@ export default function PairedProductsCustomize() {
                   style={{
                     width: "100%",
                     marginTop: "14px",
-                    padding: "14px 20px",
+                    padding: previewButtonPadding,
                     background: styles.buttonBg,
                     color: styles.buttonTextColor,
-                    borderRadius: `${styles.borderRadius}px`,
+                    borderRadius: `${styles.buttonRadius}px`,
                     border: "none",
                     fontWeight: 700,
-                    fontSize: "15px",
+                    fontSize: previewButtonFontSize,
                     cursor: "pointer",
                     display: "flex",
                     alignItems: "center",

@@ -61,20 +61,69 @@
 {% assign button_text = custom_settings.content.buttonText | default: default_btn_text %}
 {% assign badge_template = custom_settings.content.badgeText | default: 'Save {percentage}% OFF' %}
 {% assign badge_label = badge_template | replace: '{percentage}', discount_pct %}
+{% assign sub_product_label = custom_settings.content.subProductLabel | default: 'Pair with:' %}
 {% assign card_bg = custom_settings.styles.cardSurface | default: '#ffffff' %}
+{% assign item_card_bg = custom_settings.styles.itemCardBg | default: '#ffffff' %}
 {% assign border_color = custom_settings.styles.borderColor | default: '#e5e7eb' %}
 {% assign border_width = custom_settings.styles.borderWidth | default: 1 %}
 {% assign border_radius = custom_settings.styles.borderRadius | default: 12 %}
+{% assign card_padding = custom_settings.styles.cardPadding | default: 18 %}
+{% assign card_shadow_mode = custom_settings.styles.cardShadow | default: 'soft' %}
+{% if card_shadow_mode == 'none' %}
+{% assign card_shadow = 'none' %}
+{% elsif card_shadow_mode == 'elevated' %}
+{% assign card_shadow = '0 12px 28px -4px rgba(0, 0, 0, 0.14), 0 4px 10px -2px rgba(0, 0, 0, 0.06)' %}
+{% else %}
+{% assign card_shadow = '0 4px 20px -2px rgba(0, 0, 0, 0.06), 0 2px 6px -1px rgba(0, 0, 0, 0.03)' %}
+{% endif %}
+{% assign heading_color = custom_settings.styles.headingColor | default: '#0f172a' %}
+{% assign heading_size = custom_settings.styles.headingSize | default: 16 %}
+{% assign heading_weight = custom_settings.styles.headingWeight | default: '700' %}
+{% assign text_color = custom_settings.styles.textColor | default: '#0f172a' %}
+{% assign sub_text_color = custom_settings.styles.subTextColor | default: '#64748b' %}
+{% assign price_color = custom_settings.styles.priceColor | default: '#0f172a' %}
+{% assign compare_price_color = custom_settings.styles.comparePriceColor | default: '#94a3b8' %}
+{% assign img_radius = custom_settings.styles.imageRadius | default: 8 %}
+{% assign img_size_mode = custom_settings.styles.imageSize | default: 'md' %}
+{% if img_size_mode == 'sm' %}
+{% assign img_size_px = 40 %}
+{% elsif img_size_mode == 'lg' %}
+{% assign img_size_px = 60 %}
+{% else %}
+{% assign img_size_px = 48 %}
+{% endif %}
 {% assign btn_bg = custom_settings.styles.buttonBg | default: '#111827' %}
 {% assign btn_color = custom_settings.styles.buttonTextColor | default: '#ffffff' %}
-{% assign plus_bg = custom_settings.styles.plusIconBg | default: '#f3f4f6' %}
-{% assign plus_color = custom_settings.styles.plusIconColor | default: '#374151' %}
+{% assign btn_radius = custom_settings.styles.buttonRadius | default: border_radius %}
+{% assign btn_size_mode = custom_settings.styles.buttonSize | default: 'medium' %}
+{% if btn_size_mode == 'compact' %}
+{% assign btn_padding = '10px 16px' %}
+{% assign btn_font_size = '13px' %}
+{% elsif btn_size_mode == 'large' %}
+{% assign btn_padding = '16px 24px' %}
+{% assign btn_font_size = '16px' %}
+{% else %}
+{% assign btn_padding = '14px 20px' %}
+{% assign btn_font_size = '15px' %}
+{% endif %}
+{% assign plus_bg = custom_settings.styles.plusIconBg | default: '#ffffff' %}
+{% assign plus_color = custom_settings.styles.plusIconColor | default: '#64748b' %}
 {% assign badge_bg = custom_settings.styles.badgeBg | default: '#ede9fe' %}
 {% assign badge_text_color = custom_settings.styles.badgeTextColor | default: '#6d28d9' %}
 {% assign total_bg = custom_settings.styles.totalBoxBg | default: '#f9fafb' %}
+{% assign total_border_color = custom_settings.styles.totalBoxBorderColor | default: border_color %}
+{% assign layout_mode = custom_settings.display.layout | default: 'list' %}
 {% assign show_title = true %}
 {% if custom_settings.display.showWidgetTitle == false %}
 {% assign show_title = false %}
+{% endif %}
+{% assign show_images = true %}
+{% if custom_settings.display.showImages == false %}
+{% assign show_images = false %}
+{% endif %}
+{% assign show_sub_label = true %}
+{% if custom_settings.display.showSubProductLabel == false %}
+{% assign show_sub_label = false %}
 {% endif %}
 {% assign show_plus = true %}
 {% if custom_settings.display.showPlusIcon == false %}
@@ -83,6 +132,10 @@
 {% assign show_total = true %}
 {% if custom_settings.display.showTotalBox == false %}
 {% assign show_total = false %}
+{% endif %}
+{% assign show_compare_price = true %}
+{% if custom_settings.display.showComparePrice == false %}
+{% assign show_compare_price = false %}
 {% endif %}
 {% assign show_badge = true %}
 {% if custom_settings.display.showSaleBadge == false %}
@@ -115,7 +168,7 @@
 {% assign allowed_main_vids_attr = bundle.mvids | default: bundle.mainVariantIds %}
 {% capture eligible_main_vids_csv %}{% if allowed_main_vids_attr != blank and allowed_main_vids_attr.size > 0 %}{% for vid in allowed_main_vids_attr %}{{ vid | split: '/' | last }}{% unless forloop.last %},{% endunless %}{% endfor %}{% endif %}{% endcapture %}
 <div
-class="stackup-paired-widget"
+class="stackup-paired-widget{% if layout_mode == 'grid' %} stackup-layout-grid{% endif %}"
 id="stackup-paired-widget-{{ product.id | default: 'preview' }}"
 data-offer-id="{{ bundle.id | default: bundle.numericId | default: bundle.offerId | default: 'sample-offer' }}"
 data-is-active-offer="{% if is_active_offer %}true{% else %}false{% endif %}"
@@ -130,16 +183,32 @@ data-main-variant-ids="{{ main_variant_ids }}"
 data-eligible-main-variants="{{ eligible_main_vids_csv }}"
 style="
 --stackup-card-bg: {{ card_bg }};
+--stackup-item-bg: {{ item_card_bg }};
 --stackup-border-color: {{ border_color }};
 --stackup-border-width: {{ border_width }}px;
 --stackup-radius: {{ border_radius }}px;
+--stackup-card-padding: {{ card_padding }}px;
+--stackup-card-shadow: {{ card_shadow }};
+--stackup-heading-color: {{ heading_color }};
+--stackup-heading-size: {{ heading_size }}px;
+--stackup-heading-weight: {{ heading_weight }};
+--stackup-text-color: {{ text_color }};
+--stackup-sub-text-color: {{ sub_text_color }};
+--stackup-price-color: {{ price_color }};
+--stackup-compare-price-color: {{ compare_price_color }};
+--stackup-img-radius: {{ img_radius }}px;
+--stackup-img-size: {{ img_size_px }}px;
 --stackup-btn-bg: {{ btn_bg }};
 --stackup-btn-color: {{ btn_color }};
+--stackup-btn-radius: {{ btn_radius }}px;
+--stackup-btn-padding: {{ btn_padding }};
+--stackup-btn-font-size: {{ btn_font_size }};
 --stackup-plus-bg: {{ plus_bg }};
 --stackup-plus-color: {{ plus_color }};
 --stackup-badge-bg: {{ badge_bg }};
 --stackup-badge-color: {{ badge_text_color }};
 --stackup-total-bg: {{ total_bg }};
+--stackup-total-border-color: {{ total_border_color }};
 "
 >
 {% if is_editor and is_active_offer == false %}
@@ -185,6 +254,7 @@ stroke-linejoin="round"
 </svg>
 </span>
 </label>
+{% if show_images %}
 <div class="stackup-thumb">
 {% if product.featured_image %}
 {{ product.featured_image | image_url: width: 140 | image_tag: loading: 'lazy', alt: product.title }}
@@ -192,6 +262,7 @@ stroke-linejoin="round"
 <div class="stackup-no-img">👕</div>
 {% endif %}
 </div>
+{% endif %}
 <div class="stackup-content-wrap">
 <div class="stackup-info">
 <div class="stackup-item-title-wrap">
@@ -321,6 +392,7 @@ stroke-linejoin="round"
 </svg>
 </span>
 </label>
+{% if show_images %}
 <div class="stackup-thumb">
 {% if sub_prod != blank and sub_prod.featured_image != blank %}
 {{ sub_prod.featured_image | image_url: width: 140 | image_tag: loading: 'lazy', alt: sub_title }}
@@ -330,8 +402,12 @@ stroke-linejoin="round"
 <div class="stackup-no-img">🎁</div>
 {% endif %}
 </div>
+{% endif %}
 <div class="stackup-content-wrap">
 <div class="stackup-info">
+{% if show_sub_label and sub_product_label != blank %}
+<div class="stackup-sub-label">{{ sub_product_label }}</div>
+{% endif %}
 <div class="stackup-sub-header">
 <span class="stackup-item-title">{{ sub_title | escape }}</span>
 <span
@@ -437,11 +513,16 @@ stroke-linejoin="round"
 </svg>
 </span>
 </label>
+{% if show_images %}
 <div class="stackup-thumb">
 <div class="stackup-no-img">🎁</div>
 </div>
+{% endif %}
 <div class="stackup-content-wrap">
 <div class="stackup-info">
+{% if show_sub_label and sub_product_label != blank %}
+<div class="stackup-sub-label">{{ sub_product_label }}</div>
+{% endif %}
 <div class="stackup-sub-header">
 <span class="stackup-item-title">Classic Leather Belt (Sample Pair)</span>
 </div>
@@ -466,7 +547,9 @@ data-available="true"
 <div class="stackup-total-label">Bundle Subtotal</div>
 <div class="stackup-prices">
 <span class="stackup-final-price">{{ final_bundle_total | money }}</span>
+{% if show_compare_price %}
 <span class="stackup-original-price">{{ total_original_price | money }}</span>
+{% endif %}
 </div>
 </div>
 {% if show_badge %}
