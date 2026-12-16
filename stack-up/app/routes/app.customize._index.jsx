@@ -335,7 +335,7 @@ export default function Customization() {
                       {/* Widget preview */}
                       <s-box
                         background="subdued"
-                        padding="base"
+                      // padding="base"
                       >
                         <s-image
                           src={item.image}

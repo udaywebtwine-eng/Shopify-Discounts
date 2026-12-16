@@ -14,8 +14,12 @@ export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session.shop;
 
+  const isBillingReturn = new URL(request.url).searchParams.get("billing") === "active";
   let billing = await getOrInitShopBilling(shop);
-  if (billing && (billing.status === "ACTIVE" || billing.status === "PENDING_APPROVAL")) {
+  if (
+    billing &&
+    (isBillingReturn || billing.status === "ACTIVE" || billing.status === "PENDING_APPROVAL")
+  ) {
     billing = (await syncActiveSubscription(admin, shop)) || billing;
   }
   const display = await buildBillingDisplay(admin, billing);
@@ -73,9 +77,14 @@ export const action = async ({ request }) => {
     try {
       const url = new URL(request.url);
       const host = url.searchParams.get("host") || "";
+      const shopHandle = session.shop.replace(".myshopify.com", "");
+      // eslint-disable-next-line no-undef
+      const appClientId = process.env.SHOPIFY_API_KEY;
       // eslint-disable-next-line no-undef
       const appUrl = process.env.SHOPIFY_APP_URL || `${url.protocol}//${url.host}`;
-      const returnUrl = `${appUrl}/app/billing/callback?shop=${encodeURIComponent(session.shop)}${host ? `&host=${encodeURIComponent(host)}` : ""}`;
+      const returnUrl = appClientId
+        ? `https://admin.shopify.com/store/${shopHandle}/apps/${appClientId}/app/pricing?billing=active`
+        : `${appUrl}/app/billing/callback?shop=${encodeURIComponent(session.shop)}${host ? `&host=${encodeURIComponent(host)}` : ""}`;
 
       const { confirmationUrl } = await createUsageSubscription(admin, session.shop, returnUrl);
       return { confirmationUrl };

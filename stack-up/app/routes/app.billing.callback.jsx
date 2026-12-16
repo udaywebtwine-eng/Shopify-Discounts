@@ -13,7 +13,12 @@ export const loader = async ({ request }) => {
 
   await syncActiveSubscription(admin, session.shop);
 
-  const nextUrl = `/app/pricing?billing=active${host ? `&host=${encodeURIComponent(host)}` : ""}`;
+  const shopHandle = session.shop.replace(".myshopify.com", "");
+  // eslint-disable-next-line no-undef
+  const appClientId = process.env.SHOPIFY_API_KEY;
+  const nextUrl = appClientId
+    ? `https://admin.shopify.com/store/${shopHandle}/apps/${appClientId}/app/pricing?billing=active`
+    : `/app/pricing?billing=active${host ? `&host=${encodeURIComponent(host)}` : ""}`;
   return redirect(nextUrl);
 };
 
