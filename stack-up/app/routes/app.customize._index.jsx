@@ -107,7 +107,7 @@ export default function Customization() {
       title: "Frequently Bought",
       description:
         "Personalize bundle headings, product cards, discount badges, and the Add Both to Cart button.",
-      image: "/img1.png",
+      image: "/new-1.png",
       alt: "Frequently bought together widget preview",
       activeOffers: counts.paired,
       customizeUrl: "/app/customize/paired",
@@ -118,7 +118,7 @@ export default function Customization() {
       title: "Product Add-ons",
       description:
         "Style add-on checkboxes, upgrade discounts, borders, and live subtotals to match your storefront.",
-      image: "/img2.png",
+      image: "/new-2.png",
       alt: "Product add-ons widget preview",
       activeOffers: counts.selected,
       customizeUrl: "/app/customize/selected",
@@ -129,7 +129,7 @@ export default function Customization() {
       icon: "cart-discount",
       description:
         "Customize quantity tiers, selection borders, table colors, and Most Popular or Best Value badges.",
-      image: "/img3.png",
+      image: "/new-3.png",
       alt: "Volume discount widget preview",
       activeOffers: counts.volume,
       customizeUrl: "/app/customize/volume",
@@ -140,7 +140,7 @@ export default function Customization() {
       icon: "gift-card",
       description:
         "Make promotional cards, free gift badges, reward messages, and action buttons feel like your brand.",
-      image: "/img4.png",
+      image: "/new-4.png",
       alt: "BOGO and Buy X Get Y widget preview",
       activeOffers: counts.bogo,
       customizeUrl: "/app/customize/bogo",
@@ -151,7 +151,7 @@ export default function Customization() {
       icon: "cart-sale",
       description:
         "Design your cart progress bar with custom colors, milestone icons, and motivational messages.",
-      image: "/img5.png",
+      image: "/new-6.png",
       alt: "Cart goal progress bar preview",
       activeOffers: counts.cartGoal,
       customizeUrl: "/app/customize/cart-goal",
@@ -162,7 +162,7 @@ export default function Customization() {
       icon: "metaobject-list",
       description:
         "Personalize bundle slots, tier badges, progress indicators, product cards, and the Add Box to Cart button.",
-      image: "/img6.png",
+      image: "/new-6.png",
       alt: "Mix and match bundle widget preview",
       activeOffers: counts.mixMatch,
       customizeUrl: "/app/customize/mix-match",
@@ -173,7 +173,7 @@ export default function Customization() {
       title: "Product Discount",
       description:
         "Style sale announcements, countdown timers, promotional pricing, and product page discount badges.",
-      image: "/img3.png",
+      image: "/new-7.png",
       alt: "Product discount widget preview",
       activeOffers: counts.productDiscount,
       customizeUrl: "/app/customize/product-discount",

@@ -255,25 +255,55 @@ export default function MixMatchWidgetPreview({
   const finalTotal = Math.max(0, rawSubtotal - discountAmount);
 
   // Styles & Display Flags matching widget settings
-  const primaryColor = widgetSettings?.styles?.primaryColor || "#111827";
-  const cardSurface = widgetSettings?.styles?.cardSurface || "#ffffff";
-  const borderColor = widgetSettings?.styles?.borderColor || "#e5e7eb";
-  const borderWidth = widgetSettings?.styles?.borderWidth ?? 1;
-  const borderRadius = widgetSettings?.styles?.borderRadius ?? 14;
-  const badgeBg = widgetSettings?.styles?.badgeBg || "#ede9fe";
-  const badgeTextColor = widgetSettings?.styles?.badgeTextColor || "#6366f1";
-  const slotBg = widgetSettings?.styles?.slotBg || "#f9fafb";
-  const slotBorderColor = widgetSettings?.styles?.slotBorderColor || "#d1d5db";
-  const progressColor = widgetSettings?.styles?.progressColor || "#10b981";
-  const buttonBg = widgetSettings?.styles?.buttonBg || "#111827";
-  const buttonTextColor = widgetSettings?.styles?.buttonTextColor || "#ffffff";
+  const st = widgetSettings?.styles || {};
+  const dp = widgetSettings?.display || {};
+  const cardSurface = st.cardSurface || "#ffffff";
+  const itemCardBg = st.itemCardBg || "#ffffff";
+  const borderColor = st.borderColor || "#e5e7eb";
+  const borderWidth = st.borderWidth ?? 1;
+  const borderRadius = st.borderRadius ?? 14;
+  const cardPadding = st.cardPadding ?? 18;
+  const cardShadow =
+    st.cardShadow === "none"
+      ? "none"
+      : st.cardShadow === "elevated"
+        ? "0 12px 28px -4px rgba(0,0,0,0.14), 0 4px 10px -2px rgba(0,0,0,0.06)"
+        : "0 4px 20px -2px rgba(0,0,0,0.06), 0 2px 6px -1px rgba(0,0,0,0.03)";
+  const headingColor = st.headingColor || "#0f172a";
+  const headingSize = st.headingSize ?? 17;
+  const headingWeight = Number(st.headingWeight) || 700;
+  const primaryText = st.primaryText || st.primaryColor || "#0f172a";
+  const mutedText = st.mutedText || "#64748b";
+  const priceColor = st.priceColor || "#0f172a";
+  const imageSize = st.imageSize ?? 48;
+  const imageRadius = st.imageRadius ?? 8;
+  const badgeBg = st.badgeBg || "#ede9fe";
+  const badgeTextColor = st.badgeTextColor || "#6366f1";
+  const slotBg = st.slotBg || "#f9fafb";
+  const slotBorderColor = st.slotBorderColor || "#d1d5db";
+  const progressColor = st.progressColor || "#10b981";
+  const progressTrackColor = st.progressTrackColor || "#e5e7eb";
+  const savingsBg = st.savingsBg || "#ecfdf5";
+  const savingsTextColor = st.savingsTextColor || "#065f46";
+  const buttonBg = st.buttonBg || "#111827";
+  const buttonTextColor = st.buttonTextColor || "#ffffff";
+  const buttonRadius = st.buttonRadius ?? 10;
+  const buttonPadding =
+    st.buttonSize === "compact" ? "10px 14px" : st.buttonSize === "large" ? "15px 22px" : "12px 18px";
+  const buttonFontSize =
+    st.buttonSize === "compact" ? "13px" : st.buttonSize === "large" ? "16px" : "14px";
 
-  const showTitle = widgetSettings?.display?.showWidgetTitle !== false;
-  const showSubheading = widgetSettings?.display?.showSubheading !== false;
-  const showTiers = widgetSettings?.display?.showTierPills !== false && sortedTiers.length > 0;
-  const showProgressBar = widgetSettings?.display?.showProgressBar !== false;
-  const showSlotNumbers = widgetSettings?.display?.showSlotNumbers !== false;
-  const showSavingsPill = widgetSettings?.display?.showSavingsPill !== false;
+  const showOuterBox = dp.showOuterBox !== false;
+  const isListLayout = dp.layout === "list";
+  const showTitle = dp.showWidgetTitle !== false;
+  const showSubheading = dp.showSubheading !== false;
+  const showDivider = dp.showDivider === true;
+  const showTiers = dp.showTierPills !== false && sortedTiers.length > 0;
+  const showProgressBar = dp.showProgressBar !== false;
+  const showSlotNumbers = dp.showSlotNumbers !== false;
+  const showItemThumbnails = dp.showItemThumbnails !== false;
+  const showSavingsPill = dp.showSavingsPill !== false;
+  const showButtonIcon = dp.showButtonIcon !== false;
 
   const progressPercent = Math.min(100, (currentCount / safeMax) * 100);
 
@@ -289,28 +319,36 @@ export default function MixMatchWidgetPreview({
   const cardContent = (
     <div
       style={{
-        background: cardSurface,
-        border: `${borderWidth}px solid ${borderColor}`,
-        borderRadius: `${borderRadius}px`,
-        padding: "20px",
+        background: showOuterBox ? cardSurface : "transparent",
+        border: showOuterBox ? `${borderWidth}px solid ${borderColor}` : "none",
+        borderRadius: showOuterBox ? `${borderRadius}px` : "0px",
+        padding: showOuterBox ? `${cardPadding}px` : "0px",
         fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-        boxShadow: "0 1px 4px rgba(0, 0, 0, 0.05)",
+        boxShadow: showOuterBox ? cardShadow : "none",
+        color: primaryText,
         boxSizing: "border-box",
         width: "100%",
       }}
     >
       {/* Header */}
-      {(showTitle || showSubheading) && (
+      {(showTitle || showSubheading || showDivider) && (
         <div style={{ marginBottom: "14px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              {showTitle && (
-                <h3 style={{ margin: "0 0 4px 0", fontSize: "18px", fontWeight: "700", color: "#111827", lineHeight: "1.3" }}>
-                  {widgetTitle?.trim() || title?.trim() || "Build Your Custom Box"}
-                </h3>
+              {(showTitle || showDivider) && (
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: showSubheading ? "4px" : "0" }}>
+                  {showTitle && (
+                    <h3 style={{ margin: 0, fontSize: `${headingSize}px`, fontWeight: headingWeight, color: headingColor, lineHeight: "1.3" }}>
+                      {widgetTitle?.trim() || title?.trim() || "Build Your Custom Box"}
+                    </h3>
+                  )}
+                  {showDivider && (
+                    <div style={{ flex: 1, height: "1px", background: borderColor }} />
+                  )}
+                </div>
               )}
               {showSubheading && (
-                <p style={{ margin: 0, fontSize: "13px", color: "#6b7280", lineHeight: "1.4" }}>
+                <p style={{ margin: 0, fontSize: "13px", color: mutedText, lineHeight: "1.4" }}>
                   {widgetSubtitle?.trim() || "Select your favorite items to fill your box and unlock bundle savings."}
                 </p>
               )}
@@ -342,12 +380,12 @@ export default function MixMatchWidgetPreview({
                     key={idx}
                     style={{
                       fontSize: "11px",
-                      fontWeight: isCurrent ? "700" : "500",
+                      fontWeight: "700",
                       padding: "4px 9px",
-                      borderRadius: "6px",
-                      border: `1px solid ${isCurrent ? badgeTextColor : "#e5e7eb"}`,
-                      background: isCurrent ? badgeBg : "#f9fafb",
-                      color: isCurrent ? badgeTextColor : "#4b5563",
+                      borderRadius: "999px",
+                      border: `1px solid ${isCurrent ? badgeTextColor : borderColor}`,
+                      background: isCurrent ? badgeBg : slotBg,
+                      color: isCurrent ? badgeTextColor : mutedText,
                       transition: "all 0.2s ease",
                     }}
                   >
@@ -364,7 +402,7 @@ export default function MixMatchWidgetPreview({
               <div
                 style={{
                   height: "8px",
-                  background: "#e5e7eb",
+                  background: progressTrackColor,
                   borderRadius: "9999px",
                   overflow: "hidden",
                   position: "relative",
@@ -381,7 +419,7 @@ export default function MixMatchWidgetPreview({
                   }}
                 />
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", marginTop: "6px", fontSize: "12px", color: "#4b5563" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginTop: "6px", fontSize: "12px", color: mutedText }}>
                 <span>
                   {nextTier ? (
                     <>
@@ -390,7 +428,7 @@ export default function MixMatchWidgetPreview({
                     </>
                   ) : activeTier ? (
                     <span style={{ color: progressColor, fontWeight: "600" }}>
-                      {widgetSettings?.content?.completedMessage || "🎉 Box complete! Bundle discount applied at checkout."}
+                      {widgetSettings?.content?.completedMessage || "Box complete! Bundle discount applied at checkout."}
                     </span>
                   ) : (
                     `Add ${safeMin - currentCount} more to unlock 10% OFF`
@@ -403,7 +441,7 @@ export default function MixMatchWidgetPreview({
         </div>
       )}
 
-      {/* Box Slots Area - EXACT STOREFRONT REPLICATION */}
+      {/* Box Slots Area */}
       <div style={{ marginBottom: "18px" }}>
         <div
           style={{
@@ -411,7 +449,7 @@ export default function MixMatchWidgetPreview({
             fontWeight: "700",
             textTransform: "uppercase",
             letterSpacing: "0.5px",
-            color: "#6b7280",
+            color: mutedText,
             marginBottom: "8px",
           }}
         >
@@ -436,19 +474,25 @@ export default function MixMatchWidgetPreview({
                     position: "relative",
                     aspectRatio: "1",
                     borderRadius: "8px",
-                    border: `1.5px solid ${primaryColor}`,
-                    background: "#ffffff",
+                    border: `1.5px solid ${primaryText}`,
+                    background: itemCardBg,
                     overflow: "hidden",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                  />
+                  {showItemThumbnails && item.image ? (
+                    <img
+                      src={item.image}
+                      alt={item.title}
+                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    />
+                  ) : (
+                    <span style={{ fontSize: "10px", fontWeight: 600, color: primaryText, textAlign: "center", padding: "2px" }}>
+                      {(item.title || "").split(" ")[0] || "Item"}
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleRemoveItem(item.boxSlotId)}
@@ -484,13 +528,13 @@ export default function MixMatchWidgetPreview({
                 style={{
                   aspectRatio: "1",
                   borderRadius: "8px",
-                  border: `1.5px dashed ${isMinRequirement ? slotBorderColor : "#e5e7eb"}`,
+                  border: `1.5px dashed ${isMinRequirement ? slotBorderColor : borderColor}`,
                   background: slotBg,
                   display: "flex",
                   flexDirection: "column",
                   alignItems: "center",
                   justifyContent: "center",
-                  color: "#9ca3af",
+                  color: mutedText,
                   fontSize: "11px",
                   fontWeight: "500",
                 }}
@@ -507,7 +551,7 @@ export default function MixMatchWidgetPreview({
         </div>
       </div>
 
-      {/* Choose Items to Fill Your Box - 100% STOREFRONT CARD STYLES */}
+      {/* Choose Items to Fill Your Box */}
       <div style={{ marginBottom: "18px" }}>
         <div
           style={{
@@ -515,7 +559,7 @@ export default function MixMatchWidgetPreview({
             fontWeight: "700",
             textTransform: "uppercase",
             letterSpacing: "0.5px",
-            color: "#6b7280",
+            color: mutedText,
             marginBottom: "8px",
           }}
         >
@@ -524,7 +568,7 @@ export default function MixMatchWidgetPreview({
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
+            gridTemplateColumns: isListLayout ? "1fr" : "repeat(auto-fill, minmax(230px, 1fr))",
             gap: "10px",
             maxHeight: "360px",
             overflowY: "auto",
@@ -550,36 +594,38 @@ export default function MixMatchWidgetPreview({
                   alignItems: "center",
                   gap: "10px",
                   padding: "8px 10px",
-                  borderRadius: "8px",
-                  border: `1px solid ${isSelected ? badgeTextColor : "#e5e7eb"}`,
-                  background: isSelected ? "#faf8ff" : "#ffffff",
+                  borderRadius: `${Math.max(6, borderRadius - 4)}px`,
+                  border: `1px solid ${isSelected ? badgeTextColor : borderColor}`,
+                  background: itemCardBg,
                   transition: "border-color 0.2s ease, background 0.2s ease",
                   boxSizing: "border-box",
                   width: "100%",
                 }}
               >
-                <div
-                  style={{
-                    width: "48px",
-                    height: "48px",
-                    borderRadius: "6px",
-                    overflow: "hidden",
-                    background: "#f3f4f6",
-                    flexShrink: 0,
-                  }}
-                >
-                  <img
-                    src={currentImg}
-                    alt={prod.title}
-                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                  />
-                </div>
+                {showItemThumbnails && (
+                  <div
+                    style={{
+                      width: `${imageSize}px`,
+                      height: `${imageSize}px`,
+                      borderRadius: `${imageRadius}px`,
+                      overflow: "hidden",
+                      background: slotBg,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <img
+                      src={currentImg}
+                      alt={prod.title}
+                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    />
+                  </div>
+                )}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div
                     style={{
                       fontSize: "13px",
                       fontWeight: "600",
-                      color: "#111827",
+                      color: primaryText,
                       whiteSpace: "nowrap",
                       overflow: "hidden",
                       textOverflow: "ellipsis",
@@ -589,7 +635,7 @@ export default function MixMatchWidgetPreview({
                   >
                     {prod.title}
                   </div>
-                  <div style={{ fontSize: "12px", color: "#6b7280", marginTop: "1px" }}>
+                  <div style={{ fontSize: "12px", fontWeight: "700", color: priceColor, marginTop: "1px" }}>
                     {formatMoney(currentPrice, shopCurrency)}
                   </div>
                   {prod.variants && prod.variants.length > 1 && (
@@ -605,13 +651,13 @@ export default function MixMatchWidgetPreview({
                         fontSize: "11px",
                         fontWeight: "500",
                         lineHeight: "1.4",
-                        color: "#374151",
-                        backgroundColor: "#ffffff",
-                        backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%23374151' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E")`,
+                        color: primaryText,
+                        backgroundColor: itemCardBg,
+                        backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%239ca3af' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E")`,
                         backgroundPosition: "right 14px center",
                         backgroundRepeat: "no-repeat",
                         backgroundSize: "13px 13px",
-                        border: "1px solid #d1d5db",
+                        border: `1px solid ${borderColor}`,
                         borderRadius: "44px",
                         padding: "5px 32px 5px 14px",
                         appearance: "none",
@@ -641,14 +687,14 @@ export default function MixMatchWidgetPreview({
                     padding: "6px 12px",
                     fontSize: "12px",
                     fontWeight: "600",
-                    borderRadius: "6px",
+                    borderRadius: `${Math.max(4, buttonRadius - 4)}px`,
                     border: "none",
                     background: !canAdd
                       ? "#e5e7eb"
                       : countInBox > 0
                       ? badgeTextColor
-                      : primaryColor,
-                    color: !canAdd ? "#9ca3af" : "#ffffff",
+                      : buttonBg,
+                    color: !canAdd ? "#9ca3af" : countInBox > 0 ? "#ffffff" : buttonTextColor,
                     cursor: canAdd ? "pointer" : "not-allowed",
                     whiteSpace: "nowrap",
                     flexShrink: 0,
@@ -677,12 +723,12 @@ export default function MixMatchWidgetPreview({
           gap: "10px",
         }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontSize: "15px", fontWeight: "700", color: "#111827" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+          <div style={{ fontSize: "15px", fontWeight: "700", color: priceColor }}>
             Total: {formatMoney(finalTotal, shopCurrency)}
           </div>
           {discountAmount > 0 && showSavingsPill && (
-            <div style={{ fontSize: "12px", color: progressColor, fontWeight: "600" }}>
+            <div style={{ fontSize: "12px", background: savingsBg, color: savingsTextColor, padding: "4px 10px", borderRadius: "6px", fontWeight: "700" }}>
               Bundle Discount: -{formatMoney(discountAmount, shopCurrency)}
             </div>
           )}
@@ -693,10 +739,10 @@ export default function MixMatchWidgetPreview({
           disabled={currentCount < safeMin}
           style={{
             width: "100%",
-            padding: "12px",
-            fontSize: "14px",
-            fontWeight: "600",
-            borderRadius: "8px",
+            padding: buttonPadding,
+            fontSize: buttonFontSize,
+            fontWeight: "700",
+            borderRadius: `${buttonRadius}px`,
             border: "none",
             background: currentCount >= safeMin ? buttonBg : "#9ca3af",
             color: buttonTextColor,
@@ -708,6 +754,13 @@ export default function MixMatchWidgetPreview({
             gap: "8px",
           }}
         >
+          {showButtonIcon && (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
+          )}
           {dynamicCtaText}
         </button>
       </div>

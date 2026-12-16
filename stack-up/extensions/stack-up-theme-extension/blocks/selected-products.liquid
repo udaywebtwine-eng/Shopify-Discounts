@@ -48,41 +48,89 @@
 {% assign heading_text = custom_settings.content.heading | default: 'Special Add-Ons Just for You' %}
 {% assign add_ons_list = blank %}
 {% endif %}
-{% assign subheading_text = custom_settings.content.subheading
-| default: 'Recommended companion items for this product'
+{% liquid
+assign subheading_text = custom_settings.content.subheading | default: 'Recommended companion items for this product'
+assign button_text = custom_settings.content.buttonText | default: 'Add to Cart with Add-Ons'
+assign badge_template = custom_settings.content.badgeText | default: 'Save {percentage}% OFF Add-Ons'
+assign badge_label = badge_template | replace: '{percentage}', discount_pct
+assign card_bg = custom_settings.styles.cardSurface | default: '#ffffff'
+assign item_card_bg = custom_settings.styles.itemCardBg | default: '#ffffff'
+assign border_color = custom_settings.styles.borderColor | default: '#e2e8f0'
+assign border_width = custom_settings.styles.borderWidth | default: 1
+assign border_radius = custom_settings.styles.borderRadius | default: 12
+assign card_padding = custom_settings.styles.cardPadding | default: 18
+assign card_shadow_mode = custom_settings.styles.cardShadow | default: 'soft'
+if card_shadow_mode == 'none'
+assign card_shadow = 'none'
+elsif card_shadow_mode == 'elevated'
+assign card_shadow = '0 12px 28px -4px rgba(0,0,0,0.14),0 4px 10px -2px rgba(0,0,0,0.06)'
+else
+assign card_shadow = '0 4px 20px -2px rgba(0,0,0,0.05),0 2px 6px -1px rgba(0,0,0,0.02)'
+endif
+assign heading_color = custom_settings.styles.headingColor | default: '#0f172a'
+assign heading_size = custom_settings.styles.headingSize | default: 16
+assign heading_weight = custom_settings.styles.headingWeight | default: '700'
+assign text_color = custom_settings.styles.textColor | default: '#0f172a'
+assign sub_text_color = custom_settings.styles.subTextColor | default: '#64748b'
+assign price_color = custom_settings.styles.priceColor | default: '#059669'
+assign compare_price_color = custom_settings.styles.comparePriceColor | default: '#94a3b8'
+assign img_radius = custom_settings.styles.imageRadius | default: 8
+assign img_size_mode = custom_settings.styles.imageSize | default: 'md'
+if img_size_mode == 'sm'
+assign img_size_px = 40
+elsif img_size_mode == 'lg'
+assign img_size_px = 60
+else
+assign img_size_px = 48
+endif
+assign btn_bg = custom_settings.styles.buttonBg | default: '#0f172a'
+assign btn_color = custom_settings.styles.buttonTextColor | default: '#ffffff'
+assign btn_radius = custom_settings.styles.buttonRadius | default: border_radius
+assign btn_size_mode = custom_settings.styles.buttonSize | default: 'medium'
+if btn_size_mode == 'compact'
+assign btn_padding = '10px 16px'
+assign btn_font_size = '13px'
+elsif btn_size_mode == 'large'
+assign btn_padding = '16px 24px'
+assign btn_font_size = '16px'
+else
+assign btn_padding = '14px 20px'
+assign btn_font_size = '15px'
+endif
+assign badge_bg = custom_settings.styles.badgeBg | default: '#ecfdf5'
+assign badge_color = custom_settings.styles.badgeTextColor | default: '#065f46'
+assign total_bg = custom_settings.styles.totalBoxBg | default: '#f8fafc'
+assign total_border_color = custom_settings.styles.totalBoxBorderColor | default: border_color
+assign layout_mode = custom_settings.display.layout | default: 'list'
+assign show_title = true
+if custom_settings.display.showWidgetTitle == false
+assign show_title = false
+endif
+assign show_subheading = true
+if custom_settings.display.showSubheading == false
+assign show_subheading = false
+endif
+assign show_images = true
+if custom_settings.display.showImages == false
+assign show_images = false
+endif
+assign show_compare_price = true
+if custom_settings.display.showComparePrice == false
+assign show_compare_price = false
+endif
+assign show_total = true
+if custom_settings.display.showTotalBox == false
+assign show_total = false
+endif
+assign show_badge = true
+if custom_settings.display.showSaleBadge == false
+assign show_badge = false
+endif
+assign check_default = custom_settings.display.checkByDefault
+if check_default == null
+assign check_default = true
+endif
 %}
-{% assign button_text = custom_settings.content.buttonText | default: 'Add to Cart with Add-Ons' %}
-{% assign badge_template = custom_settings.content.badgeText | default: 'Save {percentage}% OFF Add-Ons' %}
-{% assign badge_label = badge_template | replace: '{percentage}', discount_pct %}
-{% assign card_bg = custom_settings.styles.cardSurface | default: '#ffffff' %}
-{% assign border_color = custom_settings.styles.borderColor | default: '#e2e8f0' %}
-{% assign border_width = custom_settings.styles.borderWidth | default: 1 %}
-{% assign border_radius = custom_settings.styles.borderRadius | default: 12 %}
-{% assign btn_bg = custom_settings.styles.buttonBg | default: '#0f172a' %}
-{% assign btn_color = custom_settings.styles.buttonTextColor | default: '#ffffff' %}
-{% assign badge_bg = custom_settings.styles.badgeBg | default: '#ecfdf5' %}
-{% assign badge_color = custom_settings.styles.badgeTextColor | default: '#065f46' %}
-{% assign total_bg = custom_settings.styles.totalBoxBg | default: '#f8fafc' %}
-{% assign show_title = true %}
-{% if custom_settings.display.showWidgetTitle == false %}
-{% assign show_title = false %}
-{% endif %}
-{% assign show_subheading = true %}
-{% if custom_settings.display.showSubheading == false %}
-{% assign show_subheading = false %}
-{% endif %}
-{% assign show_total = true %}
-{% if custom_settings.display.showTotalBox == false %}
-{% assign show_total = false %}
-{% endif %}
-{% assign show_badge = true %}
-{% if custom_settings.display.showSaleBadge == false %}
-{% assign show_badge = false %}
-{% endif %}
-{% assign check_default = custom_settings.display.checkByDefault %}
-{% if check_default == null %}
-{% assign check_default = true %}
-{% endif %}
 {% assign main_variant = product.selected_or_first_available_variant | default: product.variants[0] %}
 {% assign main_available = main_variant.available %}
 {% if main_available == null %}
@@ -124,7 +172,7 @@
 {% assign initial_checked_count = 2 %}
 {% endif %}
 <div
-class="stackup-addons-widget"
+class="stackup-addons-widget stackup-layout-{{ layout_mode }}"
 id="stackup-addons-widget-{{ product.id | default: 'preview' }}"
 data-offer-id="{{ selected_offer.id | default: selected_offer.offerId | default: selected_offer.numericId | default: 'sample-offer' }}"
 data-is-active-offer="{% if is_active_offer %}true{% else %}false{% endif %}"
@@ -140,32 +188,43 @@ data-show-atc="false"
 data-main-product-id="{{ product.id }}"
 {% capture main_variant_ids %}{% for v in product.variants %}{{ v.id }}{% unless forloop.last %},{% endunless %}{% endfor %}{% endcapture %}
 data-main-variant-ids="{{ main_variant_ids }}"
+data-show-compare-price="{{ show_compare_price }}"
 style="
 --stackup-addon-card-bg: {{ card_bg }};
+--stackup-addon-item-bg: {{ item_card_bg }};
 --stackup-addon-border-color: {{ border_color }};
 --stackup-addon-border-width: {{ border_width }}px;
 --stackup-addon-radius: {{ border_radius }}px;
---stackup-addon-btn-bg: {{ btn_bg }};
---stackup-addon-btn-color: {{ btn_color }};
+--stackup-addon-padding: {{ card_padding }}px;
+--stackup-addon-shadow: {{ card_shadow }};
+--stackup-addon-heading-color: {{ heading_color }};
+--stackup-addon-heading-size: {{ heading_size }}px;
+--stackup-addon-heading-weight: {{ heading_weight }};
+--stackup-addon-text-color: {{ text_color }};
+--stackup-addon-subtext-color: {{ sub_text_color }};
+--stackup-addon-price-color: {{ price_color }};
+--stackup-addon-compare-color: {{ compare_price_color }};
+--stackup-addon-img-size: {{ img_size_px }}px;
+--stackup-addon-img-radius: {{ img_radius }}px;
+--stackup-addon-total-bg: {{ total_bg }};
+--stackup-addon-total-border: {{ total_border_color }};
 --stackup-addon-badge-bg: {{ badge_bg }};
 --stackup-addon-badge-color: {{ badge_color }};
---stackup-addon-total-bg: {{ total_bg }};
+--stackup-addon-btn-bg: {{ btn_bg }};
+--stackup-addon-btn-color: {{ btn_color }};
+--stackup-addon-btn-radius: {{ btn_radius }}px;
+--stackup-addon-btn-padding: {{ btn_padding }};
+--stackup-addon-btn-font-size: {{ btn_font_size }};
 "
 >
 {% if is_editor and is_active_offer == false %}
-<div class="stackup-editor-notice">
-<span>💡</span>
-<span
-><strong>Theme Editor Preview:</strong> This product doesn't have an active Special Add-Ons offer yet.
-Showing sample add-ons for visual configuration.</span
->
-</div>
+<div class="stackup-editor-notice"><strong>Theme Editor Preview:</strong> Showing sample add-ons for visual configuration.</div>
 {% endif %}
 {% if show_title or show_badge %}
 <div class="stackup-addons-header">
 {% if show_title %}
 <div class="stackup-addons-title-wrap">
-<h3 class="stackup-addons-title">{{ heading_text }}</h3>
+<div class="stackup-addons-title">{{ heading_text }}</div>
 </div>
 {% endif %}
 {% if show_badge and discount_pct > 0 %}
@@ -259,6 +318,7 @@ stroke-linejoin="round"
 </svg>
 </span>
 </label>
+{% if show_images %}
 <div class="stackup-thumb">
 {% if item_prod != blank and item_prod.featured_image != blank %}
 {{ item_prod.featured_image | image_url: width: 140 | image_tag: loading: 'lazy', alt: item_title }}
@@ -268,6 +328,7 @@ stroke-linejoin="round"
 <div class="stackup-no-img">🎁</div>
 {% endif %}
 </div>
+{% endif %}
 <div class="stackup-content-wrap">
 <div class="stackup-info">
 <div class="stackup-sub-header">
@@ -342,106 +403,27 @@ data-currency-converted="{% if item_prod != blank %}true{% else %}false{% endif 
 </div>
 {% endfor %}
 {% else %}
-<div
-class="stackup-addon-item"
-data-product-id="sample-1"
-data-variant-id="sample-v1"
-data-quantity="1"
-data-title="Leather Protection Balm (Sample)"
-data-price="2500"
-data-discounted-price="2125"
-data-available="true"
->
+{% assign mock_addons = 'sample-1|sample-v1|Leather Protection Balm (Sample)|2500|2125|🧴,sample-2|sample-v2|Premium Cotton Garment Bag (Sample)|3500|2975|👜' | split: ',' %}
+{% for ma in mock_addons %}
+{% assign mp = ma | split: '|' %}
+<div class="stackup-addon-item" data-product-id="{{ mp[0] }}" data-variant-id="{{ mp[1] }}" data-quantity="1" data-title="{{ mp[2] }}" data-price="{{ mp[3] }}" data-discounted-price="{{ mp[4] }}" data-available="true">
 <label class="stackup-checkbox-wrap">
 <input type="checkbox" class="stackup-addon-checkbox" checked>
-<span class="stackup-custom-check">
-<svg
-width="11"
-height="9"
-viewBox="0 0 11 9"
-fill="none"
-stroke="currentColor"
-stroke-width="2.2"
-stroke-linecap="round"
-stroke-linejoin="round"
->
-<polyline points="1.5 4.5 4 7 9.5 1.5"></polyline>
-</svg>
-</span>
+<span class="stackup-custom-check"><svg width="11" height="9" viewBox="0 0 11 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1.5 4.5 4 7 9.5 1.5"></polyline></svg></span>
 </label>
-<div class="stackup-thumb">
-<div class="stackup-no-img">🧴</div>
-</div>
+{% if show_images %}<div class="stackup-thumb"><div class="stackup-no-img">{{ mp[5] }}</div></div>{% endif %}
 <div class="stackup-content-wrap">
 <div class="stackup-info">
-<div class="stackup-sub-header">
-<span class="stackup-item-title">Leather Protection Balm (Sample)</span>
-</div>
-<input
-type="hidden"
-class="stackup-addon-variant-select stackup-mm-variant-select"
-value="sample-v1"
-data-price="2500"
-data-discounted-price="2125"
-data-available="true"
->
+<div class="stackup-sub-header"><span class="stackup-item-title">{{ mp[2] }}</span></div>
+<input type="hidden" class="stackup-addon-variant-select stackup-mm-variant-select" value="{{ mp[1] }}" data-price="{{ mp[3] }}" data-discounted-price="{{ mp[4] }}" data-available="true">
 </div>
 <div class="stackup-addon-price-wrap">
-<span class="stackup-addon-discounted-price">$21.25</span>
-<span class="stackup-addon-original-price">$25.00</span>
+<span class="stackup-addon-discounted-price">{{ mp[4] | money }}</span>
+<span class="stackup-addon-original-price">{{ mp[3] | money }}</span>
 </div>
 </div>
 </div>
-<div
-class="stackup-addon-item"
-data-product-id="sample-2"
-data-variant-id="sample-v2"
-data-quantity="1"
-data-title="Premium Cotton Garment Bag (Sample)"
-data-price="3500"
-data-discounted-price="2975"
-data-available="true"
->
-<label class="stackup-checkbox-wrap">
-<input type="checkbox" class="stackup-addon-checkbox" checked>
-<span class="stackup-custom-check">
-<svg
-width="11"
-height="9"
-viewBox="0 0 11 9"
-fill="none"
-stroke="currentColor"
-stroke-width="2.2"
-stroke-linecap="round"
-stroke-linejoin="round"
->
-<polyline points="1.5 4.5 4 7 9.5 1.5"></polyline>
-</svg>
-</span>
-</label>
-<div class="stackup-thumb">
-<div class="stackup-no-img">👜</div>
-</div>
-<div class="stackup-content-wrap">
-<div class="stackup-info">
-<div class="stackup-sub-header">
-<span class="stackup-item-title">Premium Cotton Garment Bag (Sample)</span>
-</div>
-<input
-type="hidden"
-class="stackup-addon-variant-select stackup-mm-variant-select"
-value="sample-v2"
-data-price="3500"
-data-discounted-price="2975"
-data-available="true"
->
-</div>
-<div class="stackup-addon-price-wrap">
-<span class="stackup-addon-discounted-price">$29.75</span>
-<span class="stackup-addon-original-price">$35.00</span>
-</div>
-</div>
-</div>
+{% endfor %}
 {% endif %}
 </div>
 {% if show_total %}
@@ -474,62 +456,13 @@ style="display: none;"
 </div>
 {% endif %}
 <div class="stackup-addons-stock-alert" role="alert" style="display: none;">
-<span class="stackup-alert-icon">
-<svg
-width="16"
-height="16"
-viewBox="0 0 24 24"
-fill="none"
-stroke="currentColor"
-stroke-width="2.2"
-stroke-linecap="round"
-stroke-linejoin="round"
->
-<circle cx="12" cy="12" r="10"></circle>
-<line x1="12" y1="8" x2="12" y2="12"></line>
-<line x1="12" y1="16" x2="12.01" y2="16"></line>
-</svg>
-</span>
+<span class="stackup-alert-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg></span>
 <span class="stackup-addons-alert-text">This product is out of stock, not available</span>
 </div>
-<button
-type="button"
-class="stackup-addons-add-btn"
-data-main-variant="{{ main_variant.id | default: 'preview' }}"
->
-<span class="stackup-addons-btn-icon">
-<svg
-width="18"
-height="18"
-viewBox="0 0 24 24"
-fill="none"
-stroke="currentColor"
-stroke-width="2"
-stroke-linecap="round"
-stroke-linejoin="round"
->
-<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
-<line x1="3" y1="6" x2="21" y2="6"></line>
-<path d="M16 10a4 4 0 0 1-8 0"></path>
-</svg>
-</span>
-<span class="stackup-addons-btn-text">
-{{ button_text | default: 'Add to Cart with Add-Ons' }}
-</span>
-<span class="stackup-addons-btn-spinner" style="display: none;">
-<svg
-class="stackup-spin"
-width="16"
-height="16"
-viewBox="0 0 24 24"
-fill="none"
-stroke="currentColor"
-stroke-width="2.5"
->
-<circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
-<path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path>
-</svg>
-</span>
+<button type="button" class="stackup-addons-add-btn" data-main-variant="{{ main_variant.id | default: 'preview' }}">
+<span class="stackup-addons-btn-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg></span>
+<span class="stackup-addons-btn-text">{{ button_text | default: 'Add to Cart with Add-Ons' }}</span>
+<span class="stackup-addons-btn-spinner" style="display: none;"><svg class="stackup-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path></svg></span>
 </button>
 </div>
 {% endif %}

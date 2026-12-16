@@ -59,25 +59,48 @@ export default function VolumeWidgetPreview({
 
   // Settings with defaults matching volume_widget_settings
   const styles = {
+    outerBoxBg: widgetSettings?.styles?.outerBoxBg || "#ffffff",
     cardSurface: widgetSettings?.styles?.cardSurface || "#ffffff",
+    activeCardBg: widgetSettings?.styles?.activeCardBg || "#f8fafc",
     borderColor: widgetSettings?.styles?.borderColor || "#e5e7eb",
     borderWidth: widgetSettings?.styles?.borderWidth ?? 1,
     borderRadius: widgetSettings?.styles?.borderRadius ?? 14,
+    cardPadding: widgetSettings?.styles?.cardPadding ?? 14,
+    cardShadow: widgetSettings?.styles?.cardShadow || "soft",
     activeBorderColor: widgetSettings?.styles?.activeBorderColor || "#111827",
     activeBorderWidth: widgetSettings?.styles?.activeBorderWidth ?? 2,
+    headingColor: widgetSettings?.styles?.headingColor || "#0f172a",
+    headingSize: widgetSettings?.styles?.headingSize ?? 16,
+    headingWeight: widgetSettings?.styles?.headingWeight || "700",
+    textColor: widgetSettings?.styles?.textColor || "#0f172a",
+    subTextColor: widgetSettings?.styles?.subTextColor || "#64748b",
+    priceColor: widgetSettings?.styles?.priceColor || "#0f172a",
+    comparePriceColor: widgetSettings?.styles?.comparePriceColor || "#94a3b8",
+    pillBg: widgetSettings?.styles?.pillBg || "#f1f5f9",
+    pillTextColor: widgetSettings?.styles?.pillTextColor || "#334155",
+    radioColor: widgetSettings?.styles?.radioColor || widgetSettings?.styles?.activeBorderColor || "#111827",
     badgeBg: widgetSettings?.styles?.badgeBg || "#c50707",
     badgeTextColor: widgetSettings?.styles?.badgeTextColor || "#ffffff",
     buttonBg: widgetSettings?.styles?.buttonBg || "#111827",
     buttonTextColor: widgetSettings?.styles?.buttonTextColor || "#ffffff",
+    buttonRadius: widgetSettings?.styles?.buttonRadius ?? 12,
+    buttonSize: widgetSettings?.styles?.buttonSize || "medium",
     savingsBg: widgetSettings?.styles?.savingsBg || "#ecfdf5",
     savingsTextColor: widgetSettings?.styles?.savingsTextColor || "#059669",
   };
 
   const display = {
+    layout: widgetSettings?.display?.layout || "list",
+    showOuterBox: widgetSettings?.display?.showOuterBox !== false,
     showWidgetTitle: widgetSettings?.display?.showWidgetTitle !== false,
     showDivider: widgetSettings?.display?.showDivider !== false,
+    showRadio: widgetSettings?.display?.showRadio !== false,
     showBadge: widgetSettings?.display?.showBadge !== false,
+    showTierPill: widgetSettings?.display?.showTierPill !== false,
+    showComparePrice: widgetSettings?.display?.showComparePrice !== false,
+    showUnitPrice: widgetSettings?.display?.showUnitPrice !== false,
     showSavings: widgetSettings?.display?.showSavings !== false,
+    showAddButton: widgetSettings?.display?.showAddButton !== false,
   };
 
   const globalHeading = widgetSettings?.content?.heading || "{widgettitle}";
@@ -151,11 +174,11 @@ export default function VolumeWidgetPreview({
   const cardContent = (
     <div
       style={{
-        background: styles.cardSurface,
-        border: `${styles.borderWidth}px solid ${styles.borderColor}`,
-        borderRadius: `${styles.borderRadius}px`,
-        padding: "18px",
-        boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+        background: display.showOuterBox ? styles.outerBoxBg : "transparent",
+        border: display.showOuterBox ? `${styles.borderWidth}px solid ${styles.borderColor}` : "none",
+        borderRadius: display.showOuterBox ? `${styles.borderRadius}px` : "0px",
+        padding: display.showOuterBox ? "18px" : "0px",
+        boxShadow: display.showOuterBox ? "0 1px 3px rgba(0,0,0,0.04)" : "none",
       }}
     >
       {/* Widget Heading with Horizontal Divider Line */}
@@ -172,9 +195,9 @@ export default function VolumeWidgetPreview({
             <h3
               style={{
                 margin: 0,
-                fontSize: "16px",
-                fontWeight: 700,
-                color: "#111827",
+                fontSize: `${styles.headingSize}px`,
+                fontWeight: Number(styles.headingWeight) || 700,
+                color: styles.headingColor,
                 whiteSpace: "nowrap",
                 letterSpacing: "-0.01em",
               }}
@@ -243,7 +266,18 @@ export default function VolumeWidgetPreview({
       </div>
 
       {/* Tiers List */}
-      <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+      <div
+        style={
+          display.layout === "grid"
+            ? {
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
+                gap: "10px",
+                alignItems: "stretch",
+              }
+            : { display: "flex", flexDirection: "column", gap: "10px" }
+        }
+      >
         {normalizedTiers.map((tier, idx) => {
           const isSelected = idx === activeIndex;
           const qty = tier.quantity;
@@ -258,6 +292,7 @@ export default function VolumeWidgetPreview({
               tierTotal = basePrice * qty * (1 - tier.value / 100);
             }
           }
+          const tierUnit = qty > 0 ? tierTotal / qty : tierTotal;
 
           const rawTitle = tier.title || `Buy ${qty}`;
           const resolvedTitle = rawTitle.includes("{quantity}")
@@ -271,14 +306,30 @@ export default function VolumeWidgetPreview({
               style={{
                 position: "relative",
                 display: "flex",
-                alignItems: "center",
+                flexDirection: display.layout === "grid" ? "column" : "row",
+                alignItems: display.layout === "grid" ? "flex-start" : "center",
                 justifyContent: "space-between",
-                padding: "16px 18px",
-                borderRadius: `${Math.max(6, styles.borderRadius - 2)}px`,
-                border: isSelected
-                  ? `${styles.activeBorderWidth}px solid ${styles.activeBorderColor}`
-                  : `${styles.activeBorderWidth}px solid ${styles.borderColor}`,
-                background: "#ffffff",
+                gap: display.layout === "grid" ? "8px" : "12px",
+                padding: `${styles.cardPadding}px`,
+                minHeight: `${(styles.cardPadding ?? 14) * 2 + 48}px`,
+                boxSizing: "border-box",
+                borderRadius: `${styles.borderRadius}px`,
+                border: `${styles.borderWidth}px solid ${isSelected ? styles.activeBorderColor : styles.borderColor}`,
+                background: isSelected ? styles.activeCardBg : styles.cardSurface,
+                boxShadow: (() => {
+                  const baseShadow =
+                    styles.cardShadow === "none"
+                      ? "none"
+                      : styles.cardShadow === "elevated"
+                        ? "0 10px 24px -4px rgba(0,0,0,0.14)"
+                        : "0 2px 8px rgba(0,0,0,0.04)";
+                  const extraRing = Math.max(0, (styles.activeBorderWidth || 2) - (styles.borderWidth ?? 1));
+                  if (isSelected && extraRing > 0) {
+                    const ring = `inset 0 0 0 ${extraRing}px ${styles.activeBorderColor}`;
+                    return baseShadow !== "none" ? `${ring}, ${baseShadow}` : ring;
+                  }
+                  return baseShadow;
+                })(),
                 cursor: "pointer",
                 transition: "all 0.15s ease",
               }}
@@ -289,16 +340,17 @@ export default function VolumeWidgetPreview({
                   style={{
                     position: "absolute",
                     top: "-10px",
-                    right: "18px",
+                    right: "14px",
                     background: styles.badgeBg,
                     color: styles.badgeTextColor,
-                    fontSize: "11px",
+                    fontSize: "10px",
                     fontWeight: 700,
-                    padding: "2px 10px",
-                    borderRadius: "4px 4px 0 0",
+                    padding: "2px 9px",
+                    borderRadius: "12px",
                     letterSpacing: "0.02em",
                     boxShadow: "0 2px 4px rgba(0,0,0,0.18)",
                     zIndex: 2,
+                    whiteSpace: "nowrap",
                   }}
                 >
                   {tier.badge}
@@ -306,60 +358,78 @@ export default function VolumeWidgetPreview({
               )}
 
               {/* Left Side: Radio + Title + Pill Label */}
-              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                <div
-                  style={{
-                    width: "20px",
-                    height: "20px",
-                    borderRadius: "50%",
-                    border: isSelected
-                      ? `6px solid ${styles.activeBorderColor}`
-                      : "2px solid #9ca3af",
-                    background: "#ffffff",
-                    boxSizing: "border-box",
-                    flexShrink: 0,
-                    transition: "border 0.15s ease",
-                  }}
-                />
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                  <span style={{ fontSize: "15px", fontWeight: 700, color: "#111827" }}>
-                    {resolvedTitle}
-                  </span>
-                  {tier.label && (
-                    <span
-                      style={{
-                        background: "#f3f4f6",
-                        color: "#374151",
-                        padding: "2px 10px",
-                        borderRadius: "9999px",
-                        fontSize: "12px",
-                        fontWeight: 500,
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {tier.label}
+              <div style={{ display: "flex", alignItems: display.layout === "grid" ? "flex-start" : "center", gap: display.layout === "grid" ? "8px" : "10px", width: display.layout === "grid" ? "100%" : "auto" }}>
+                {display.showRadio && (
+                  <div
+                    style={{
+                      width: "18px",
+                      height: "18px",
+                      borderRadius: "50%",
+                      border: isSelected
+                        ? `6px solid ${styles.radioColor}`
+                        : `2px solid ${styles.borderColor}`,
+                      background: "transparent",
+                      boxSizing: "border-box",
+                      flexShrink: 0,
+                      marginTop: display.layout === "grid" ? "2px" : "0px",
+                      transition: "border 0.15s ease",
+                    }}
+                  />
+                )}
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                    <span style={{ fontSize: "14px", fontWeight: 700, color: styles.textColor }}>
+                      {resolvedTitle}
                     </span>
+                    {display.showTierPill && tier.label && (
+                      <span
+                        style={{
+                          background: styles.pillBg,
+                          color: styles.pillTextColor,
+                          padding: "2px 8px",
+                          borderRadius: "9999px",
+                          fontSize: "11px",
+                          fontWeight: 600,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {tier.label}
+                      </span>
+                    )}
+                  </div>
+                  {display.showUnitPrice && (
+                    <div style={{ fontSize: "11px", color: styles.subTextColor, marginTop: "2px" }}>
+                      {formatMoney(tierUnit, shopCurrency)} each
+                    </div>
                   )}
                 </div>
               </div>
 
               {/* Right Side: Total Price + Original Struck Price */}
-              <div style={{ textAlign: "right" }}>
+              <div
+                style={{
+                  textAlign: display.layout === "grid" ? "left" : "right",
+                  width: display.layout === "grid" ? "100%" : "auto",
+                  borderTop: display.layout === "grid" ? `1px solid ${styles.borderColor}` : "none",
+                  paddingTop: display.layout === "grid" ? "8px" : "0px",
+                  marginTop: display.layout === "grid" ? "auto" : "0px",
+                }}
+              >
                 <div
                   style={{
-                    fontSize: "16px",
+                    fontSize: "15px",
                     fontWeight: 700,
-                    color: "#111827",
+                    color: styles.priceColor,
                     letterSpacing: "-0.01em",
                   }}
                 >
                   {formatMoney(tierTotal, shopCurrency)}
                 </div>
-                {tierHasDiscount && (
+                {display.showComparePrice && tierHasDiscount && (
                   <div
                     style={{
-                      fontSize: "13px",
-                      color: "#9ca3af",
+                      fontSize: "12px",
+                      color: styles.comparePriceColor,
                       textDecoration: "line-through",
                       marginTop: "1px",
                     }}
@@ -374,45 +444,57 @@ export default function VolumeWidgetPreview({
       </div>
 
       {/* Footer / CTA Button */}
-      <div style={{ marginTop: "16px" }}>
-        <button
-          type="button"
-          style={{
-            width: "100%",
-            background: styles.buttonBg,
-            color: styles.buttonTextColor,
-            border: "none",
-            borderRadius: `${Math.max(6, styles.borderRadius - 4)}px`,
-            padding: "13px 16px",
-            fontSize: "14px",
-            fontWeight: 700,
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "8px",
-            boxShadow: "0 2px 4px rgba(0,0,0,0.08)",
-            transition: "opacity 0.15s ease",
-          }}
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+      <div style={{ marginTop: "14px" }}>
+        {display.showAddButton && (
+          <button
+            type="button"
+            style={{
+              width: "100%",
+              background: styles.buttonBg,
+              color: styles.buttonTextColor,
+              border: "none",
+              borderRadius: `${styles.buttonRadius}px`,
+              padding:
+                styles.buttonSize === "compact"
+                  ? "10px 14px"
+                  : styles.buttonSize === "large"
+                    ? "15px 20px"
+                    : "13px 16px",
+              fontSize:
+                styles.buttonSize === "compact"
+                  ? "13px"
+                  : styles.buttonSize === "large"
+                    ? "15px"
+                    : "14px",
+              fontWeight: 700,
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "8px",
+              boxShadow: "0 2px 4px rgba(0,0,0,0.08)",
+              transition: "opacity 0.15s ease",
+            }}
           >
-            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-            <line x1="3" y1="6" x2="21" y2="6" />
-            <path d="M16 10a4 4 0 0 1-8 0" />
-          </svg>
-          <span>
-            {customButtonText.replace(/\{quantity\}/gi, String(activeQty))} • {formatMoney(discountedTotal, shopCurrency)}
-          </span>
-        </button>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
+            <span>
+              {customButtonText.replace(/\{quantity\}/gi, String(activeQty))} • {formatMoney(discountedTotal, shopCurrency)}
+            </span>
+          </button>
+        )}
 
           {display.showSavings && savedAmount > 0 && (
             <div

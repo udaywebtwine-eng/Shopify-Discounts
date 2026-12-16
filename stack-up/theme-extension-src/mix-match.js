@@ -185,16 +185,24 @@ function getMixMatchTrackOfferId(widget) {
             slot.dataset.slotIndex = String(i);
 
             if (item) {
-              const img = document.createElement('img');
-              img.src = item.image || '';
-              img.alt = item.title || '';
+              const showThumbnails = widget.dataset.showThumbnails !== 'false';
+              if (showThumbnails && item.image) {
+                const img = document.createElement('img');
+                img.src = item.image;
+                img.alt = item.title || '';
+                slot.appendChild(img);
+              } else {
+                const label = document.createElement('span');
+                label.className = 'stackup-mm-slot-num';
+                label.textContent = (item.title || '').split(' ')[0] || 'Item';
+                slot.appendChild(label);
+              }
               const rmBtn = document.createElement('button');
               rmBtn.type = 'button';
               rmBtn.className = 'stackup-mm-slot-remove';
               rmBtn.dataset.removeSlot = item.boxId;
               rmBtn.title = 'Remove item';
               rmBtn.textContent = '×';
-              slot.appendChild(img);
               slot.appendChild(rmBtn);
             } else {
               if (showSlotNumbers) {

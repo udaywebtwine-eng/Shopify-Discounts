@@ -4,7 +4,7 @@ import { useAppBridge, SaveBar } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 import { checkAllThemeBlocksStatus } from "../utils/themeBlockStatus.server";
 import { syncAppStatusMetafield } from "../utils/appStatus.server";
-import VolumeWidgetPreview from "./components/Preview/VolumeWidgetPreview";
+import { formatMoney } from "../utils/currency";
 
 // Default settings used as fallback if merchant hasn't saved customizations yet
 const DEFAULT_SETTINGS = {
@@ -15,26 +15,198 @@ const DEFAULT_SETTINGS = {
     savingsText: "Save {amount} ({percentage}% OFF)",
   },
   styles: {
+    outerBoxBg: "#ffffff",
     cardSurface: "#ffffff",
+    activeCardBg: "#f8fafc",
     borderColor: "#e5e7eb",
     borderWidth: 1,
     borderRadius: 14,
+    cardPadding: 14,
+    cardShadow: "soft",
     activeBorderColor: "#111827",
     activeBorderWidth: 2,
+    headingColor: "#0f172a",
+    headingSize: 16,
+    headingWeight: "700",
+    textColor: "#0f172a",
+    subTextColor: "#64748b",
+    priceColor: "#0f172a",
+    comparePriceColor: "#94a3b8",
+    pillBg: "#f1f5f9",
+    pillTextColor: "#334155",
+    radioColor: "#111827",
     badgeBg: "#c50707",
     badgeTextColor: "#ffffff",
     buttonBg: "#111827",
     buttonTextColor: "#ffffff",
+    buttonRadius: 12,
+    buttonSize: "medium",
     savingsBg: "#ecfdf5",
     savingsTextColor: "#059669",
   },
   display: {
+    layout: "list",
+    showOuterBox: true,
     showWidgetTitle: true,
     showDivider: true,
+    showRadio: true,
     showBadge: true,
+    showTierPill: true,
+    showComparePrice: true,
+    showUnitPrice: true,
     showSavings: true,
+    showAddButton: true,
   },
 };
+
+const STYLE_PRESETS = [
+  {
+    id: "minimal-light",
+    name: "Minimal Light",
+    swatches: ["#ffffff", "#f8fafc", "#111827"],
+    styles: {
+      outerBoxBg: "#ffffff",
+      cardSurface: "#ffffff",
+      activeCardBg: "#f8fafc",
+      borderColor: "#e5e7eb",
+      borderWidth: 1,
+      borderRadius: 12,
+      cardPadding: 14,
+      cardShadow: "soft",
+      activeBorderColor: "#111827",
+      activeBorderWidth: 2,
+      headingColor: "#0f172a",
+      textColor: "#0f172a",
+      subTextColor: "#64748b",
+      priceColor: "#0f172a",
+      comparePriceColor: "#94a3b8",
+      pillBg: "#f1f5f9",
+      pillTextColor: "#334155",
+      radioColor: "#111827",
+      badgeBg: "#111827",
+      badgeTextColor: "#ffffff",
+      buttonBg: "#111827",
+      buttonTextColor: "#ffffff",
+      buttonRadius: 10,
+      savingsBg: "#ecfdf5",
+      savingsTextColor: "#059669",
+    },
+  },
+  {
+    id: "modern-purple",
+    name: "Modern Purple",
+    swatches: ["#ffffff", "#f5f3ff", "#6d28d9"],
+    styles: {
+      outerBoxBg: "#faf5ff",
+      cardSurface: "#ffffff",
+      activeCardBg: "#f5f3ff",
+      borderColor: "#ddd6fe",
+      borderWidth: 1,
+      borderRadius: 14,
+      cardPadding: 14,
+      cardShadow: "soft",
+      activeBorderColor: "#6d28d9",
+      activeBorderWidth: 2,
+      headingColor: "#3b0764",
+      textColor: "#1e1b4b",
+      subTextColor: "#6b7280",
+      priceColor: "#4c1d95",
+      comparePriceColor: "#9ca3af",
+      pillBg: "#ede9fe",
+      pillTextColor: "#5b21b6",
+      radioColor: "#6d28d9",
+      badgeBg: "#6d28d9",
+      badgeTextColor: "#ffffff",
+      buttonBg: "#6d28d9",
+      buttonTextColor: "#ffffff",
+      buttonRadius: 12,
+      savingsBg: "#ede9fe",
+      savingsTextColor: "#5b21b6",
+    },
+  },
+  {
+    id: "warm-sand",
+    name: "Warm Sand",
+    swatches: ["#fdfbf7", "#f5efe6", "#78350f"],
+    styles: {
+      outerBoxBg: "#faf6f0",
+      cardSurface: "#fdfbf7",
+      activeCardBg: "#f5efe6",
+      borderColor: "#e7dccb",
+      borderWidth: 1,
+      borderRadius: 12,
+      cardPadding: 14,
+      cardShadow: "none",
+      activeBorderColor: "#78350f",
+      activeBorderWidth: 2,
+      headingColor: "#451a03",
+      textColor: "#292524",
+      subTextColor: "#78716c",
+      priceColor: "#451a03",
+      comparePriceColor: "#a8a29e",
+      pillBg: "#fef3c7",
+      pillTextColor: "#92400e",
+      radioColor: "#78350f",
+      badgeBg: "#92400e",
+      badgeTextColor: "#ffffff",
+      buttonBg: "#78350f",
+      buttonTextColor: "#ffffff",
+      buttonRadius: 8,
+      savingsBg: "#fef3c7",
+      savingsTextColor: "#92400e",
+    },
+  },
+  {
+    id: "dark-mode",
+    name: "Dark Mode",
+    swatches: ["#111827", "#1f2937", "#f9fafb"],
+    styles: {
+      outerBoxBg: "#0b0f19",
+      cardSurface: "#111827",
+      activeCardBg: "#1f2937",
+      borderColor: "#374151",
+      borderWidth: 1,
+      borderRadius: 14,
+      cardPadding: 14,
+      cardShadow: "elevated",
+      activeBorderColor: "#f9fafb",
+      activeBorderWidth: 2,
+      headingColor: "#f9fafb",
+      textColor: "#f3f4f6",
+      subTextColor: "#9ca3af",
+      priceColor: "#ffffff",
+      comparePriceColor: "#6b7280",
+      pillBg: "#374151",
+      pillTextColor: "#f3f4f6",
+      radioColor: "#ffffff",
+      badgeBg: "#22c55e",
+      badgeTextColor: "#052e16",
+      buttonBg: "#ffffff",
+      buttonTextColor: "#111827",
+      buttonRadius: 10,
+      savingsBg: "#064e3b",
+      savingsTextColor: "#6ee7b7",
+    },
+  },
+];
+
+function mergeVolumeSettings(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  return {
+    content: { ...DEFAULT_SETTINGS.content, ...(src.content || {}) },
+    styles: { ...DEFAULT_SETTINGS.styles, ...(src.styles || {}) },
+    display: { ...DEFAULT_SETTINGS.display, ...(src.display || {}) },
+  };
+}
+
+function isLightHex(hex) {
+  const clean = (hex || "").replace("#", "").slice(0, 6);
+  if (clean.length !== 6) return true;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b >= 150;
+}
 
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
@@ -101,7 +273,7 @@ export const loader = async ({ request }) => {
     : `https://admin.shopify.com/store/${shopName}/themes/current/editor?context=apps`;
 
   return {
-    settings: savedSettings || DEFAULT_SETTINGS,
+    settings: mergeVolumeSettings(savedSettings),
     themeEditorUrl: blockDeepLinkUrl || themeEditorUrl,
     isBlockAdded,
     isAppEmbedEnabled,
@@ -190,9 +362,10 @@ export default function VolumeDiscountCustomize() {
     (navigation.state === "loading" && navigation.formMethod?.toLowerCase() === "post");
 
   // Form State
-  const [content, setContent] = useState(initialSettings.content || DEFAULT_SETTINGS.content);
-  const [styles, setStyles] = useState(initialSettings.styles || DEFAULT_SETTINGS.styles);
-  const [display, setDisplay] = useState(initialSettings.display || DEFAULT_SETTINGS.display);
+  const [content, setContent] = useState(initialSettings.content);
+  const [styles, setStyles] = useState(initialSettings.styles);
+  const [display, setDisplay] = useState(initialSettings.display);
+  const [selectedPreviewTierIdx, setSelectedPreviewTierIdx] = useState(1);
 
   // Accordion Expansion State
   const [expanded, setExpanded] = useState({
@@ -204,18 +377,34 @@ export default function VolumeDiscountCustomize() {
   // Track if changes have been made (Dirty check)
   const isDirty = useMemo(() => {
     return (
-      JSON.stringify(content) !== JSON.stringify(initialSettings.content || DEFAULT_SETTINGS.content) ||
-      JSON.stringify(styles) !== JSON.stringify(initialSettings.styles || DEFAULT_SETTINGS.styles) ||
-      JSON.stringify(display) !== JSON.stringify(initialSettings.display || DEFAULT_SETTINGS.display)
+      JSON.stringify(content) !== JSON.stringify(initialSettings.content) ||
+      JSON.stringify(styles) !== JSON.stringify(initialSettings.styles) ||
+      JSON.stringify(display) !== JSON.stringify(initialSettings.display)
     );
   }, [content, styles, display, initialSettings]);
 
   // Handle SaveBar discard
   const handleDiscard = () => {
-    setContent(initialSettings.content || DEFAULT_SETTINGS.content);
-    setStyles(initialSettings.styles || DEFAULT_SETTINGS.styles);
-    setDisplay(initialSettings.display || DEFAULT_SETTINGS.display);
+    setContent(initialSettings.content);
+    setStyles(initialSettings.styles);
+    setDisplay(initialSettings.display);
     shopify.saveBar?.hide("customize-volume-widget-savebar");
+  };
+
+  const handleApplyPreset = (preset) => {
+    setStyles((prev) => {
+      const next = { ...prev, ...preset.styles };
+      if (!display.showOuterBox && isLightHex(next.headingColor)) {
+        next.headingColor = "#0f172a";
+      }
+      return next;
+    });
+  };
+
+  const handleResetDefaults = () => {
+    setContent({ ...DEFAULT_SETTINGS.content });
+    setStyles({ ...DEFAULT_SETTINGS.styles });
+    setDisplay({ ...DEFAULT_SETTINGS.display });
   };
 
   // Handle SaveBar save
@@ -239,6 +428,28 @@ export default function VolumeDiscountCustomize() {
       shopify.toast.show(actionData.error, { isError: true });
     }
   }, [actionData, shopify]);
+
+  const previewShadow =
+    styles.cardShadow === "none"
+      ? "none"
+      : styles.cardShadow === "elevated"
+        ? "0 12px 28px -4px rgba(0,0,0,0.14), 0 4px 10px -2px rgba(0,0,0,0.06)"
+        : "0 4px 20px -2px rgba(0,0,0,0.06), 0 2px 6px -1px rgba(0,0,0,0.03)";
+  const previewButtonPadding =
+    styles.buttonSize === "compact" ? "10px 16px" : styles.buttonSize === "large" ? "16px 24px" : "14px 20px";
+  const previewButtonFontSize =
+    styles.buttonSize === "compact" ? "13px" : styles.buttonSize === "large" ? "16px" : "15px";
+  const isGridLayout = display.layout === "grid";
+
+  const previewTiers = [
+    { quantity: 1, discountPct: 0, title: "Buy 1", pill: "Standard", badge: "" },
+    { quantity: 2, discountPct: 10, title: "Buy 2", pill: "Save 10%", badge: content.badgeText || "Most popular" },
+    { quantity: 3, discountPct: 20, title: "Buy 3+", pill: "Save 20%", badge: "" },
+  ];
+  const unitPrice = 25;
+  const activeTier = previewTiers[selectedPreviewTierIdx] || previewTiers[1];
+  const activeOriginalTotal = unitPrice * activeTier.quantity;
+  const activeSavings = (activeOriginalTotal * activeTier.discountPct) / 100;
 
   return (
     <s-page heading="Volume Discount Customization">
@@ -304,6 +515,79 @@ export default function VolumeDiscountCustomize() {
             </s-banner>
           )}
 
+          {/* QUICK STYLE PRESETS */}
+          <s-section>
+            <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="center">
+              <s-stack direction="inline" gap="small-200" alignItems="center">
+                <s-icon type="magic" size="small" />
+                <s-heading size="small">Quick Style Presets</s-heading>
+              </s-stack>
+              <s-button
+                variant="tertiary"
+                tone="neutral"
+                onClick={handleResetDefaults}
+              >
+                Reset to Default
+              </s-button>
+            </s-grid>
+            <s-text tone="subdued" size="small">
+              Pick a ready-made look in one click, then adjust any color or size below.
+            </s-text>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gap: "8px",
+                marginTop: "10px",
+              }}
+            >
+              {STYLE_PRESETS.map((preset) => {
+                const isSelected =
+                  styles.cardSurface === preset.styles.cardSurface &&
+                  styles.buttonBg === preset.styles.buttonBg &&
+                  styles.activeBorderColor === preset.styles.activeBorderColor;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleApplyPreset(preset)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "8px",
+                      padding: "9px 11px",
+                      borderRadius: "8px",
+                      border: isSelected ? "1.5px solid #4f46e5" : "1px solid #e2e8f0",
+                      background: isSelected ? "#eef2ff" : "#ffffff",
+                      cursor: "pointer",
+                      textAlign: "left",
+                      transition: "all 0.12s ease",
+                    }}
+                  >
+                    <span style={{ fontSize: "12.5px", fontWeight: 600, color: "#0f172a" }}>
+                      {preset.name}
+                    </span>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}>
+                      {preset.swatches.map((hex, i) => (
+                        <span
+                          key={i}
+                          style={{
+                            width: "12px",
+                            height: "12px",
+                            borderRadius: "50%",
+                            background: hex,
+                            border: "1px solid rgba(15, 23, 42, 0.18)",
+                          }}
+                        />
+                      ))}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </s-section>
+
           {/* 1. CONTENT ACCORDION */}
           <s-section>
             <s-grid
@@ -334,27 +618,35 @@ export default function VolumeDiscountCustomize() {
                 <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   <s-text-field
-                    label="Widget Title / Heading (Use {widgettitle} variable)"
+                    label="Widget Heading"
                     value={content.heading}
                     onInput={(e) => setContent({ ...content, heading: e.target.value })}
                     placeholder="e.g. {widgettitle}"
-                    details="Use {widgettitle} to dynamically display each offer's individual title set in the offer editor (defaults to 'Buy more, Save more')."
+                    details="Use {widgettitle} to show each offer's own title (or type a fixed title for all offers)."
                   ></s-text-field>
 
                   <s-text-field
-                    label="Button Text (Use {quantity} variable)"
+                    label="Add to Cart Button Text"
                     value={content.buttonText}
                     onInput={(e) => setContent({ ...content, buttonText: e.target.value })}
                     placeholder="Add {quantity} to Cart"
-                    details="Use {quantity} to dynamically insert the number of items for the currently selected tier."
+                    details="Use {quantity} to automatically show the selected tier quantity (for example: Add 2 to Cart)."
                   ></s-text-field>
 
                   <s-text-field
-                    label="Default Badge Ribbon Label"
+                    label="Default Highlight Ribbon Text"
                     value={content.badgeText}
                     onInput={(e) => setContent({ ...content, badgeText: e.target.value })}
                     placeholder="Most popular"
-                    details="Default text displayed on highlight ribbons if not specified per tier."
+                    details="Shown on the highlighted tier when no custom ribbon text is set on the offer."
+                  ></s-text-field>
+
+                  <s-text-field
+                    label="Savings Banner Text"
+                    value={content.savingsText}
+                    onInput={(e) => setContent({ ...content, savingsText: e.target.value })}
+                    placeholder="Save {amount} ({percentage}% OFF)"
+                    details="Use {amount} for saved money and {percentage} for discount percent."
                   ></s-text-field>
                 </s-grid>
               </>
@@ -391,29 +683,55 @@ export default function VolumeDiscountCustomize() {
                 <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   {/* Surface & Border Colors */}
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                  <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
                     <s-color-field
-                      label="Card Background"
+                      label="Container Box Background"
+                      value={styles.outerBoxBg}
+                      onInput={(e) => setStyles({ ...styles, outerBoxBg: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, outerBoxBg: e.target.value })}
+                    ></s-color-field>
+
+                    <s-color-field
+                      label="Tier Card Background"
                       value={styles.cardSurface}
                       onInput={(e) => setStyles({ ...styles, cardSurface: e.target.value })}
                       onChange={(e) => setStyles({ ...styles, cardSurface: e.target.value })}
                     ></s-color-field>
 
                     <s-color-field
+                      label="Selected Tier Background"
+                      value={styles.activeCardBg}
+                      onInput={(e) => setStyles({ ...styles, activeCardBg: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, activeCardBg: e.target.value })}
+                    ></s-color-field>
+                  </s-grid>
+
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                    <s-color-field
                       label="Border Color"
                       value={styles.borderColor}
                       onInput={(e) => setStyles({ ...styles, borderColor: e.target.value })}
                       onChange={(e) => setStyles({ ...styles, borderColor: e.target.value })}
                     ></s-color-field>
+
+                    <s-select
+                      label="Tier Card Shadow"
+                      value={styles.cardShadow}
+                      onChange={(e) => setStyles({ ...styles, cardShadow: e.target.value })}
+                    >
+                      <s-option value="none">None (Flat)</s-option>
+                      <s-option value="soft">Soft Shadow</s-option>
+                      <s-option value="elevated">Elevated Shadow</s-option>
+                    </s-select>
                   </s-grid>
 
-                  {/* Border Radius & Width */}
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                  {/* Border Radius, Width & Padding */}
+                  <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
                     <s-number-field
                       label="Corner Radius (px)"
                       value={String(styles.borderRadius)}
                       min={0}
-                      max={50}
+                      max={32}
                       onInput={(e) => setStyles({ ...styles, borderRadius: Number(e.target.value) })}
                     ></s-number-field>
 
@@ -421,44 +739,137 @@ export default function VolumeDiscountCustomize() {
                       label="Border Width (px)"
                       value={String(styles.borderWidth)}
                       min={0}
-                      max={10}
+                      max={8}
                       onInput={(e) => setStyles({ ...styles, borderWidth: Number(e.target.value) })}
+                    ></s-number-field>
+
+                    <s-number-field
+                      label="Card Padding (px)"
+                      value={String(styles.cardPadding)}
+                      min={10}
+                      max={24}
+                      onInput={(e) => setStyles({ ...styles, cardPadding: Number(e.target.value) })}
                     ></s-number-field>
                   </s-grid>
 
                   <s-divider />
 
-                  {/* Active Card Border Color */}
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                  {/* Active Card Border & Radio */}
+                  <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
                     <s-color-field
-                      label="Active Tier Border Color"
+                      label="Selected Border Color"
                       value={styles.activeBorderColor}
                       onInput={(e) => setStyles({ ...styles, activeBorderColor: e.target.value })}
                       onChange={(e) => setStyles({ ...styles, activeBorderColor: e.target.value })}
                     ></s-color-field>
 
                     <s-number-field
-                      label="Active Border Width (px)"
+                      label="Selected Border (px)"
                       value={String(styles.activeBorderWidth || 2)}
                       min={1}
                       max={8}
                       onInput={(e) => setStyles({ ...styles, activeBorderWidth: Number(e.target.value) })}
                     ></s-number-field>
+
+                    <s-color-field
+                      label="Radio Accent Color"
+                      value={styles.radioColor}
+                      onInput={(e) => setStyles({ ...styles, radioColor: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, radioColor: e.target.value })}
+                    ></s-color-field>
                   </s-grid>
 
                   <s-divider />
 
-                  {/* Badge Ribbon Colors */}
+                  {/* Typography & Text Colors */}
                   <s-grid gridTemplateColumns="1fr 1fr" gap="base">
                     <s-color-field
-                      label="Badge Ribbon Background"
+                      label="Heading Color"
+                      value={styles.headingColor}
+                      onInput={(e) => setStyles({ ...styles, headingColor: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, headingColor: e.target.value })}
+                    ></s-color-field>
+
+                    <s-color-field
+                      label="Tier Title Color"
+                      value={styles.textColor}
+                      onInput={(e) => setStyles({ ...styles, textColor: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, textColor: e.target.value })}
+                    ></s-color-field>
+                  </s-grid>
+
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                    <s-color-field
+                      label="Subtitle & Per-Item Color"
+                      value={styles.subTextColor}
+                      onInput={(e) => setStyles({ ...styles, subTextColor: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, subTextColor: e.target.value })}
+                    ></s-color-field>
+
+                    <s-color-field
+                      label="Price Color"
+                      value={styles.priceColor}
+                      onInput={(e) => setStyles({ ...styles, priceColor: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, priceColor: e.target.value })}
+                    ></s-color-field>
+                  </s-grid>
+
+                  <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
+                    <s-color-field
+                      label="Original Price Color"
+                      value={styles.comparePriceColor}
+                      onInput={(e) => setStyles({ ...styles, comparePriceColor: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, comparePriceColor: e.target.value })}
+                    ></s-color-field>
+
+                    <s-number-field
+                      label="Heading Size (px)"
+                      value={String(styles.headingSize)}
+                      min={13}
+                      max={24}
+                      onInput={(e) => setStyles({ ...styles, headingSize: Number(e.target.value) })}
+                    ></s-number-field>
+
+                    <s-select
+                      label="Heading Weight"
+                      value={String(styles.headingWeight)}
+                      onChange={(e) => setStyles({ ...styles, headingWeight: e.target.value })}
+                    >
+                      <s-option value="600">Semibold</s-option>
+                      <s-option value="700">Bold</s-option>
+                      <s-option value="800">Extra Bold</s-option>
+                    </s-select>
+                  </s-grid>
+
+                  <s-divider />
+
+                  {/* Discount Pill & Highlight Ribbon */}
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                    <s-color-field
+                      label="Tier Tag Background"
+                      value={styles.pillBg}
+                      onInput={(e) => setStyles({ ...styles, pillBg: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, pillBg: e.target.value })}
+                    ></s-color-field>
+
+                    <s-color-field
+                      label="Tier Tag Text Color"
+                      value={styles.pillTextColor}
+                      onInput={(e) => setStyles({ ...styles, pillTextColor: e.target.value })}
+                      onChange={(e) => setStyles({ ...styles, pillTextColor: e.target.value })}
+                    ></s-color-field>
+                  </s-grid>
+
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                    <s-color-field
+                      label="Highlight Ribbon Background"
                       value={styles.badgeBg}
                       onInput={(e) => setStyles({ ...styles, badgeBg: e.target.value })}
                       onChange={(e) => setStyles({ ...styles, badgeBg: e.target.value })}
                     ></s-color-field>
 
                     <s-color-field
-                      label="Badge Ribbon Text"
+                      label="Highlight Ribbon Text"
                       value={styles.badgeTextColor}
                       onInput={(e) => setStyles({ ...styles, badgeTextColor: e.target.value })}
                       onChange={(e) => setStyles({ ...styles, badgeTextColor: e.target.value })}
@@ -482,6 +893,26 @@ export default function VolumeDiscountCustomize() {
                       onInput={(e) => setStyles({ ...styles, buttonTextColor: e.target.value })}
                       onChange={(e) => setStyles({ ...styles, buttonTextColor: e.target.value })}
                     ></s-color-field>
+                  </s-grid>
+
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                    <s-number-field
+                      label="Button Corner Radius (px)"
+                      value={String(styles.buttonRadius)}
+                      min={0}
+                      max={30}
+                      onInput={(e) => setStyles({ ...styles, buttonRadius: Number(e.target.value) })}
+                    ></s-number-field>
+
+                    <s-select
+                      label="Button Size"
+                      value={styles.buttonSize}
+                      onChange={(e) => setStyles({ ...styles, buttonSize: e.target.value })}
+                    >
+                      <s-option value="compact">Compact</s-option>
+                      <s-option value="medium">Medium</s-option>
+                      <s-option value="large">Large</s-option>
+                    </s-select>
                   </s-grid>
 
                   <s-divider />
@@ -536,28 +967,88 @@ export default function VolumeDiscountCustomize() {
               <>
                 <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                    <s-select
+                      label="Container Style"
+                      value={display.showOuterBox ? "boxed" : "plain"}
+                      onChange={(e) => {
+                        const boxed = e.target.value === "boxed";
+                        setDisplay({ ...display, showOuterBox: boxed });
+                        if (!boxed && isLightHex(styles.headingColor)) {
+                          setStyles((prev) => ({ ...prev, headingColor: "#0f172a" }));
+                        } else if (boxed && !isLightHex(styles.outerBoxBg) && !isLightHex(styles.headingColor)) {
+                          setStyles((prev) => ({ ...prev, headingColor: "#f9fafb" }));
+                        }
+                      }}
+                    >
+                      <s-option value="boxed">With Box (Card Container)</s-option>
+                      <s-option value="plain">Without Box (Transparent)</s-option>
+                    </s-select>
+
+                    <s-select
+                      label="Tier Layout"
+                      value={display.layout}
+                      onChange={(e) => setDisplay({ ...display, layout: e.target.value })}
+                    >
+                      <s-option value="list">Vertical List (Stacked)</s-option>
+                      <s-option value="grid">Compact Grid (Side-by-Side)</s-option>
+                    </s-select>
+                  </s-grid>
+
+                  <s-divider />
+
                   <s-checkbox
-                    label="Show widget title"
+                    label="Show widget heading"
                     checked={Boolean(display.showWidgetTitle)}
                     onChange={(e) => setDisplay({ ...display, showWidgetTitle: e.target.checked })}
                   ></s-checkbox>
 
                   <s-checkbox
-                    label="Show divider line next to title"
+                    label="Show divider line next to heading"
                     checked={Boolean(display.showDivider)}
                     onChange={(e) => setDisplay({ ...display, showDivider: e.target.checked })}
                   ></s-checkbox>
 
                   <s-checkbox
-                    label="Show badge ribbon (e.g. Most popular)"
+                    label="Show radio selector on each tier"
+                    checked={Boolean(display.showRadio)}
+                    onChange={(e) => setDisplay({ ...display, showRadio: e.target.checked })}
+                  ></s-checkbox>
+
+                  <s-checkbox
+                    label="Show highlight ribbon (e.g. Most popular)"
                     checked={Boolean(display.showBadge)}
                     onChange={(e) => setDisplay({ ...display, showBadge: e.target.checked })}
                   ></s-checkbox>
 
                   <s-checkbox
-                    label="Show Total Savings highlight banner"
+                    label="Show discount tag on tier (e.g. Save 10%)"
+                    checked={Boolean(display.showTierPill)}
+                    onChange={(e) => setDisplay({ ...display, showTierPill: e.target.checked })}
+                  ></s-checkbox>
+
+                  <s-checkbox
+                    label="Show original (strikethrough) price"
+                    checked={Boolean(display.showComparePrice)}
+                    onChange={(e) => setDisplay({ ...display, showComparePrice: e.target.checked })}
+                  ></s-checkbox>
+
+                  <s-checkbox
+                    label="Show per-item price"
+                    checked={Boolean(display.showUnitPrice)}
+                    onChange={(e) => setDisplay({ ...display, showUnitPrice: e.target.checked })}
+                  ></s-checkbox>
+
+                  <s-checkbox
+                    label="Show Total Savings banner"
                     checked={Boolean(display.showSavings)}
                     onChange={(e) => setDisplay({ ...display, showSavings: e.target.checked })}
+                  ></s-checkbox>
+
+                  <s-checkbox
+                    label="Show Add to Cart button inside widget"
+                    checked={Boolean(display.showAddButton)}
+                    onChange={(e) => setDisplay({ ...display, showAddButton: e.target.checked })}
                   ></s-checkbox>
                 </s-grid>
               </>
@@ -645,29 +1136,249 @@ export default function VolumeDiscountCustomize() {
               </div>
 
               {/* LIVE WIDGET PREVIEW */}
-              <VolumeWidgetPreview
-                title="Diwali Bumper Offer"
-                widgetTitle="Buy more, Save more"
-                products={[
-                  {
-                    title: "Premium Essential Hoodie",
-                    price: "125.40",
-                    image: "https://cdn.shopify.com/s/files/1/0533/2089/files/placeholder-images-lifestyle-1_large.png",
-                  },
-                ]}
-                tiers={[
-                  { quantity: 1, discountType: "none", value: 0, title: "Buy 1", label: "Standard", badge: "", isDefault: true },
-                  { quantity: 2, discountType: "percent", value: 10, title: "Buy 2", label: "Save 10%", badge: "Most popular", isDefault: false },
-                  { quantity: 3, discountType: "percent", value: 20, title: "Buy 3+", label: "Save 20%", badge: "", isDefault: false },
-                ]}
-                asSection={true}
-                shopCurrency={shopCurrency}
-                widgetSettings={{
-                  content,
-                  styles,
-                  display,
-                }}
-              />
+              <div
+                style={
+                  display.showOuterBox
+                    ? {
+                      background: styles.outerBoxBg,
+                      border: `${styles.borderWidth}px solid ${styles.borderColor}`,
+                      borderRadius: `${styles.borderRadius}px`,
+                      padding: "18px",
+                      boxShadow: previewShadow,
+                      transition: "all 0.15s ease",
+                    }
+                    : undefined
+                }
+              >
+                {/* Widget Heading */}
+                {display.showWidgetTitle && (
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "10px",
+                      marginBottom: "14px",
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: `${styles.headingSize}px`,
+                        fontWeight: Number(styles.headingWeight) || 700,
+                        color: styles.headingColor,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {(content.heading || "{widgettitle}")
+                        .replace(/{widgettitle}/gi, "Buy more, Save more")
+                        .replace(/{widgetname}/gi, "Volume Deal")}
+                    </span>
+                    {display.showDivider && (
+                      <div style={{ flex: 1, height: "1px", background: styles.borderColor }} />
+                    )}
+                  </div>
+                )}
+
+                {/* Tiers List / Grid */}
+                <div
+                  style={
+                    isGridLayout
+                      ? {
+                        display: "grid",
+                        gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                        gap: "10px",
+                        alignItems: "stretch",
+                      }
+                      : { display: "flex", flexDirection: "column", gap: "10px" }
+                  }
+                >
+                  {previewTiers.map((tier, idx) => {
+                    const isActive = idx === selectedPreviewTierIdx;
+                    const origTotal = unitPrice * tier.quantity;
+                    const finalTotal = origTotal * (1 - tier.discountPct / 100);
+                    const perUnit = finalTotal / tier.quantity;
+                    return (
+                      <div
+                        key={tier.quantity}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setSelectedPreviewTierIdx(idx)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") setSelectedPreviewTierIdx(idx);
+                        }}
+                        style={{
+                          position: "relative",
+                          background: isActive ? styles.activeCardBg : styles.cardSurface,
+                          border: `${styles.borderWidth}px solid ${isActive ? styles.activeBorderColor : styles.borderColor}`,
+                          borderRadius: `${styles.borderRadius}px`,
+                          padding: `${styles.cardPadding}px`,
+                          minHeight: `${(styles.cardPadding ?? 14) * 2 + 48}px`,
+                          boxSizing: "border-box",
+                          boxShadow: (() => {
+                            const extraRing = Math.max(0, (styles.activeBorderWidth || 2) - (styles.borderWidth ?? 1));
+                            if (isActive && extraRing > 0) {
+                              const ring = `inset 0 0 0 ${extraRing}px ${styles.activeBorderColor}`;
+                              return previewShadow && previewShadow !== "none" ? `${ring}, ${previewShadow}` : ring;
+                            }
+                            return previewShadow;
+                          })(),
+                          cursor: "pointer",
+                          display: "flex",
+                          flexDirection: isGridLayout ? "column" : "row",
+                          alignItems: isGridLayout ? "flex-start" : "center",
+                          justifyContent: "space-between",
+                          gap: isGridLayout ? "10px" : "12px",
+                          transition: "all 0.15s ease",
+                        }}
+                      >
+                        {/* Highlight Ribbon */}
+                        {display.showBadge && tier.badge && (
+                          <span
+                            style={{
+                              position: "absolute",
+                              top: "-10px",
+                              right: "12px",
+                              background: styles.badgeBg,
+                              color: styles.badgeTextColor,
+                              fontSize: "10px",
+                              fontWeight: 700,
+                              padding: "3px 9px",
+                              borderRadius: "12px",
+                              boxShadow: "0 2px 6px rgba(0,0,0,0.12)",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {tier.badge}
+                          </span>
+                        )}
+
+                        <div style={{ display: "flex", alignItems: isGridLayout ? "flex-start" : "center", gap: isGridLayout ? "8px" : "10px", minWidth: 0, width: isGridLayout ? "100%" : "auto" }}>
+                          {display.showRadio && (
+                            <span
+                              style={{
+                                width: "18px",
+                                height: "18px",
+                                borderRadius: "50%",
+                                border: `2px solid ${isActive ? styles.radioColor : styles.borderColor}`,
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                flexShrink: 0,
+                                marginTop: isGridLayout ? "2px" : "0px",
+                              }}
+                            >
+                              {isActive && (
+                                <span
+                                  style={{
+                                    width: "9px",
+                                    height: "9px",
+                                    borderRadius: "50%",
+                                    background: styles.radioColor,
+                                  }}
+                                />
+                              )}
+                            </span>
+                          )}
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                              <span style={{ fontSize: "14px", fontWeight: 700, color: styles.textColor }}>
+                                {tier.title}
+                              </span>
+                              {display.showTierPill && tier.pill && (
+                                <span
+                                  style={{
+                                    fontSize: "10.5px",
+                                    fontWeight: 600,
+                                    background: styles.pillBg,
+                                    color: styles.pillTextColor,
+                                    padding: "2px 7px",
+                                    borderRadius: "10px",
+                                  }}
+                                >
+                                  {tier.pill}
+                                </span>
+                              )}
+                            </div>
+                            {display.showUnitPrice && (
+                              <div style={{ fontSize: "11.5px", color: styles.subTextColor, marginTop: "2px" }}>
+                                {formatMoney(perUnit, shopCurrency)} each
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div
+                          style={{
+                            textAlign: isGridLayout ? "left" : "right",
+                            flexShrink: 0,
+                            width: isGridLayout ? "100%" : "auto",
+                            borderTop: isGridLayout ? `1px solid ${styles.borderColor}` : "none",
+                            paddingTop: isGridLayout ? "8px" : "0px",
+                            marginTop: isGridLayout ? "auto" : "0px",
+                          }}
+                        >
+                          <div style={{ fontSize: "15px", fontWeight: 800, color: styles.priceColor }}>
+                            {formatMoney(finalTotal, shopCurrency)}
+                          </div>
+                          {display.showComparePrice && tier.discountPct > 0 && (
+                            <div
+                              style={{
+                                fontSize: "11.5px",
+                                color: styles.comparePriceColor,
+                                textDecoration: "line-through",
+                              }}
+                            >
+                              {formatMoney(origTotal, shopCurrency)}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Total Savings Banner */}
+                {display.showSavings && activeTier.discountPct > 0 && (
+                  <div
+                    style={{
+                      marginTop: "12px",
+                      padding: "9px 12px",
+                      borderRadius: `${Math.max(6, styles.borderRadius - 4)}px`,
+                      background: styles.savingsBg,
+                      color: styles.savingsTextColor,
+                      fontSize: "12.5px",
+                      fontWeight: 700,
+                      textAlign: "center",
+                    }}
+                  >
+                    {(content.savingsText || "Save {amount} ({percentage}% OFF)")
+                      .replace("{amount}", formatMoney(activeSavings, shopCurrency))
+                      .replace("{percentage}", String(activeTier.discountPct))}
+                  </div>
+                )}
+
+                {/* Add to Cart Button */}
+                {display.showAddButton && (
+                  <button
+                    type="button"
+                    style={{
+                      width: "100%",
+                      marginTop: "12px",
+                      padding: previewButtonPadding,
+                      background: styles.buttonBg,
+                      color: styles.buttonTextColor,
+                      borderRadius: `${styles.buttonRadius}px`,
+                      border: "none",
+                      fontWeight: 700,
+                      fontSize: previewButtonFontSize,
+                      cursor: "pointer",
+                      boxShadow: "0 4px 12px rgba(0,0,0,0.12)",
+                      transition: "all 0.15s ease",
+                    }}
+                  >
+                    {(content.buttonText || "Add {quantity} to Cart").replace("{quantity}", String(activeTier.quantity))}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

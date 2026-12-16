@@ -23,37 +23,102 @@
 {% assign offer_widget_title = '' %}
 {% assign reward_product = null %}
 {% endif %}
-{% assign card_surface = custom_settings.styles.cardSurface | default: '#ffffff' %}
-{% assign border_color = custom_settings.styles.borderColor | default: '#e5e7eb' %}
-{% assign border_width = custom_settings.styles.borderWidth | default: 1 %}
-{% assign border_radius = custom_settings.styles.borderRadius | default: 12 %}
-{% assign badge_bg = custom_settings.styles.badgeBg | default: '#ede9fe' %}
-{% assign badge_color = custom_settings.styles.badgeTextColor | default: '#6366f1' %}
-{% assign plus_bg = custom_settings.styles.plusBg | default: badge_bg %}
-{% assign plus_color = custom_settings.styles.plusColor | default: badge_color %}
-{% assign button_bg = custom_settings.styles.buttonBg | default: '#1f2937' %}
-{% assign button_color = custom_settings.styles.buttonTextColor | default: '#ffffff' %}
-{% assign button_radius = custom_settings.styles.buttonBorderRadius | default: 8 %}
-{% assign show_widget_title = true %}
-{% if custom_settings.display.showWidgetTitle == false %}
-{% assign show_widget_title = false %}
-{% endif %}
-{% assign show_divider = true %}
-{% if custom_settings.display.showDivider == false %}
-{% assign show_divider = false %}
-{% endif %}
-{% assign show_plus_icon = true %}
-{% if custom_settings.display.showPlusIcon == false %}
-{% assign show_plus_icon = false %}
-{% endif %}
-{% assign show_badge = true %}
-{% if custom_settings.display.showBadge == false %}
-{% assign show_badge = false %}
-{% endif %}
-{% assign show_savings = true %}
-{% if custom_settings.display.showSavings == false %}
-{% assign show_savings = false %}
-{% endif %}
+{% liquid
+assign card_surface = custom_settings.styles.cardSurface | default: '#ffffff'
+assign item_card_bg = custom_settings.styles.itemCardBg | default: '#ffffff'
+assign border_color = custom_settings.styles.borderColor | default: '#e5e7eb'
+assign border_width = custom_settings.styles.borderWidth | default: 1
+assign border_radius = custom_settings.styles.borderRadius | default: 12
+assign card_padding = custom_settings.styles.cardPadding | default: 18
+assign card_shadow_mode = custom_settings.styles.cardShadow | default: 'soft'
+if card_shadow_mode == 'none'
+assign card_shadow = 'none'
+elsif card_shadow_mode == 'elevated'
+assign card_shadow = '0 12px 28px -4px rgba(0,0,0,0.14),0 4px 10px -2px rgba(0,0,0,0.06)'
+else
+assign card_shadow = '0 4px 20px -2px rgba(0,0,0,0.06),0 2px 6px -1px rgba(0,0,0,0.03)'
+endif
+assign heading_color = custom_settings.styles.headingColor | default: '#0f172a'
+assign heading_size = custom_settings.styles.headingSize | default: 16
+assign heading_weight = custom_settings.styles.headingWeight | default: '700'
+assign text_color = custom_settings.styles.textColor | default: '#0f172a'
+assign sub_text_color = custom_settings.styles.subTextColor | default: '#64748b'
+assign price_color = custom_settings.styles.priceColor | default: '#0f172a'
+assign compare_price_color = custom_settings.styles.comparePriceColor | default: '#94a3b8'
+assign tag_bg = custom_settings.styles.tagBg | default: '#f1f5f9'
+assign tag_text_color = custom_settings.styles.tagTextColor | default: '#334155'
+assign badge_bg = custom_settings.styles.badgeBg | default: '#ede9fe'
+assign badge_color = custom_settings.styles.badgeTextColor | default: '#6366f1'
+assign plus_bg = custom_settings.styles.plusBg | default: badge_bg
+assign plus_color = custom_settings.styles.plusColor | default: badge_color
+assign total_box_bg = custom_settings.styles.totalBoxBg | default: '#f9fafb'
+assign total_box_border = custom_settings.styles.totalBoxBorderColor | default: border_color
+assign img_radius = custom_settings.styles.imageRadius | default: 8
+assign img_size_mode = custom_settings.styles.imageSize | default: 'md'
+if img_size_mode == 'sm'
+assign img_size_px = 40
+elsif img_size_mode == 'lg'
+assign img_size_px = 60
+else
+assign img_size_px = 48
+endif
+assign button_bg = custom_settings.styles.buttonBg | default: '#1f2937'
+assign button_color = custom_settings.styles.buttonTextColor | default: '#ffffff'
+assign button_radius = custom_settings.styles.buttonBorderRadius | default: 10
+assign btn_size_mode = custom_settings.styles.buttonSize | default: 'medium'
+if btn_size_mode == 'compact'
+assign btn_padding = '10px 16px'
+assign btn_font_size = '13px'
+assign btn_min_height = '40px'
+elsif btn_size_mode == 'large'
+assign btn_padding = '16px 24px'
+assign btn_font_size = '16px'
+assign btn_min_height = '54px'
+else
+assign btn_padding = '14px 20px'
+assign btn_font_size = '15px'
+assign btn_min_height = '48px'
+endif
+assign layout_mode = custom_settings.display.layout | default: 'list'
+assign show_outer_box = true
+if custom_settings.display.showOuterBox == false
+assign show_outer_box = false
+endif
+assign show_widget_title = true
+if custom_settings.display.showWidgetTitle == false
+assign show_widget_title = false
+endif
+assign show_divider = true
+if custom_settings.display.showDivider == false
+assign show_divider = false
+endif
+assign show_images = true
+if custom_settings.display.showImages == false
+assign show_images = false
+endif
+assign show_step_tags = true
+if custom_settings.display.showStepTags == false
+assign show_step_tags = false
+endif
+assign show_plus_icon = true
+if custom_settings.display.showPlusIcon == false
+assign show_plus_icon = false
+endif
+assign show_badge = true
+if custom_settings.display.showBadge == false
+assign show_badge = false
+endif
+assign show_compare_price = true
+if custom_settings.display.showComparePrice == false
+assign show_compare_price = false
+endif
+assign show_savings = true
+if custom_settings.display.showSavings == false
+assign show_savings = false
+endif
+assign buy_tag_label = custom_settings.content.buyTagText | default: 'Buy {buy_qty}/{buy_qty}' | replace: '{buy_qty}', buy_qty
+assign get_tag_label = custom_settings.content.getTagText | default: 'Get {get_qty}/{get_qty}' | replace: '{get_qty}', get_qty
+%}
 {% assign total_items = buy_qty | plus: get_qty %}
 {% assign curr_sym = cart.currency.symbol | default: '$' %}
 {% if discount_type == 'F' %}
@@ -146,21 +211,40 @@
 <style>
 #stackup-bogo-widget {
   --stackup-bogo-card-surface: {{ card_surface }};
+  --stackup-bogo-item-bg: {{ item_card_bg }};
   --stackup-bogo-border-color: {{ border_color }};
   --stackup-bogo-border-width: {{ border_width }}px;
   --stackup-bogo-border-radius: {{ border_radius }}px;
+  --stackup-bogo-padding: {{ card_padding }}px;
+  --stackup-bogo-shadow: {{ card_shadow }};
+  --stackup-bogo-heading-color: {{ heading_color }};
+  --stackup-bogo-heading-size: {{ heading_size }}px;
+  --stackup-bogo-heading-weight: {{ heading_weight }};
+  --stackup-bogo-text-color: {{ text_color }};
+  --stackup-bogo-sub-text-color: {{ sub_text_color }};
+  --stackup-bogo-price-color: {{ price_color }};
+  --stackup-bogo-compare-color: {{ compare_price_color }};
+  --stackup-bogo-tag-bg: {{ tag_bg }};
+  --stackup-bogo-tag-color: {{ tag_text_color }};
   --stackup-bogo-badge-bg: {{ badge_bg }};
   --stackup-bogo-badge-color: {{ badge_color }};
   --stackup-bogo-plus-bg: {{ plus_bg }};
   --stackup-bogo-plus-color: {{ plus_color }};
+  --stackup-bogo-total-bg: {{ total_box_bg }};
+  --stackup-bogo-total-border: {{ total_box_border }};
+  --stackup-bogo-img-radius: {{ img_radius }}px;
+  --stackup-bogo-img-size: {{ img_size_px }}px;
   --stackup-bogo-button-bg: {{ button_bg }};
   --stackup-bogo-button-color: {{ button_color }};
   --stackup-bogo-button-radius: {{ button_radius }}px;
+  --stackup-bogo-button-padding: {{ btn_padding }};
+  --stackup-bogo-button-font-size: {{ btn_font_size }};
+  --stackup-bogo-button-min-height: {{ btn_min_height }};
 }
 </style>
 <div
 id="stackup-bogo-widget"
-class="stackup-bogo-container stackup-bogo-widget"
+class="stackup-bogo-container stackup-bogo-widget{% unless show_outer_box %} stackup-bogo-plain{% endunless %}{% if layout_mode == 'grid' %} stackup-bogo-grid{% endif %}"
 data-offer-id="{{ bogo_offer.id | default: bogo_offer.numericId | default: 'sample-offer' }}"
 data-is-active-offer="{% if is_active_offer %}true{% else %}false{% endif %}"
 data-is-editor="{% if is_editor %}true{% else %}false{% endif %}"
@@ -187,19 +271,24 @@ data-reward-currency-converted="{% if is_different_reward == false or reward_pro
 {% endif %}
 </div>
 {% endif %}
+<div class="stackup-bogo-cards">
 <div
 class="stackup-bogo-product-card stackup-bogo-buy-card"
 >
 <div class="stackup-bogo-product-row">
+{% if show_images %}
 <img
 class="stackup-bogo-product-image"
 src="{{ product.featured_image | image_url: width: 120 }}"
 alt="{{ product.title | escape }}"
 />
+{% endif %}
 <div class="stackup-bogo-product-info">
+{% if show_step_tags %}
 <div class="stackup-bogo-product-label">
-Buy {{ buy_qty }}/{{ buy_qty }}
+{{ buy_tag_label }}
 </div>
+{% endif %}
 <div class="stackup-bogo-product-title">
 {{ product.title }}
 </div>
@@ -255,16 +344,20 @@ data-price="{{ buy_price }}"
 class="stackup-bogo-product-card stackup-bogo-get-card"
 >
 <div class="stackup-bogo-product-row">
+{% if show_images %}
 <img
 class="stackup-bogo-product-image"
 src="{{ get_image }}"
 alt="{{ get_title | escape }}"
 />
+{% endif %}
 <div class="stackup-bogo-product-info">
 <div class="stackup-bogo-get-meta">
+{% if show_step_tags %}
 <span class="stackup-bogo-product-label">
-Get {{ get_qty }}/{{ get_qty }}
+{{ get_tag_label }}
 </span>
+{% endif %}
 {% if show_badge %}
 <span
 class="stackup-bogo-badge-text"
@@ -301,11 +394,13 @@ class="stackup-bogo-get-unit"
 {{ get_price | times: get_qty | money }}
 {% endif %}
 </div>
+{% if show_compare_price %}
 <div
 class="stackup-bogo-get-original"
 >
 {{ get_price | times: get_qty | money }}
 </div>
+{% endif %}
 </div>
 </div>
 {% if is_different_reward %}
@@ -364,6 +459,7 @@ data-title="{{ buy_variant.title | escape }}"
 />
 {% endif %}
 </div>
+</div>
 {% if show_savings %}
 <div class="stackup-bogo-summary">
 <div
@@ -387,42 +483,10 @@ class="stackup-bogo-grand-original"
 </div>
 </div>
 {% endif %}
-<button
-id="stackup-bogo-add-btn"
-class="stackup-bogo-add-btn"
-type="button"
->
-<span class="stackup-bogo-btn-icon">
-<svg
-width="16"
-height="16"
-viewBox="0 0 24 24"
-fill="none"
-stroke="currentColor"
-stroke-width="2"
-stroke-linecap="round"
-stroke-linejoin="round"
->
-<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
-<line x1="3" y1="6" x2="21" y2="6"></line>
-<path d="M16 10a4 4 0 0 1-8 0"></path>
-</svg>
-</span>
+<button id="stackup-bogo-add-btn" class="stackup-bogo-add-btn" type="button">
+<span class="stackup-bogo-btn-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg></span>
 <span class="stackup-bogo-btn-label">{{ resolved_button_text }}</span>
-<span class="stackup-bogo-btn-spinner">
-<svg
-class="stackup-spin"
-width="18"
-height="18"
-viewBox="0 0 24 24"
-fill="none"
-stroke="currentColor"
-stroke-width="2.5"
->
-<circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
-<path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path>
-</svg>
-</span>
+<span class="stackup-bogo-btn-spinner"><svg class="stackup-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path></svg></span>
 </button>
 </div>
 {% endif %}

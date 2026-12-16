@@ -62,6 +62,10 @@ function getVolumeTrackTarget(widget) {
       const activeBorder = widget.getAttribute('data-active-border') || '#111827';
       const activeWidth = widget.getAttribute('data-active-border-width') || '2';
       const normalBorder = widget.getAttribute('data-normal-border') || '#e5e7eb';
+      const normalWidth = widget.getAttribute('data-normal-border-width') || '1';
+      const activeBg = widget.getAttribute('data-active-bg') || '#f8fafc';
+      const normalBg = widget.getAttribute('data-normal-bg') || '#ffffff';
+      const radioColor = widget.getAttribute('data-radio-color') || activeBorder;
       const variantNotice = widget.querySelector('.stackup-volume-variant-notice');
       const eligibleVariantIds = (widget.dataset.eligibleVariantIds || '')
         .split(',')
@@ -186,23 +190,36 @@ function getVolumeTrackTarget(widget) {
         updateTierPricesForVariant(currentVariantId);
         const isEligible = applyVariantEligibility(currentVariantId);
 
+        const baseShadow = widget.style.getPropertyValue('--sv-shadow') || '0 4px 20px -2px rgba(0, 0, 0, 0.06), 0 2px 6px -1px rgba(0, 0, 0, 0.03)';
+        const extraRing = Math.max(0, (parseFloat(activeWidth) || 2) - (parseFloat(normalWidth) || 1));
+
         cards.forEach((c) => {
           const isSel = c === activeCard;
           c.style.setProperty(
             'border',
-            isSel ? activeWidth + 'px solid ' + activeBorder : activeWidth + 'px solid ' + normalBorder,
+            normalWidth + 'px solid ' + (isSel ? activeBorder : normalBorder),
             'important'
           );
+          if (isSel && extraRing > 0) {
+            c.style.setProperty(
+              'box-shadow',
+              `inset 0 0 0 ${extraRing}px ${activeBorder}${baseShadow && baseShadow !== 'none' ? ', ' + baseShadow : ''}`,
+              'important'
+            );
+          } else {
+            c.style.setProperty('box-shadow', baseShadow || 'none', 'important');
+          }
+          c.style.setProperty('background', isSel ? activeBg : normalBg, 'important');
           const radio = c.querySelector('.stackup-tier-radio');
           if (radio) {
-            radio.style.setProperty('border', isSel ? '6px solid ' + activeBorder : '2px solid #9ca3af', 'important');
+            radio.style.setProperty('border', isSel ? '6px solid ' + radioColor : '2px solid ' + normalBorder, 'important');
             radio.style.setProperty('display', 'flex', 'important');
             radio.style.setProperty('width', '20px', 'important');
             radio.style.setProperty('height', '20px', 'important');
             radio.style.setProperty('min-width', '20px', 'important');
             radio.style.setProperty('min-height', '20px', 'important');
             radio.style.setProperty('border-radius', '50%', 'important');
-            radio.style.setProperty('background', '#ffffff', 'important');
+            radio.style.setProperty('background', 'transparent', 'important');
             radio.style.setProperty('box-sizing', 'border-box', 'important');
             radio.style.setProperty('flex-shrink', '0', 'important');
           }

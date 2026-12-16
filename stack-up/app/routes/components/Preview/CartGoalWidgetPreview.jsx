@@ -17,7 +17,7 @@ export default function CartGoalWidgetPreview({
   widgetSettings = null,
   shopDomain = "",
   initialSubtotal = 65,
-  showSimulator = true,
+  showSimulator = false,
   previewMode = "drawer", // "drawer" | "page"
   currency = "",
 }) {
@@ -235,33 +235,57 @@ export default function CartGoalWidgetPreview({
     return null;
   }, [applyTo, collections, products]);
 
+  const previewShadow =
+    stylesConfig.cardShadow === "none"
+      ? "none"
+      : stylesConfig.cardShadow === "elevated"
+        ? "0 12px 28px -4px rgba(0,0,0,0.14), 0 4px 10px -2px rgba(0,0,0,0.06)"
+        : "0 4px 15px -3px rgba(0, 0, 0, 0.05), 0 2px 6px -2px rgba(0, 0, 0, 0.03)";
+  const showOuterBox = displayConfig.showOuterBox !== false;
+
   // Card element containing the progress bar
   const progressBarCard = (
     <div
-      style={{
-        backgroundColor: stylesConfig.cardSurface,
-        border: `${stylesConfig.borderWidth}px solid ${stylesConfig.borderColor}`,
-        borderRadius: `${stylesConfig.borderRadius || 14}px`,
-        padding: "16px 20px 14px 20px",
-        boxShadow: "0 4px 15px -3px rgba(0, 0, 0, 0.05), 0 2px 6px -2px rgba(0, 0, 0, 0.03)",
-        marginBottom: "16px",
-      }}
+      style={
+        showOuterBox
+          ? {
+            backgroundColor: stylesConfig.cardSurface,
+            border: `${stylesConfig.borderWidth ?? 1}px solid ${stylesConfig.borderColor}`,
+            borderRadius: `${stylesConfig.borderRadius || 12}px`,
+            padding: `${stylesConfig.cardPadding ?? 16}px 20px 14px 20px`,
+            boxShadow: previewShadow,
+            marginBottom: "16px",
+          }
+          : { marginBottom: "16px" }
+      }
     >
       {/* Optional Widget Title */}
       {displayConfig.showWidgetTitle && resolvedHeading && (
         <div
           style={{
-            fontSize: "11px",
-            fontWeight: "700",
-            textTransform: "uppercase",
-            letterSpacing: "0.08em",
-            color: stylesConfig.textColor,
-            opacity: 0.75,
+            display: "flex",
+            alignItems: "center",
+            justifyContent:
+              displayConfig.textAlign === "left"
+                ? "flex-start"
+                : displayConfig.textAlign === "right"
+                  ? "flex-end"
+                  : "center",
             marginBottom: "8px",
-            textAlign: "center",
           }}
         >
-          {resolvedHeading}
+          <div
+            style={{
+              fontSize: `${stylesConfig.headingSize ?? 15}px`,
+              fontWeight: Number(stylesConfig.headingWeight) || 700,
+              color: stylesConfig.headingColor || stylesConfig.textColor || "#0f172a",
+              minWidth: 0,
+              overflowWrap: "anywhere",
+              textAlign: displayConfig.textAlign || "center",
+            }}
+          >
+            {resolvedHeading}
+          </div>
         </div>
       )}
 
@@ -282,10 +306,11 @@ export default function CartGoalWidgetPreview({
               color: "#475569",
               border: "1px solid #e2e8f0",
               boxShadow: "0 1px 2px rgba(0, 0, 0, 0.03)",
-              maxWidth: "90%",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
+              maxWidth: "100%",
+              boxSizing: "border-box",
+              flexWrap: "wrap",
+              justifyContent: "center",
+              textAlign: "center",
             }}
           >
             {scopeBadgeText}
@@ -294,10 +319,10 @@ export default function CartGoalWidgetPreview({
       )}
 
       {/* Motivational Copy */}
-      <div style={{ textAlign: "center", marginBottom: "14px" }}>
+      <div style={{ textAlign: displayConfig.textAlign || "center", marginBottom: "14px" }}>
         <div
           style={{
-            fontSize: "14.5px",
+            fontSize: `${stylesConfig.messageSize ?? 13}px`,
             fontWeight: "600",
             color: stylesConfig.textColor || "#0f172a",
             lineHeight: "1.45",
@@ -313,8 +338,8 @@ export default function CartGoalWidgetPreview({
         <div
           style={{
             width: "100%",
-            height: `${Math.max(12, stylesConfig.barHeight || 12)}px`,
-            backgroundColor: stylesConfig.trackColor || "#eef2f6",
+            height: `${stylesConfig.barHeight || 8}px`,
+            backgroundColor: stylesConfig.trackColor || "#e2e8f0",
             borderRadius: "9999px",
             overflow: "hidden",
             boxShadow: "inset 0 1px 2px rgba(0, 0, 0, 0.05)",
@@ -325,9 +350,8 @@ export default function CartGoalWidgetPreview({
               width: `${progressPercent}%`,
               height: "100%",
               background: progressPercent >= 100
-                ? "linear-gradient(90deg, #10b981 0%, #059669 100%)"
-                : "linear-gradient(90deg, #22c55e 0%, #10b981 30%, #06b6d4 70%, #3b82f6 100%)",
-              boxShadow: "0 1px 4px rgba(6, 182, 212, 0.35)",
+                ? (stylesConfig.achievedColor || "#10b981")
+                : (stylesConfig.barColor || "#0f172a"),
               borderRadius: "9999px",
               transition: "width 0.4s cubic-bezier(0.25, 1, 0.5, 1)",
             }}
@@ -370,23 +394,21 @@ export default function CartGoalWidgetPreview({
               >
                 <div
                   style={{
-                    width: "28px",
-                    height: "28px",
+                    width: `${stylesConfig.dotSize || 22}px`,
+                    height: `${stylesConfig.dotSize || 22}px`,
                     borderRadius: "50%",
                     background: isAchieved
-                      ? "linear-gradient(135deg, #22c55e 0%, #06b6d4 100%)"
+                      ? (stylesConfig.achievedColor || "#10b981")
                       : "#ffffff",
-                    border: isAchieved ? "2.5px solid #ffffff" : "2.5px solid #e2e8f0",
-                    color: isAchieved ? "#ffffff" : "#64748b",
+                    border: `2px solid ${isAchieved ? (stylesConfig.achievedColor || "#10b981") : (stylesConfig.trackColor || "#e2e8f0")}`,
+                    color: isAchieved ? "#ffffff" : (stylesConfig.milestoneTextColor || "#64748b"),
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    fontSize: "13.5px",
+                    fontSize: "11px",
                     fontWeight: "700",
-                    boxShadow: isAchieved
-                      ? "0 0 0 2px rgba(6, 182, 212, 0.4), 0 3px 10px rgba(6, 182, 212, 0.45)"
-                      : "0 2px 8px rgba(0, 0, 0, 0.08)",
-                    transform: isAchieved ? "scale(1.1)" : "none",
+                    boxShadow: "0 1px 4px rgba(0, 0, 0, 0.12)",
+                    transform: isAchieved ? "scale(1.08)" : "none",
                     transition: "all 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
                   }}
                 >
@@ -409,20 +431,21 @@ export default function CartGoalWidgetPreview({
         >
           <div
             style={{
-              fontSize: "11.5px",
+              fontSize: "11px",
               fontWeight: "700",
               textTransform: "uppercase",
               letterSpacing: "0.04em",
-              color: stylesConfig.textColor || "#334155",
-              opacity: 0.85,
+              color: stylesConfig.milestoneTextColor || "#64748b",
               marginBottom: "10px",
               display: "flex",
+              flexWrap: "wrap",
               alignItems: "center",
               justifyContent: "space-between",
+              gap: "4px 8px",
             }}
           >
-            <span>Eligible Products to Unlock This Goal ({products.length}):</span>
-            <span style={{ fontSize: "11px", fontWeight: "500", color: "#64748b" }}>
+            <span>Eligible Products ({products.length})</span>
+            <span style={{ fontSize: "10.5px", fontWeight: "500" }}>
               Add to unlock discount
             </span>
           </div>
@@ -452,15 +475,16 @@ export default function CartGoalWidgetPreview({
                   key={pId}
                   style={{
                     display: "flex",
-                    alignItems: "center",
-                    gap: "10px",
+                    flexDirection: "column",
+                    gap: "8px",
                     padding: "8px 10px",
-                    background: "#f8fafc",
-                    border: "1px solid #e2e8f0",
+                    background: stylesConfig.cardSurface || "#f8fafc",
+                    border: `1px solid ${stylesConfig.borderColor || "#e2e8f0"}`,
                     borderRadius: "8px",
                     boxSizing: "border-box",
                   }}
                 >
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
                   {/* Thumbnail */}
                   <div
                     style={{
@@ -468,8 +492,8 @@ export default function CartGoalWidgetPreview({
                       height: "38px",
                       borderRadius: "6px",
                       overflow: "hidden",
-                      background: "#ffffff",
-                      border: "1px solid #e2e8f0",
+                      background: stylesConfig.trackColor || "#ffffff",
+                      border: `1px solid ${stylesConfig.borderColor || "#e2e8f0"}`,
                       flexShrink: 0,
                       display: "flex",
                       alignItems: "center",
@@ -496,7 +520,7 @@ export default function CartGoalWidgetPreview({
                       style={{
                         fontSize: "12px",
                         fontWeight: "600",
-                        color: "#0f172a",
+                        color: stylesConfig.textColor || "#0f172a",
                         overflow: "hidden",
                         textOverflow: "ellipsis",
                         whiteSpace: "nowrap",
@@ -509,9 +533,9 @@ export default function CartGoalWidgetPreview({
                       {p.title || "Product"}
                     </a>
 
-                    <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "3px" }}>
+                    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px", marginTop: "3px" }}>
                       {variantPrice > 0 && (
-                        <span style={{ fontSize: "11px", fontWeight: "600", color: "#475569" }}>
+                        <span style={{ fontSize: "11px", fontWeight: "600", color: stylesConfig.milestoneTextColor || "#475569" }}>
                           {formatMoney(variantPrice)}
                         </span>
                       )}
@@ -524,9 +548,9 @@ export default function CartGoalWidgetPreview({
                             fontSize: "11px",
                             padding: "2px 6px",
                             borderRadius: "4px",
-                            border: "1px solid #cbd5e1",
-                            background: "#ffffff",
-                            color: "#334155",
+                            border: `1px solid ${stylesConfig.borderColor || "#cbd5e1"}`,
+                            background: stylesConfig.cardSurface || "#ffffff",
+                            color: stylesConfig.textColor || "#334155",
                             maxWidth: "130px",
                             cursor: "pointer",
                           }}
@@ -540,9 +564,10 @@ export default function CartGoalWidgetPreview({
                       )}
                     </div>
                   </div>
+                  </div>
 
                   {/* Action Buttons */}
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "6px" }}>
                     <button
                       type="button"
                       onClick={() => {
@@ -552,7 +577,7 @@ export default function CartGoalWidgetPreview({
                       style={{
                         fontSize: "11.5px",
                         fontWeight: "600",
-                        padding: "5px 10px",
+                        padding: "5px 12px",
                         background: stylesConfig.barColor || "#0f172a",
                         color: "#ffffff",
                         border: "none",
@@ -575,10 +600,10 @@ export default function CartGoalWidgetPreview({
                       style={{
                         fontSize: "11px",
                         fontWeight: "500",
-                        padding: "4px 8px",
-                        background: "#ffffff",
-                        color: "#475569",
-                        border: "1px solid #cbd5e1",
+                        padding: "4px 10px",
+                        background: "transparent",
+                        color: stylesConfig.textColor || "#475569",
+                        border: `1px solid ${stylesConfig.borderColor || "#cbd5e1"}`,
                         borderRadius: "6px",
                         textDecoration: "none",
                         cursor: "pointer",
@@ -717,7 +742,6 @@ export default function CartGoalWidgetPreview({
                 {isFreeGiftUnlocked ? 3 : 2}
               </span>
             </div>
-            <span style={{ fontSize: "14px", color: "#9ca3af", cursor: "pointer" }}>✕</span>
           </div>
 
           {/* THE LIVE PROGRESS BAR */}

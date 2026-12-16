@@ -48,14 +48,45 @@ export default function SelectedWidgetPreview({
   // Settings with defaults matching selected_widget_settings
   const styles = {
     cardSurface: widgetSettings?.styles?.cardSurface || "#ffffff",
+    itemCardBg: widgetSettings?.styles?.itemCardBg || "#ffffff",
     borderColor: widgetSettings?.styles?.borderColor || "#e2e8f0",
+    borderWidth: widgetSettings?.styles?.borderWidth ?? 1,
     borderRadius: widgetSettings?.styles?.borderRadius ?? 12,
+    cardPadding: widgetSettings?.styles?.cardPadding ?? 18,
+    cardShadow: widgetSettings?.styles?.cardShadow || "soft",
+    headingColor: widgetSettings?.styles?.headingColor || "#0f172a",
+    headingSize: widgetSettings?.styles?.headingSize ?? 16,
+    headingWeight: widgetSettings?.styles?.headingWeight || "700",
+    textColor: widgetSettings?.styles?.textColor || "#0f172a",
+    subTextColor: widgetSettings?.styles?.subTextColor || "#64748b",
+    priceColor: widgetSettings?.styles?.priceColor || "#059669",
+    comparePriceColor: widgetSettings?.styles?.comparePriceColor || "#94a3b8",
+    imageRadius: widgetSettings?.styles?.imageRadius ?? 8,
+    imageSize: widgetSettings?.styles?.imageSize || "md",
+    totalBoxBg: widgetSettings?.styles?.totalBoxBg || "#f8fafc",
+    totalBoxBorderColor: widgetSettings?.styles?.totalBoxBorderColor || widgetSettings?.styles?.borderColor || "#e2e8f0",
     badgeBg: widgetSettings?.styles?.badgeBg || "#ecfdf5",
     badgeTextColor: widgetSettings?.styles?.badgeTextColor || "#065f46",
     buttonBg: widgetSettings?.styles?.buttonBg || "#0f172a",
     buttonTextColor: widgetSettings?.styles?.buttonTextColor || "#ffffff",
-    totalBoxBg: widgetSettings?.styles?.totalBoxBg || "#f8fafc",
+    buttonRadius: widgetSettings?.styles?.buttonRadius ?? (widgetSettings?.styles?.borderRadius ?? 12),
+    buttonSize: widgetSettings?.styles?.buttonSize || "medium",
   };
+
+  const cardShadowCss =
+    styles.cardShadow === "none"
+      ? "none"
+      : styles.cardShadow === "elevated"
+        ? "0 12px 28px -4px rgba(0, 0, 0, 0.14), 0 4px 10px -2px rgba(0, 0, 0, 0.06)"
+        : "0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 2px 6px -1px rgba(0, 0, 0, 0.02)";
+
+  const previewImagePx =
+    styles.imageSize === "sm" ? (asSection ? 30 : 40) : styles.imageSize === "lg" ? (asSection ? 42 : 56) : (asSection ? 34 : 48);
+
+  const btnHeight =
+    styles.buttonSize === "compact" ? (asSection ? "28px" : "36px") : styles.buttonSize === "large" ? (asSection ? "36px" : "48px") : (asSection ? "32px" : "42px");
+  const btnFontSize =
+    styles.buttonSize === "compact" ? (asSection ? "10.5px" : "13px") : styles.buttonSize === "large" ? (asSection ? "12px" : "15.5px") : (asSection ? "11px" : "14px");
 
   const globalHeading = widgetSettings?.content?.heading || "{widgettitle}";
   const offerHeading = widgetTitle?.trim() || "Special Add-Ons Just for You";
@@ -76,12 +107,16 @@ export default function SelectedWidgetPreview({
   };
 
   const display = {
+    layout: widgetSettings?.display?.layout || "list",
     showWidgetTitle: widgetSettings?.display?.showWidgetTitle !== false,
     showSubheading: widgetSettings?.display?.showSubheading !== false,
+    showImages: widgetSettings?.display?.showImages !== false,
+    showComparePrice: widgetSettings?.display?.showComparePrice !== false,
     showSaleBadge: widgetSettings?.display?.showSaleBadge !== false,
     showTotalBox: widgetSettings?.display?.showTotalBox !== false,
     checkByDefault: widgetSettings?.display?.checkByDefault !== false,
   };
+  const isGridLayout = display.layout === "grid";
 
   const currentTarget = targetProducts[selectedTargetIndex] || targetProducts[0] || {
     title: "Everyday Cotton Tee",
@@ -151,12 +186,13 @@ export default function SelectedWidgetPreview({
     <div
       style={{
         background: styles.cardSurface,
-        border: `1px solid ${styles.borderColor}`,
-        borderRadius: `${Math.max(8, styles.borderRadius - 2)}px`,
-        padding: "10px",
+        border: `${styles.borderWidth}px solid ${styles.borderColor}`,
+        borderRadius: `${styles.borderRadius}px`,
+        padding: asSection ? "10px" : `${styles.cardPadding}px`,
+        boxShadow: cardShadowCss,
         display: "flex",
         flexDirection: "column",
-        gap: "6px",
+        gap: asSection ? "6px" : "10px",
         boxSizing: "border-box",
         fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
       }}
@@ -174,9 +210,9 @@ export default function SelectedWidgetPreview({
         {display.showWidgetTitle && (
           <div
             style={{
-              fontSize: "12px",
-              fontWeight: 700,
-              color: "#0f172a",
+              fontSize: asSection ? "12px" : `${styles.headingSize}px`,
+              fontWeight: Number(styles.headingWeight) || 700,
+              color: styles.headingColor,
               display: "flex",
               alignItems: "center",
               gap: "5px",
@@ -211,9 +247,9 @@ export default function SelectedWidgetPreview({
       {display.showSubheading && content.subheading && (
         <div
           style={{
-            fontSize: "10px",
-            color: "#64748b",
-            lineHeight: 1.3,
+            fontSize: asSection ? "10px" : "13px",
+            color: styles.subTextColor,
+            lineHeight: 1.35,
             marginBottom: "2px",
           }}
         >
@@ -222,7 +258,17 @@ export default function SelectedWidgetPreview({
       )}
 
       {/* Add-ons list */}
-      <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+      <div
+        style={
+          isGridLayout
+            ? {
+                display: "grid",
+                gridTemplateColumns: asSection ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fit, minmax(140px, 1fr))",
+                gap: asSection ? "8px" : "10px",
+              }
+            : { display: "flex", flexDirection: "column", gap: "6px" }
+        }
+      >
         {effectiveAddons.map((item, idx) => {
           const checked = isChecked(item.id || idx);
           const origPrice = parsePrice(item.price) || 20.0;
@@ -238,13 +284,15 @@ export default function SelectedWidgetPreview({
               }}
               onClick={() => toggleCheck(item.id || idx)}
               style={{
+                position: "relative",
                 display: "flex",
-                alignItems: "center",
-                gap: "7px",
-                padding: "6px 8px",
-                background: "#ffffff",
-                border: `1px solid ${checked ? "#cbd5e1" : styles.borderColor}`,
-                borderRadius: `${Math.max(5, styles.borderRadius - 6)}px`,
+                flexDirection: isGridLayout ? "column" : "row",
+                alignItems: isGridLayout ? "stretch" : "center",
+                gap: isGridLayout ? "8px" : asSection ? "7px" : "10px",
+                padding: isGridLayout ? (asSection ? "8px" : "10px") : asSection ? "6px 8px" : "10px 12px",
+                background: styles.itemCardBg,
+                border: `1px solid ${styles.borderColor}`,
+                borderRadius: `${Math.max(5, styles.borderRadius - 4)}px`,
                 cursor: "pointer",
                 transition: "all 0.15s ease",
               }}
@@ -252,16 +300,21 @@ export default function SelectedWidgetPreview({
               {/* Checkbox */}
               <div
                 style={{
-                  width: "15px",
-                  height: "15px",
-                  borderRadius: "3px",
-                  background: checked ? styles.buttonBg : "#ffffff",
-                  border: checked ? `1px solid ${styles.buttonBg}` : "1px solid #cbd5e1",
+                  position: isGridLayout ? "absolute" : "static",
+                  top: isGridLayout ? (asSection ? "12px" : "16px") : undefined,
+                  right: isGridLayout ? (asSection ? "12px" : "16px") : undefined,
+                  zIndex: isGridLayout ? 2 : undefined,
+                  width: asSection ? "15px" : "18px",
+                  height: asSection ? "15px" : "18px",
+                  borderRadius: "4px",
+                  background: checked ? styles.buttonBg : styles.itemCardBg,
+                  border: checked ? `1px solid ${styles.buttonBg}` : `1px solid ${styles.borderColor}`,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   color: styles.buttonTextColor,
                   flexShrink: 0,
+                  boxShadow: isGridLayout ? "0 1px 4px rgba(0, 0, 0, 0.14)" : undefined,
                 }}
               >
                 {checked && (
@@ -272,38 +325,40 @@ export default function SelectedWidgetPreview({
               </div>
 
               {/* Thumb */}
-              <div
-                style={{
-                  width: "34px",
-                  height: "34px",
-                  borderRadius: "5px",
-                  border: "1px solid #f1f5f9",
-                  background: "#f8fafc",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  overflow: "hidden",
-                  flexShrink: 0,
-                }}
-              >
-                {item.image ? (
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                  />
-                ) : (
-                  <span style={{ fontSize: "14px" }}>🎁</span>
-                )}
-              </div>
-
-              {/* Title & Qty Pill */}
-              <div style={{ flex: 1, minWidth: 0 }}>
+              {display.showImages && (
                 <div
                   style={{
-                    fontSize: "11px",
+                    width: isGridLayout ? "100%" : `${previewImagePx}px`,
+                    height: isGridLayout ? (asSection ? "78px" : "115px") : `${previewImagePx}px`,
+                    borderRadius: `${styles.imageRadius}px`,
+                    border: `1px solid ${styles.borderColor}`,
+                    background: "#f8fafc",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    overflow: "hidden",
+                    flexShrink: 0,
+                  }}
+                >
+                  {item.image ? (
+                    <img
+                      src={item.image}
+                      alt={item.title}
+                      style={{ width: "100%", height: "100%", objectFit: isGridLayout ? "cover" : "contain" }}
+                    />
+                  ) : (
+                    <span style={{ fontSize: isGridLayout ? "28px" : previewImagePx >= 48 ? "18px" : "14px" }}>🎁</span>
+                  )}
+                </div>
+              )}
+
+              {/* Title & Qty Pill */}
+              <div style={{ flex: 1, minWidth: 0, paddingRight: isGridLayout && !display.showImages ? "24px" : undefined }}>
+                <div
+                  style={{
+                    fontSize: asSection ? "11px" : "13.5px",
                     fontWeight: 600,
-                    color: "#0f172a",
+                    color: styles.textColor,
                     lineHeight: 1.25,
                     wordBreak: "break-word",
                   }}
@@ -331,12 +386,24 @@ export default function SelectedWidgetPreview({
               </div>
 
               {/* Price */}
-              <div style={{ textAlign: "right", flexShrink: 0 }}>
-                <div style={{ fontSize: "11px", fontWeight: 700, color: discPct > 0 ? "#059669" : "#0f172a" }}>
+              <div
+                style={
+                  isGridLayout
+                    ? {
+                        display: "flex",
+                        alignItems: "baseline",
+                        justifyContent: "space-between",
+                        gap: "6px",
+                        marginTop: "auto",
+                      }
+                    : { textAlign: "right", flexShrink: 0 }
+                }
+              >
+                <div style={{ fontSize: asSection ? "11px" : "14px", fontWeight: 700, color: discPct > 0 ? styles.priceColor : styles.textColor }}>
                   {formatMoney(discPrice, shopCurrency)}
                 </div>
-                {discPct > 0 && (
-                  <div style={{ fontSize: "9px", color: "#94a3b8", textDecoration: "line-through", marginTop: "1px" }}>
+                {display.showComparePrice && discPct > 0 && (
+                  <div style={{ fontSize: asSection ? "9px" : "11.5px", color: styles.comparePriceColor, textDecoration: "line-through", marginTop: isGridLayout ? 0 : "1px" }}>
                     {formatMoney(origPrice, shopCurrency)}
                   </div>
                 )}
@@ -350,9 +417,9 @@ export default function SelectedWidgetPreview({
       {display.showTotalBox && (
         <div
           style={{
-            padding: "8px 10px",
+            padding: asSection ? "8px 10px" : "12px 14px",
             background: styles.totalBoxBg,
-            border: `1px solid ${styles.borderColor}`,
+            border: `1px solid ${styles.totalBoxBorderColor}`,
             borderRadius: `${Math.max(6, styles.borderRadius - 4)}px`,
             display: "flex",
             alignItems: "center",
@@ -364,9 +431,9 @@ export default function SelectedWidgetPreview({
           <div>
             <div
               style={{
-                fontSize: "9px",
+                fontSize: asSection ? "9px" : "10.5px",
                 fontWeight: 600,
-                color: "#64748b",
+                color: styles.subTextColor,
                 textTransform: "uppercase",
                 letterSpacing: "0.04em",
               }}
@@ -374,14 +441,14 @@ export default function SelectedWidgetPreview({
               TOTAL WITH {checkedCount} ADD-ON{checkedCount !== 1 ? "S" : ""}
             </div>
             <div style={{ display: "flex", alignItems: "baseline", gap: "5px", marginTop: "1px" }}>
-              <span style={{ fontSize: "14px", fontWeight: 800, color: "#0f172a" }}>
+              <span style={{ fontSize: asSection ? "14px" : "18px", fontWeight: 800, color: styles.textColor }}>
                 {formatMoney(finalTotal, shopCurrency)}
               </span>
-              {totalSavings > 0 && (
+              {display.showComparePrice && totalSavings > 0 && (
                 <span
                   style={{
-                    fontSize: "10px",
-                    color: "#94a3b8",
+                    fontSize: asSection ? "10px" : "13px",
+                    color: styles.comparePriceColor,
                     textDecoration: "line-through",
                   }}
                 >
@@ -418,19 +485,19 @@ export default function SelectedWidgetPreview({
         type="button"
         style={{
           width: "100%",
-          height: "32px",
-          padding: "0 12px",
+          height: btnHeight,
+          padding: "0 14px",
           background: styles.buttonBg,
           color: styles.buttonTextColor,
-          borderRadius: `${Math.max(6, styles.borderRadius - 4)}px`,
+          borderRadius: `${styles.buttonRadius}px`,
           border: "none",
           fontWeight: 700,
-          fontSize: "11px",
+          fontSize: btnFontSize,
           cursor: "pointer",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          gap: "5px",
+          gap: "6px",
           boxShadow: "0 1px 4px rgba(0, 0, 0, 0.08)",
           marginTop: "2px",
         }}

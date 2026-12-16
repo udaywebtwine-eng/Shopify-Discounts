@@ -30,7 +30,7 @@ const OFFER_TYPES = [
   {
     type: "PAIRED",
     title: "Frequently Bought",
-    image: "/img1.png",
+    image: "/new-1.png",
     description:
       "Pair complementary products together on your product page. When customers add both to cart, they unlock an instant bundle discount.",
     path: "/app/offers/paired/create",
@@ -39,7 +39,7 @@ const OFFER_TYPES = [
   {
     type: "SELECTED",
     title: "Product Add-ons",
-    image: "/img2.png",
+    image: "/new-2.png",
     description:
       "Recommend high-converting add-on products with simple checkboxes on the product page. Customers get special discounts only on add-ons.",
     path: "/app/offers/selected/create",
@@ -48,7 +48,7 @@ const OFFER_TYPES = [
   {
     type: "VOLUME",
     title: "Volume Discount",
-    image: "/img3.png",
+    image: "/new-3.png",
     description:
       "Motivate shoppers to purchase higher quantities with tiered volume discounts. Automatic savings are calculated and applied at checkout.",
     path: "/app/offers/volume/create",
@@ -57,7 +57,7 @@ const OFFER_TYPES = [
   {
     type: "BOGO",
     title: "BOGO & Buy X Get Y",
-    image: "/img4.png",
+    image: "/new-4.png",
     description:
       "Reward customers with free items or special deals when purchasing qualifying items. Fully supports Buy 1 Get 1 and tiered gifts.",
     path: "/app/offers/bogo/create",
@@ -66,7 +66,7 @@ const OFFER_TYPES = [
   {
     type: "CART_GOAL",
     title: "Cart Goal",
-    image: "/img5.png",
+    image: "/new-6.png",
     description:
       "Boost order value inside the cart drawer with an animated progress bar. Motivate shoppers to unlock tiered discounts and rewards.",
     path: "/app/offers/cart-goal/create",
@@ -75,7 +75,7 @@ const OFFER_TYPES = [
   {
     type: "MIX_MATCH",
     title: "Mix & Match",
-    image: "/img6.png",
+    image: "/new-6.png",
     description:
       "Let shoppers fill a custom box with products they choose. The more items they add, the bigger discount they unlock.",
     path: "/app/offers/mix-match/create",
@@ -84,7 +84,7 @@ const OFFER_TYPES = [
   {
     type: "PRODUCT_DISCOUNT",
     title: "Product Discount",
-    image: "/img3.png",
+    image: "/new-7.png",
     description:
       "Run storewide, collection, or product-specific percentage and fixed-amount sales with a live countdown announcement bar and sale badges.",
     path: "/app/offers/product-discount/create",

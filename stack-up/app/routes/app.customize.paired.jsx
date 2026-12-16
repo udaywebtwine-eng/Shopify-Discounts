@@ -1080,26 +1080,15 @@ export default function PairedProductsCustomize() {
                 )}
 
                 {/* Products Stack / Grid */}
-                <div
-                  style={
-                    isGridLayout
-                      ? {
-                        display: "grid",
-                        gridTemplateColumns: display.showPlusIcon ? "1fr auto 1fr" : "1fr 1fr",
-                        gap: "8px",
-                        alignItems: "stretch",
-                      }
-                      : { display: "flex", flexDirection: "column", gap: "8px" }
-                  }
-                >
-                  {/* Item 1: Main Product */}
+                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                  {/* Item 1: Main Product (always List) */}
                   <div
                     style={{
                       display: "flex",
-                      flexDirection: isGridLayout ? "column" : "row",
-                      alignItems: isGridLayout ? "flex-start" : "center",
-                      gap: isGridLayout ? "8px" : "12px",
-                      padding: isGridLayout ? "12px" : "10px 12px",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: "12px",
+                      padding: "10px 12px",
                       background: styles.itemCardBg,
                       border: `1px solid ${styles.borderColor}`,
                       borderRadius: `${Math.max(6, styles.borderRadius - 4)}px`,
@@ -1111,27 +1100,10 @@ export default function PairedProductsCustomize() {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "space-between",
-                        width: isGridLayout ? "100%" : "auto",
+                        width: "auto",
                         gap: "10px",
                       }}
                     >
-                      <div
-                        style={{
-                          width: "20px",
-                          height: "20px",
-                          borderRadius: "5px",
-                          background: styles.buttonBg,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          color: styles.buttonTextColor,
-                          flexShrink: 0,
-                        }}
-                      >
-                        <svg width="11" height="9" viewBox="0 0 11 9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="1.5 4.5 4 7 9.5 1.5" />
-                        </svg>
-                      </div>
                       {display.showImages && (
                         <div
                           style={{
@@ -1151,7 +1123,7 @@ export default function PairedProductsCustomize() {
                         </div>
                       )}
                     </div>
-                    <div style={{ flex: 1, minWidth: 0, width: isGridLayout ? "100%" : "auto" }}>
+                    <div style={{ flex: 1, minWidth: 0, width: "auto" }}>
                       <div style={{ fontSize: "14px", fontWeight: 600, color: styles.textColor }}>Everyday Cotton Tee</div>
                       <div style={{ fontSize: "12px", color: styles.subTextColor, marginTop: "2px" }}>Size: M • White</div>
                       <div style={{ marginTop: "4px" }}>
@@ -1160,7 +1132,7 @@ export default function PairedProductsCustomize() {
                         </span>
                       </div>
                     </div>
-                    <div style={{ textAlign: isGridLayout ? "left" : "right", flexShrink: 0 }}>
+                    <div style={{ textAlign: "right", flexShrink: 0 }}>
                       <div style={{ fontSize: "15px", fontWeight: 700, color: styles.priceColor }}>{formatMoney(48, shopCurrency)}</div>
                       <div style={{ fontSize: "11px", color: styles.subTextColor, fontWeight: 500, marginTop: "2px" }}>({formatMoney(24, shopCurrency)} each)</div>
                     </div>
@@ -1168,126 +1140,188 @@ export default function PairedProductsCustomize() {
 
                   {/* Plus Icon Separator */}
                   {display.showPlusIcon && (
-                    isGridLayout ? (
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
-                        <div
-                          style={{
-                            width: "24px",
-                            height: "24px",
-                            borderRadius: "50%",
-                            background: styles.plusIconBg,
-                            color: styles.plusIconColor,
-                            border: `1px solid ${styles.borderColor}`,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            fontSize: "14px",
-                            fontWeight: "bold",
-                            boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
-                            flexShrink: 0,
-                          }}
-                        >
-                          +
-                        </div>
-                      </div>
-                    ) : (
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", margin: "-2px 0" }}>
-                        <div style={{ flex: 1, height: "1px", background: styles.borderColor, opacity: 0.5 }} />
-                        <div
-                          style={{
-                            width: "24px",
-                            height: "24px",
-                            borderRadius: "50%",
-                            background: styles.plusIconBg,
-                            color: styles.plusIconColor,
-                            border: `1px solid ${styles.borderColor}`,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            fontSize: "14px",
-                            fontWeight: "bold",
-                            boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
-                            flexShrink: 0,
-                          }}
-                        >
-                          +
-                        </div>
-                        <div style={{ flex: 1, height: "1px", background: styles.borderColor, opacity: 0.5 }} />
-                      </div>
-                    )
-                  )}
-
-                  {/* Item 2: Sub / Add-on Product */}
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: isGridLayout ? "column" : "row",
-                      alignItems: isGridLayout ? "flex-start" : "center",
-                      gap: isGridLayout ? "8px" : "12px",
-                      padding: isGridLayout ? "12px" : "10px 12px",
-                      background: styles.itemCardBg,
-                      border: `1px solid ${styles.borderColor}`,
-                      borderRadius: `${Math.max(6, styles.borderRadius - 4)}px`,
-                      boxShadow: "0 1px 2px rgba(0,0,0,0.02)",
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        width: isGridLayout ? "100%" : "auto",
-                        gap: "10px",
-                      }}
-                    >
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", margin: "-2px 0" }}>
+                      <div style={{ flex: 1, height: "1px", background: styles.borderColor, opacity: 0.5 }} />
                       <div
                         style={{
-                          width: "20px",
-                          height: "20px",
-                          borderRadius: "5px",
-                          background: styles.buttonBg,
+                          width: "24px",
+                          height: "24px",
+                          borderRadius: "50%",
+                          background: styles.plusIconBg,
+                          color: styles.plusIconColor,
+                          border: `1px solid ${styles.borderColor}`,
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          color: styles.buttonTextColor,
+                          fontSize: "14px",
+                          fontWeight: "bold",
+                          boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
                           flexShrink: 0,
                         }}
                       >
-                        <svg width="11" height="9" viewBox="0 0 11 9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="1.5 4.5 4 7 9.5 1.5" />
-                        </svg>
+                        +
                       </div>
-                      {display.showImages && (
+                      <div style={{ flex: 1, height: "1px", background: styles.borderColor, opacity: 0.5 }} />
+                    </div>
+                  )}
+
+                  {/* Sub / Add-on Product(s) (List or Grid) */}
+                  <div
+                    style={
+                      isGridLayout
+                        ? {
+                          display: "grid",
+                          gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                          gap: "8px",
+                          alignItems: "stretch",
+                        }
+                        : { display: "flex", flexDirection: "column", gap: "8px" }
+                    }
+                  >
+
+                    {/* Item 2: Sub / Add-on Product */}
+                    {isGridLayout ? (
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "10px",
+                          padding: "12px",
+                          background: styles.itemCardBg,
+                          border: `1px solid ${styles.borderColor}`,
+                          borderRadius: `${Math.max(6, styles.borderRadius - 4)}px`,
+                          boxShadow: "0 1px 2px rgba(0,0,0,0.02)",
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "flex-start", gap: "10px" }}>
+                          {display.showImages && (
+                            <div
+                              style={{
+                                width: `${previewImagePx}px`,
+                                height: `${previewImagePx}px`,
+                                background: "#f8fafc",
+                                border: `1px solid ${styles.borderColor}`,
+                                borderRadius: `${styles.imageRadius}px`,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                fontSize: previewImagePx >= 56 ? "26px" : "21px",
+                                flexShrink: 0,
+                              }}
+                            >
+                              🧢
+                            </div>
+                          )}
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            {display.showSubProductLabel && content.subProductLabel && (
+                              <div style={{ fontSize: "10px", fontWeight: 700, color: styles.subTextColor, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>
+                                {content.subProductLabel}
+                              </div>
+                            )}
+                            <div style={{ fontSize: "13.5px", fontWeight: 600, color: styles.textColor, lineHeight: 1.25 }}>Summer Classic Cap</div>
+                          </div>
+                          <div
+                            style={{
+                              width: "20px",
+                              height: "20px",
+                              borderRadius: "5px",
+                              background: styles.buttonBg,
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              color: styles.buttonTextColor,
+                              flexShrink: 0,
+                            }}
+                          >
+                            <svg width="11" height="9" viewBox="0 0 11 9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                              <polyline points="1.5 4.5 4 7 9.5 1.5" />
+                            </svg>
+                          </div>
+                        </div>
+
+                        <div style={{ height: "1px", background: styles.borderColor, opacity: 0.55 }} />
+
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+                          <span style={{ fontSize: "11.5px", color: styles.subTextColor, border: `1px solid ${styles.borderColor}`, borderRadius: "6px", padding: "3px 8px" }}>
+                            Navy Blue ▾
+                          </span>
+                          <div style={{ fontSize: "14px", fontWeight: 700, color: styles.priceColor }}>{formatMoney(24, shopCurrency)}</div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: "12px",
+                          padding: "10px 12px",
+                          background: styles.itemCardBg,
+                          border: `1px solid ${styles.borderColor}`,
+                          borderRadius: `${Math.max(6, styles.borderRadius - 4)}px`,
+                          boxShadow: "0 1px 2px rgba(0,0,0,0.02)",
+                        }}
+                      >
                         <div
                           style={{
-                            width: `${previewImagePx}px`,
-                            height: `${previewImagePx}px`,
-                            background: "#f8fafc",
-                            border: `1px solid ${styles.borderColor}`,
-                            borderRadius: `${styles.imageRadius}px`,
                             display: "flex",
                             alignItems: "center",
-                            justifyContent: "center",
-                            fontSize: previewImagePx >= 56 ? "26px" : "21px",
-                            flexShrink: 0,
+                            justifyContent: "space-between",
+                            width: "auto",
+                            gap: "10px",
                           }}
                         >
-                          🧢
+                          <div
+                            style={{
+                              width: "20px",
+                              height: "20px",
+                              borderRadius: "5px",
+                              background: styles.buttonBg,
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              color: styles.buttonTextColor,
+                              flexShrink: 0,
+                            }}
+                          >
+                            <svg width="11" height="9" viewBox="0 0 11 9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                              <polyline points="1.5 4.5 4 7 9.5 1.5" />
+                            </svg>
+                          </div>
+                          {display.showImages && (
+                            <div
+                              style={{
+                                width: `${previewImagePx}px`,
+                                height: `${previewImagePx}px`,
+                                background: "#f8fafc",
+                                border: `1px solid ${styles.borderColor}`,
+                                borderRadius: `${styles.imageRadius}px`,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                fontSize: previewImagePx >= 56 ? "26px" : "21px",
+                                flexShrink: 0,
+                              }}
+                            >
+                              🧢
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0, width: isGridLayout ? "100%" : "auto" }}>
-                      {display.showSubProductLabel && content.subProductLabel && (
-                        <div style={{ fontSize: "10.5px", fontWeight: 700, color: styles.subTextColor, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>
-                          {content.subProductLabel}
+                        <div style={{ flex: 1, minWidth: 0, width: "auto" }}>
+                          {display.showSubProductLabel && content.subProductLabel && (
+                            <div style={{ fontSize: "10.5px", fontWeight: 700, color: styles.subTextColor, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>
+                              {content.subProductLabel}
+                            </div>
+                          )}
+                          <div style={{ fontSize: "14px", fontWeight: 600, color: styles.textColor }}>Summer Classic Cap</div>
+                          <div style={{ fontSize: "12px", color: styles.subTextColor, marginTop: "2px" }}>Color: Navy Blue</div>
                         </div>
-                      )}
-                      <div style={{ fontSize: "14px", fontWeight: 600, color: styles.textColor }}>Summer Classic Cap</div>
-                      <div style={{ fontSize: "12px", color: styles.subTextColor, marginTop: "2px" }}>Color: Navy Blue</div>
-                    </div>
-                    <div style={{ textAlign: isGridLayout ? "left" : "right", flexShrink: 0 }}>
-                      <div style={{ fontSize: "15px", fontWeight: 700, color: styles.priceColor }}>{formatMoney(24, shopCurrency)}</div>
-                    </div>
+                        <div style={{ textAlign: "right", flexShrink: 0 }}>
+                          <div style={{ fontSize: "15px", fontWeight: 700, color: styles.priceColor }}>{formatMoney(24, shopCurrency)}</div>
+                        </div>
+                      </div>
+                    )}
+
                   </div>
                 </div>
 

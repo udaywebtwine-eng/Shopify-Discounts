@@ -158,6 +158,51 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
     return p === '/cart' || p.endsWith('/cart') || p.includes('/cart');
   }
 
+  function applyCartGoalCardStyles(card, w, disp) {
+    if (!card) return;
+    if (disp && disp.showOuterBox === false) {
+      card.classList.add('stackup-cart-goal-plain');
+    } else {
+      card.classList.remove('stackup-cart-goal-plain');
+    }
+    const align = disp?.textAlign || 'center';
+    card.style.setProperty('--stackup-goal-text-align', align);
+    card.style.setProperty(
+      '--stackup-goal-headline-justify',
+      align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center'
+    );
+    const hideLabels = disp?.showMilestoneLabels === false;
+    const hideAmounts = disp?.showMilestoneAmounts === false;
+    card.classList.toggle('stackup-goal-hide-labels', hideLabels);
+    card.classList.toggle('stackup-goal-hide-amounts', hideAmounts);
+    card.classList.toggle('stackup-goal-no-labels', hideLabels && hideAmounts);
+    if (!w) return;
+    if (w.cardSurface) card.style.setProperty('--stackup-goal-card-bg', w.cardSurface);
+    if (w.borderColor) card.style.setProperty('--stackup-goal-border-color', w.borderColor);
+    if (w.borderWidth !== undefined) card.style.setProperty('--stackup-goal-border-width', `${w.borderWidth}px`);
+    if (w.borderRadius !== undefined) card.style.setProperty('--stackup-goal-card-radius', `${w.borderRadius}px`);
+    if (w.cardPadding !== undefined) card.style.setProperty('--stackup-goal-padding', `${w.cardPadding}px`);
+    if (w.cardShadow) {
+      const shadowVal = w.cardShadow === 'none'
+        ? 'none'
+        : w.cardShadow === 'elevated'
+          ? '0 12px 28px -4px rgba(0,0,0,0.14), 0 4px 10px -2px rgba(0,0,0,0.06)'
+          : '0 4px 15px -3px rgba(0,0,0,0.05), 0 2px 6px -2px rgba(0,0,0,0.03)';
+      card.style.setProperty('--stackup-goal-shadow', shadowVal);
+    }
+    if (w.barColor) card.style.setProperty('--stackup-goal-fill-color', w.barColor);
+    if (w.trackColor) card.style.setProperty('--stackup-goal-track-color', w.trackColor);
+    if (w.achievedColor) card.style.setProperty('--stackup-goal-completed-color', w.achievedColor);
+    if (w.barHeight !== undefined) card.style.setProperty('--stackup-goal-track-height', `${w.barHeight}px`);
+    if (w.dotSize !== undefined) card.style.setProperty('--stackup-goal-dot-size', `${w.dotSize}px`);
+    if (w.headingColor) card.style.setProperty('--stackup-goal-heading-color', w.headingColor);
+    if (w.headingSize !== undefined) card.style.setProperty('--stackup-goal-heading-size', `${w.headingSize}px`);
+    if (w.headingWeight) card.style.setProperty('--stackup-goal-heading-weight', String(w.headingWeight));
+    if (w.textColor) card.style.setProperty('--stackup-goal-text-color', w.textColor);
+    if (w.messageSize !== undefined) card.style.setProperty('--stackup-goal-message-size', `${w.messageSize}px`);
+    if (w.milestoneTextColor) card.style.setProperty('--stackup-goal-milestone-color', w.milestoneTextColor);
+  }
+
   function createCartGoalMarkup(offer, elementId) {
     const wrapper = document.createElement('div');
     wrapper.className = 'stackup-cart-goal-wrapper';
@@ -168,18 +213,7 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
 
     const customSettings = getCartGoalWidgetSettings();
     const w = customSettings?.styles || offer?.widget || {};
-    if (w) {
-      if (w.cardSurface) card.style.setProperty('--stackup-goal-card-bg', w.cardSurface);
-      if (w.borderColor) card.style.setProperty('--stackup-goal-border-color', w.borderColor);
-      if (w.borderWidth !== undefined) card.style.setProperty('--stackup-goal-border-width', `${w.borderWidth}px`);
-      if (w.borderRadius !== undefined) card.style.setProperty('--stackup-goal-card-radius', `${w.borderRadius}px`);
-      if (w.barColor) card.style.setProperty('--stackup-goal-fill-color', w.barColor);
-      if (w.trackColor) card.style.setProperty('--stackup-goal-track-color', w.trackColor);
-      if (w.achievedColor) card.style.setProperty('--stackup-goal-completed-color', w.achievedColor);
-      if (w.barHeight !== undefined) card.style.setProperty('--stackup-goal-track-height', `${w.barHeight}px`);
-      if (w.textColor) card.style.setProperty('--stackup-goal-text-color', w.textColor);
-      if (w.milestoneTextColor) card.style.setProperty('--stackup-goal-milestone-color', w.milestoneTextColor);
-    }
+    applyCartGoalCardStyles(card, w, customSettings?.display);
 
     const showWidgetTitle = customSettings?.display?.showWidgetTitle !== false;
     if (showWidgetTitle && offer && offer.widgetTitle && offer.widgetTitle.trim()) {
@@ -586,35 +620,46 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
           widget.style.display = 'none';
         }
         const card = widget.querySelector('.stackup-cart-goal-card');
-        if (card && wStyles) {
-          if (wStyles.cardSurface) card.style.setProperty('--stackup-goal-card-bg', wStyles.cardSurface);
-          if (wStyles.borderColor) card.style.setProperty('--stackup-goal-border-color', wStyles.borderColor);
-          if (wStyles.borderWidth !== undefined) card.style.setProperty('--stackup-goal-border-width', `${wStyles.borderWidth}px`);
-          if (wStyles.borderRadius !== undefined) card.style.setProperty('--stackup-goal-card-radius', `${wStyles.borderRadius}px`);
-          if (wStyles.barColor) card.style.setProperty('--stackup-goal-fill-color', wStyles.barColor);
-          if (wStyles.trackColor) card.style.setProperty('--stackup-goal-track-color', wStyles.trackColor);
-          if (wStyles.achievedColor) card.style.setProperty('--stackup-goal-completed-color', wStyles.achievedColor);
-          if (wStyles.barHeight !== undefined) card.style.setProperty('--stackup-goal-track-height', `${wStyles.barHeight}px`);
-          if (wStyles.textColor) card.style.setProperty('--stackup-goal-text-color', wStyles.textColor);
-          if (wStyles.milestoneTextColor) card.style.setProperty('--stackup-goal-milestone-color', wStyles.milestoneTextColor);
+        applyCartGoalCardStyles(card, wStyles, customSettings?.display);
+
+        let topGroup = card ? card.querySelector('.stackup-cart-goal-top') : null;
+        if (card && !topGroup) {
+          topGroup = document.createElement('div');
+          topGroup.className = 'stackup-cart-goal-top';
+          const trackEl = card.querySelector('.stackup-cart-goal-track-container');
+          if (trackEl) {
+            card.insertBefore(topGroup, trackEl);
+          } else {
+            card.appendChild(topGroup);
+          }
+          const existingHeader = card.querySelector(':scope > .stackup-cart-goal-header');
+          if (existingHeader) topGroup.appendChild(existingHeader);
         }
 
         const showWidgetTitle = customSettings?.display?.showWidgetTitle !== false;
-        if (showWidgetTitle && offer && offer.widgetTitle && offer.widgetTitle.trim()) {
-          let headline = widget.querySelector('.stackup-cart-goal-headline');
-          if (!headline && card) {
-            headline = document.createElement('div');
-            headline.className = 'stackup-cart-goal-headline';
-            card.insertBefore(headline, card.firstChild);
+        const rawHeadingTpl = customSettings?.content?.heading || '{widgettitle}';
+        const resolvedHeading = rawHeadingTpl.replace(/\{widgettitle\}/gi, offer?.widgetTitle || 'Spend More, Save More');
+
+        let headlineRow = widget.querySelector('.stackup-cart-goal-headline-row');
+        if (showWidgetTitle && resolvedHeading.trim()) {
+          if (!headlineRow && topGroup) {
+            headlineRow = document.createElement('div');
+            headlineRow.className = 'stackup-cart-goal-headline-row';
+            topGroup.insertBefore(headlineRow, topGroup.firstChild);
           }
-          if (headline) {
-            headline.textContent = offer.widgetTitle;
-            headline.style.display = '';
+          if (headlineRow) {
+            headlineRow.style.display = 'flex';
+            headlineRow.innerHTML = '';
+            const hEl = document.createElement('div');
+            hEl.className = 'stackup-cart-goal-headline';
+            hEl.textContent = resolvedHeading;
+            headlineRow.appendChild(hEl);
           }
-        } else {
-          const headline = widget.querySelector('.stackup-cart-goal-headline');
-          if (headline) headline.style.display = 'none';
+        } else if (headlineRow) {
+          headlineRow.style.display = 'none';
         }
+        const legacyHeadline = widget.querySelector(':scope > .stackup-cart-goal-card > .stackup-cart-goal-headline');
+        if (legacyHeadline) legacyHeadline.style.display = 'none';
 
         let scopeBadgeText = '';
         if (isSpecificCollections && Array.isArray(offer.collections) && offer.collections.length > 0) {
@@ -630,18 +675,18 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
 
         let badgeRow = card ? card.querySelector('.stackup-cart-goal-badge-row') : null;
         if (scopeBadgeText) {
-          if (!badgeRow && card) {
+          if (!badgeRow && topGroup) {
             badgeRow = document.createElement('div');
             badgeRow.className = 'stackup-cart-goal-badge-row';
             const badgeEl = document.createElement('div');
             badgeEl.className = 'stackup-cart-goal-scope-badge';
             badgeRow.appendChild(badgeEl);
 
-            const header = card.querySelector('.stackup-cart-goal-header');
+            const header = topGroup.querySelector('.stackup-cart-goal-header');
             if (header) {
-              card.insertBefore(badgeRow, header);
+              topGroup.insertBefore(badgeRow, header);
             } else {
-              card.appendChild(badgeRow);
+              topGroup.appendChild(badgeRow);
             }
           }
           const badgeEl = badgeRow ? badgeRow.querySelector('.stackup-cart-goal-scope-badge') : null;
@@ -673,10 +718,19 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
         }
 
         const markersContainer = widget.querySelector('.stackup-cart-goal-markers');
+        const trackContainer = widget.querySelector('.stackup-cart-goal-track-container');
+        let labelsGrid = widget.querySelector('.stackup-cart-goal-labels-grid');
         if (markersContainer && (!markersContainer.dataset.rendered || markersContainer.dataset.tierCount !== String(sortedTiers.length))) {
           markersContainer.dataset.rendered = 'true';
           markersContainer.dataset.tierCount = String(sortedTiers.length);
           markersContainer.innerHTML = '';
+
+          if (!labelsGrid && trackContainer) {
+            labelsGrid = document.createElement('div');
+            labelsGrid.className = 'stackup-cart-goal-labels-grid';
+            trackContainer.appendChild(labelsGrid);
+          }
+          if (labelsGrid) labelsGrid.innerHTML = '';
 
           const showIcons = customSettings?.display?.showMilestoneIcons !== false;
 
@@ -689,8 +743,8 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
             marker.className = 'stackup-goal-marker';
             marker.style.left = markerPos + '%';
             marker.dataset.minAmount = String(tierThreshold);
-            if (isFirst) marker.dataset.isFirst = 'true';
-            if (isLast) marker.dataset.isLast = 'true';
+            if (isFirst && markerPos <= 8) marker.dataset.isFirst = 'true';
+            if (isLast && markerPos >= 92) marker.dataset.isLast = 'true';
 
             let icon = '🎯';
             if (tier.hasFreeShipping) icon = '🚚';
@@ -699,10 +753,33 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
 
             const markerTitle = tier.label || `${formatCartGoalMoney(tierThreshold, cartCurrencyCode)}`;
             const safeTitle = escapeHtml(markerTitle);
+            const tierRewardLabel = escapeHtml(
+              tier.label ||
+              (tier.hasFreeShipping
+                ? 'Free Shipping'
+                : tier.freeGift
+                  ? 'Free Gift'
+                  : tier.discountValue > 0
+                    ? `${tier.discountValue}% OFF`
+                    : 'Reward')
+            );
+            const tierAmtLabel = escapeHtml(formatCartGoalMoney(tierThreshold, cartCurrencyCode));
             marker.innerHTML = `
               <div class="stackup-goal-marker-dot" title="${safeTitle}">${showIcons ? icon : ''}</div>
+              <div class="stackup-goal-marker-label">
+                <span class="stackup-goal-marker-name">${tierRewardLabel}</span>
+                <span class="stackup-goal-marker-amt">${tierAmtLabel}</span>
+              </div>
             `;
             markersContainer.appendChild(marker);
+
+            if (labelsGrid) {
+              const gridItem = document.createElement('div');
+              gridItem.className = 'stackup-goal-grid-label';
+              gridItem.dataset.minAmount = String(tierThreshold);
+              gridItem.innerHTML = `<span class="stackup-goal-marker-name">${tierRewardLabel}</span><span class="stackup-goal-marker-amt">${tierAmtLabel}</span>`;
+              labelsGrid.appendChild(gridItem);
+            }
           });
         }
 
@@ -713,6 +790,16 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
               m.classList.add('is-achieved');
             } else {
               m.classList.remove('is-achieved');
+            }
+          });
+        }
+        if (labelsGrid) {
+          labelsGrid.querySelectorAll('.stackup-goal-grid-label').forEach((g) => {
+            const min = parseFloat(g.dataset.minAmount) || 0;
+            if (progressSubtotal >= min) {
+              g.classList.add('is-achieved');
+            } else {
+              g.classList.remove('is-achieved');
             }
           });
         }
@@ -903,21 +990,14 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
               console.error('Error adding cart goal item:', err);
             } finally {
               setInternalFetch(false);
-              if (!isCartPage()) {
-                btn.innerHTML = origHtml;
-                btn.disabled = false;
-              }
+              btn.innerHTML = origHtml;
+              btn.disabled = false;
             }
           });
         });
       }
 
       async function refreshThemeCartUI(updatedCartData) {
-        if (isCartPage()) {
-          window.location.reload();
-          return;
-        }
-
         let updatedSuccessfully = false;
 
         try {
@@ -974,6 +1054,12 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
                 if (typeof secHtml !== 'string') continue;
                 const parsedDoc = parser.parseFromString(secHtml, 'text/html');
 
+                if (secKey === 'cart-icon-bubble') {
+                  const newBubble = parsedDoc.getElementById('cart-icon-bubble') || parsedDoc.body.firstElementChild;
+                  const curBubble = document.getElementById('cart-icon-bubble');
+                  if (newBubble && curBubble) curBubble.innerHTML = newBubble.innerHTML;
+                }
+
                 if (secKey.includes('items') || secKey.includes('main-cart-items') || parsedDoc.querySelector('.js-contents, .cart-items, .cart__items')) {
                   const newContents = parsedDoc.querySelector('.js-contents') || parsedDoc.getElementById('main-cart-items') || parsedDoc.querySelector('.cart-items, .cart__items');
                   const currentContents = document.querySelector('#main-cart-items .js-contents') || document.getElementById('main-cart-items') || document.querySelector('.cart-items, .cart__items');
@@ -1011,7 +1097,33 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
           console.warn('[StackUp:CartGoal] Live section update notice:', domErr);
         }
 
-        ['cart:refresh'].forEach((evt) => {
+        if (isCartPage() && !updatedSuccessfully) {
+          try {
+            setInternalFetch(true);
+            const pageRes = await fetch(window.location.href, { headers: { Accept: 'text/html' } });
+            if (pageRes.ok) {
+              const html = await pageRes.text();
+              const doc = new DOMParser().parseFromString(html, 'text/html');
+              const cartSelectors = ['cart-items-component', 'cart-items', '#main-cart-items', '.cart__items', '.cart-items', 'form[action*="/cart"]'];
+              for (const sel of cartSelectors) {
+                const curEl = document.querySelector(sel);
+                const newEl = doc.querySelector(sel);
+                if (curEl && newEl && !curEl.contains(document.getElementById('stackup-cart-goal-bar'))) {
+                  curEl.innerHTML = newEl.innerHTML;
+                  updatedSuccessfully = true;
+                  break;
+                }
+              }
+              const newBubble = doc.getElementById('cart-icon-bubble');
+              const curBubble = document.getElementById('cart-icon-bubble');
+              if (newBubble && curBubble) curBubble.innerHTML = newBubble.innerHTML;
+            }
+          } catch (e) { } finally {
+            setInternalFetch(false);
+          }
+        }
+
+        ['cart:refresh', 'cart:updated'].forEach((evt) => {
           try {
             document.documentElement.dispatchEvent(new CustomEvent(evt, { bubbles: true }));
           } catch (e) { }

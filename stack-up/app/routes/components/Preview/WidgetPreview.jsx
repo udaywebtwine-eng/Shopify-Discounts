@@ -515,13 +515,15 @@ export default function WidgetPreview({
                 border: `1px solid ${styles.totalBoxBorderColor}`,
                 borderRadius: `${Math.max(5, styles.borderRadius - 6)}px`,
                 display: "flex",
+                flexWrap: "wrap",
                 justifyContent: "space-between",
                 alignItems: "center",
-                gap: "4px",
+                gap: "6px",
                 marginTop: "2px",
+                boxSizing: "border-box",
               }}
             >
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div
                   style={{
                     fontSize: "9px",
@@ -533,7 +535,7 @@ export default function WidgetPreview({
                 >
                   BUNDLE SUBTOTAL
                 </div>
-                <div style={{ display: "flex", alignItems: "baseline", gap: "5px", marginTop: "1px" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "5px", marginTop: "1px" }}>
                   <span style={{ fontSize: "14px", fontWeight: 800, color: styles.priceColor }}>
                     {formatMoney(finalTotal, shopCurrency)}
                   </span>
@@ -558,12 +560,12 @@ export default function WidgetPreview({
                     color: styles.badgeTextColor,
                     fontSize: "9px",
                     fontWeight: 700,
-                    padding: "3px 6px",
+                    padding: "3px 7px",
                     borderRadius: "12px",
                     display: "inline-flex",
                     alignItems: "center",
                     gap: "3px",
-                    whiteSpace: "nowrap",
+                    maxWidth: "100%",
                   }}
                 >
                   <span>
