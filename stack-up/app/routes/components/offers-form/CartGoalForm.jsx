@@ -667,29 +667,26 @@ export default function CartGoalForm({
           )}
 
           {!isEdit && hasExistingActiveOffer && (
-            <s-banner tone="critical" heading="Cannot Create: Cart Goal Already Exists">
+            <s-banner tone="critical" heading="Cart Goal already exists">
               <s-paragraph>
-                You already have an active Cart Goal campaign (<strong>{existingActiveOffer?.title || "Active Campaign"}</strong>).
-                To maintain a clean cart experience, only one Cart Goal campaign can be active at a time.
+                You already have an active Cart Goal offer (<strong>{existingActiveOffer?.title || "Active Campaign"}</strong>).
+                Only one Cart Goal offer can run at a time. Edit your existing offer or turn it off first.
               </s-paragraph>
               <s-stack direction="inline" gap="small" paddingBlockStart="small">
                 {existingActiveOffer?.id && (
                   <s-button variant="primary" href={`/app/offers/cart-goal/edit/${existingActiveOffer.id}`}>
-                    Edit Existing Campaign
+                    Edit existing offer
                   </s-button>
                 )}
-                <s-button variant="secondary" href="/app/offers">View All Discounts</s-button>
+                <s-button variant="secondary" href="/app/offers">View all offers</s-button>
               </s-stack>
             </s-banner>
           )}
 
           {!isFunctionDeployed && (
-            <s-banner tone="warning" heading="Deploy Function to Enable Checkout Discounts" dismissible>
+            <s-banner tone="warning" heading="Checkout discounts aren't ready yet" dismissible>
               <s-paragraph>
-                The storefront progress bar is active. To enable automatic checkout discounts (10% off, free shipping, etc.) in Shopify Checkout, deploy the extension to your store by running:
-              </s-paragraph>
-              <s-paragraph>
-                <code>shopify app deploy</code>
+                Your progress bar is ready, but automatic discounts need to be synced first. Go to Settings and click Sync discounts.
               </s-paragraph>
             </s-banner>
           )}
@@ -698,7 +695,7 @@ export default function CartGoalForm({
           <s-section heading="Offer details">
             <s-grid gridTemplateColumns="1fr" gap="base">
               <s-text-field
-                label="Discount title (Internal & Checkout)"
+                label="Offer name (shown at checkout)"
                 name="title"
                 placeholder="e.g. Spend More, Save More (Tiered Savings)"
                 value={title}
@@ -708,7 +705,7 @@ export default function CartGoalForm({
               ></s-text-field>
 
               <s-text-field
-                label="Widget title (Displayed on Cart Drawer & Cart Page)"
+                label="Storefront heading"
                 name="widgetTitle"
                 placeholder="e.g. Spend More, Save More (leave blank for default)"
                 value={widgetTitle}
@@ -1030,7 +1027,7 @@ export default function CartGoalForm({
                           </s-box>
                         ) : (
                           <s-paragraph tone="subdued">
-                            No gift selected yet. Click &quot;Browse products&quot; to pick the item shoppers receive for free upon reaching this threshold.
+                            No gift selected yet. Click &quot;Browse products&quot; to pick the item customers receive for free upon reaching this threshold.
                           </s-paragraph>
                         )}
                       </s-stack>

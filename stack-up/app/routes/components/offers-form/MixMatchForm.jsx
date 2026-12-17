@@ -736,7 +736,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
         return;
       }
       if (displayMode === "SPECIFIC_PRODUCTS" && targetProducts.length === 0) {
-        shopify.toast.show("Please select at least one anchor product to display widget", { isError: true });
+        shopify.toast.show("Select at least one product where the widget should appear", { isError: true });
         return;
       }
       if (tiers.length === 0) {
@@ -1026,7 +1026,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
             >
               <s-grid-item gridColumn="span 7">
                 <s-text-field
-                  label="Discount title (Internal & Checkout)"
+                  label="Offer name (shown at checkout)"
                   name="title"
                   placeholder="e.g. Build a Box / Mix & Match Bundle"
                   value={title}
@@ -1052,7 +1052,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
 
               <s-grid-item gridColumn="span 10">
                 <s-text-field
-                  label="Widget title (Displayed on Product Page)"
+                  label="Storefront heading"
                   name="widgetTitle"
                   placeholder="e.g. Build Your Custom Box (leave blank for default)"
                   value={widgetTitle}
@@ -1076,7 +1076,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
                 <s-text-field
                   label="Description (Optional)"
                   name="description"
-                  placeholder="e.g. Additional instructions or terms for shoppers..."
+                  placeholder="e.g. Additional instructions or terms for customers..."
                   value={description}
                   onInput={(e) => setDescription(e.target.value)}
                   multiline="3"
@@ -1087,10 +1087,10 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
           </s-section>
 
           {/* Section 1: 1. Select Eligible Product(s) */}
-          <s-section heading="1. Select Eligible Product(s)">
+          <s-section heading="1. Choose eligible products">
             <s-stack gap="base">
               <s-paragraph tone="subdued">
-                Choose the products or collections that shoppers can pick from to build their box.
+                Choose the products or collections that customers can pick from to build their box.
               </s-paragraph>
 
               <s-stack gap="base">
@@ -1221,7 +1221,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
           <s-section heading="2. Box Rules & Capacity">
             <s-stack gap="base">
               <s-paragraph tone="subdued">
-                Configure box capacity, minimum items, and product limits for shoppers.
+                Configure box capacity, minimum items, and product limits for customers.
               </s-paragraph>
 
               <s-grid gridTemplateColumns="repeat(2, 1fr)" gap="base">
@@ -1232,7 +1232,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
                     step="1"
                     value={String(minItems)}
                     onInput={(e) => setMinItems(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                    details="Shoppers must select at least this many items to complete their box."
+                    details="Customers must select at least this many items to complete their box."
                     required
                   ></s-number-field>
                 </s-grid-item>
@@ -1268,7 +1268,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
           <s-section heading="3. Discount Options">
             <s-stack gap="base">
               <s-paragraph tone="subdued">
-                Define tiered savings unlocked as shoppers add more items to their box.
+                Define tiered savings unlocked as customers add more items to their box.
               </s-paragraph>
 
               <s-box borderRadius="base" border="base" background="base">
@@ -1367,7 +1367,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
                                   placeholder={`Pick ${tier.items}, save ${tier.discountValue}%`}
                                   value={tier.label || ""}
                                   onInput={(e) => handleUpdateTier(idx, "label", e.target.value)}
-                                  details="Badge or callout shown to shoppers in the bundle widget."
+                                  details="Badge or callout shown to customers in the bundle widget."
                                 ></s-text-field>
                               </s-grid>
                             </s-stack>
@@ -1391,7 +1391,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
           <s-section heading="4. Widget Display & Targeting">
             <s-stack gap="base">
               <s-paragraph tone="subdued">
-                Choose where shoppers will see and interact with this mix & match bundle builder.
+                Choose where customers will see and interact with this mix & match bundle builder.
               </s-paragraph>
 
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -1692,7 +1692,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
           <s-stack background="subdued" padding="small" borderRadius="base" gap="small">
             <s-text size="small" weight="bold">How it applies:</s-text>
             <s-paragraph size="small" tone="subdued">
-              Shoppers build a bundle by selecting between {minItems} and {maxItems} items. When checkout requirements are met, the bundle discount applies automatically.
+              Customers build a bundle by selecting between {minItems} and {maxItems} items. When checkout requirements are met, the bundle discount applies automatically.
             </s-paragraph>
           </s-stack>
         </s-stack>

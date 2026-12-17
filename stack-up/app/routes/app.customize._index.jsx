@@ -115,11 +115,11 @@ export default function Customization() {
     {
       id: "selected",
       icon: "product-add",
-      title: "Product Add-ons",
+      title: "Product Add Ons",
       description:
-        "Style add-on checkboxes, upgrade discounts, borders, and live subtotals to match your storefront.",
+        "Style add-on checkboxes, discount badges, borders, and subtotals.",
       image: "/new-2.png",
-      alt: "Product add-ons widget preview",
+      alt: "Product add ons widget preview",
       activeOffers: counts.selected,
       customizeUrl: "/app/customize/selected",
     },
@@ -139,7 +139,7 @@ export default function Customization() {
       title: "BOGO & Buy X Get Y",
       icon: "gift-card",
       description:
-        "Make promotional cards, free gift badges, reward messages, and action buttons feel like your brand.",
+        "Customize offer cards, free-gift badges, messages, and buttons.",
       image: "/new-4.png",
       alt: "BOGO and Buy X Get Y widget preview",
       activeOffers: counts.bogo,
@@ -150,7 +150,7 @@ export default function Customization() {
       title: "Cart Goal",
       icon: "cart-sale",
       description:
-        "Design your cart progress bar with custom colors, milestone icons, and motivational messages.",
+        "Style your cart progress bar, milestone icons, and reward messages.",
       image: "/new-6.png",
       alt: "Cart goal progress bar preview",
       activeOffers: counts.cartGoal,
@@ -161,8 +161,8 @@ export default function Customization() {
       title: "Mix & Match",
       icon: "metaobject-list",
       description:
-        "Personalize bundle slots, tier badges, progress indicators, product cards, and the Add Box to Cart button.",
-      image: "/new-6.png",
+        "Customize box slots, tier badges, progress bar, product cards, and buttons.",
+      image: "/new-5.png",
       alt: "Mix and match bundle widget preview",
       activeOffers: counts.mixMatch,
       customizeUrl: "/app/customize/mix-match",
@@ -172,7 +172,7 @@ export default function Customization() {
       icon: "order",
       title: "Product Discount",
       description:
-        "Style sale announcements, countdown timers, promotional pricing, and product page discount badges.",
+        "Style sale banners, countdown timers, sale prices, and discount badges.",
       image: "/new-7.png",
       alt: "Product discount widget preview",
       activeOffers: counts.productDiscount,
@@ -203,7 +203,7 @@ export default function Customization() {
           >
             {/* <s-stack gap="base"> */}
             <s-paragraph>
-              Turn on the StackUp App Embed in your theme editor and click Save so your widgets and discounts go live.
+              Turn on StackUp in your Theme Editor and click Save so your offers can show on your store.
             </s-paragraph>
 
             <s-button slot="secondary-actions" href={themeEditorUrl} target="_blank">
@@ -233,12 +233,11 @@ export default function Customization() {
 
                 <s-stack>
                   <s-heading>
-                    Make every offer feel like your brand
+                    Match every offer to your store
                   </s-heading>
 
                   <s-paragraph color="subdued">
-                    Personalize colors, text, badges, and buttons for a
-                    seamless shopping experience.
+                    Adjust colors, text, badges, and buttons so every offer fits your theme.
                   </s-paragraph>
                 </s-stack>
               </s-stack>

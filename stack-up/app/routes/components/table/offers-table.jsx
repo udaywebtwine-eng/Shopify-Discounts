@@ -383,6 +383,7 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                             const isVolume =
                                 offer.discountType === "Volume Discount" || offer.type === "VOLUME";
                             const isSelected =
+                                offer.discountType === "Product Add Ons" ||
                                 offer.discountType === "Product Add-ons" ||
                                 offer.discountType === "Selected Products" ||
                                 offer.type === "SELECTED";

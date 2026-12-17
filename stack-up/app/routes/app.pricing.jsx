@@ -177,12 +177,12 @@ export default function PricingPage() {
 
             <s-text>
               {billing?.status === "CANCELLED"
-                ? "Your usage subscription was cancelled, so storefront widgets and checkout discounts are paused. Reactivate your plan to resume without losing any offers."
-                : `Your attributed bundle sales (${display?.cycleRevenueFormatted}) exceeded the ${display?.freeLimitFormatted} free limit. Approve automatic usage billing (${display?.starterFeeFormatted} / ${display?.growthFeeFormatted} / ${display?.maxCapFormatted} max cap) once to re-enable all bundles immediately.`}
+                ? "Your plan was cancelled, so offers on your store are paused. Approve billing again to resume all your offers—nothing was deleted."
+                : `Your store passed the ${display?.freeLimitFormatted} free sales limit for this cycle. Approve automatic billing (${display?.starterFeeFormatted} / ${display?.growthFeeFormatted} / ${display?.maxCapFormatted} max cap) to turn your offers back on right away.`}
             </s-text>
 
             <s-button slot="secondary-actions" onClick={handleApprove} loading={isSubmitting ? true : undefined}>
-              Approve Automatic Billing ({display?.shopCurrency !== "USD" ? "0 due today" : "$0 due today"})
+              Approve billing ({display?.shopCurrency !== "USD" ? "0 due today" : "$0 due today"})
             </s-button>
 
 
@@ -237,7 +237,7 @@ export default function PricingPage() {
                   <s-icon type="chart-vertical" />
                 </s-box>
                 <s-stack gap="small-500">
-                  <s-heading>Paid sales ({shopCurrency})</s-heading>
+                  <s-heading>Sales this cycle ({shopCurrency})</s-heading>
                   <s-stack direction="inline" gap="small-200" alignItems="center">
                     <s-badge tone="success">
                       {display?.cycleRevenueFormatted}{!isActiveSub ? ` / ${display?.freeLimitFormatted}` : ""}
@@ -288,7 +288,7 @@ export default function PricingPage() {
         {/* 4 Revenue-Based Pricing Tiers */}
 
         <s-box paddingBlockStart="small">
-          <s-heading>Revenue-Based Pricing Tiers</s-heading>
+          <s-heading>Plans based on your sales</s-heading>
         </s-box>
 
         <s-grid
@@ -321,7 +321,7 @@ export default function PricingPage() {
                       ) : t.key === "GROWTH" ? (
                         <s-badge tone="info">Popular</s-badge>
                       ) : (
-                        <s-badge tone="neutral">Auto-tier</s-badge>
+                        <s-badge tone="neutral">Automatic</s-badge>
                       )}
                     </s-stack>
 

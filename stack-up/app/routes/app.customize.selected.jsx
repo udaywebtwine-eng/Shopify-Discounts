@@ -11,8 +11,8 @@ const DEFAULT_SETTINGS = {
   content: {
     heading: "{widgettitle}",
     subheading: "Recommended companion items for this product",
-    buttonText: "Add to Cart with Add-Ons",
-    badgeText: "Save {percentage}% OFF Add-Ons",
+    buttonText: "Add to Cart with Add Ons",
+    badgeText: "Save {percentage}% OFF Add Ons",
   },
   styles: {
     cardSurface: "#ffffff",
@@ -202,7 +202,10 @@ export const loader = async ({ request }) => {
     if (rawMetafield) {
       try {
         savedSettings = JSON.parse(rawMetafield);
-        if (savedSettings?.content?.heading === "Special Add-Ons Just for You") {
+        if (
+          savedSettings?.content?.heading === "Special Add Ons Just for You" ||
+          savedSettings?.content?.heading === "Special Add-Ons Just for You"
+        ) {
           savedSettings.content.heading = "{widgettitle}";
         }
       } catch (e) {
@@ -387,7 +390,7 @@ export default function SelectedProductsCustomize() {
   }, [actionData, shopify]);
 
   return (
-    <s-page heading="Product Add-ons Customization">
+    <s-page heading="Product Add Ons Customization">
       <s-link slot="breadcrumb-actions" href="/app/customize">
         Customization
       </s-link>
@@ -422,23 +425,23 @@ export default function SelectedProductsCustomize() {
           {!isAppEmbedEnabled && (
             <s-banner tone="warning" heading="Activate StackUp on your store">
               <s-paragraph>
-                Activate the StackUp App Embed in your theme so your widgets and discounts work on the storefront.
+                Turn on StackUp in your Theme Editor and click Save so your offers can show on your store.
               </s-paragraph>
               <s-button
                 slot="secondary-actions"
                 href={appEmbedUrl || themeEditorUrl}
                 target="_blank"
               >
-                Activate App Embed
+                Enable in theme
               </s-button>
             </s-banner>
           )}
 
           {/* Top Banner / Theme Integration Alert (hidden when block is already added) */}
           {!isBlockAdded && (
-            <s-banner tone="info" heading="Widget block not added to theme">
+            <s-banner tone="info" heading="Add this offer block to your theme">
               <s-paragraph>
-                The &ldquo;StackUp Special Add-Ons&rdquo; block has not been added to your theme yet. Add it in the Theme Editor so customers can see your add-on offers on product pages.
+                Add the &ldquo;StackUp Special Add Ons&rdquo; block in your Theme Editor so customers can see your add-on offers on product pages.
               </s-paragraph>
               <s-button
                 slot="secondary-actions"
@@ -560,13 +563,13 @@ export default function SelectedProductsCustomize() {
                     label="Button Text"
                     value={content.buttonText}
                     onInput={(e) => setContent({ ...content, buttonText: e.target.value })}
-                    placeholder="Add to Cart with Add-Ons"
+                    placeholder="Add to Cart with Add Ons"
                   ></s-text-field>
                   <s-text-field
                     label="Badge Label (Use {percentage} variable)"
                     value={content.badgeText}
                     onInput={(e) => setContent({ ...content, badgeText: e.target.value })}
-                    placeholder="Save {percentage}% OFF Add-Ons"
+                    placeholder="Save {percentage}% OFF Add Ons"
                   ></s-text-field>
                 </s-grid>
               </>
@@ -981,8 +984,8 @@ export default function SelectedProductsCustomize() {
 
               {/* LIVE WIDGET PREVIEW */}
               <SelectedWidgetPreview
-                title="Special Add-Ons Just for You"
-                widgetTitle="Special Add-Ons Just for You"
+                title="Special Add Ons Just for You"
+                widgetTitle="Special Add Ons Just for You"
                 percentage={15}
                 shopCurrency={shopCurrency}
                 targetProducts={[{ title: "Floral Summer Dress", price: 48 }]}

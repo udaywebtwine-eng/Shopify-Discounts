@@ -176,13 +176,12 @@ export const loader = async ({ request }) => {
                 mainCount = poolProds.length;
                 subCount = tiers.length;
                 const colCount = poolCols.length;
-                const tierText = `(${subCount} Tier${subCount === 1 ? "" : "s"})`;
                 if (mainCount > 0 && colCount > 0) {
-                    pdSummary = `${mainCount} Product${mainCount === 1 ? "" : "s"}, ${colCount} Collection${colCount === 1 ? "" : "s"} ${tierText}`;
+                    pdSummary = `${mainCount} Product${mainCount === 1 ? "" : "s"}, ${colCount} Collection${colCount === 1 ? "" : "s"}`;
                 } else if (colCount > 0) {
-                    pdSummary = `${colCount} Collection${colCount === 1 ? "" : "s"} ${tierText}`;
+                    pdSummary = `${colCount} Collection${colCount === 1 ? "" : "s"}`;
                 } else {
-                    pdSummary = `${mainCount} Product${mainCount === 1 ? "" : "s"} ${tierText}`;
+                    pdSummary = `${mainCount} Product${mainCount === 1 ? "" : "s"}`;
                 }
             } else if (dbo.type === "PRODUCT_DISCOUNT") {
                 try {
@@ -245,7 +244,7 @@ export const loader = async ({ request }) => {
                         : isVolume
                             ? "Volume Discount"
                             : isSelected
-                                ? "Product Add-ons"
+                                ? "Product Add Ons"
                                 : "Frequently Bought";
 
         const typeBadgeTone = isProductDiscount
@@ -265,7 +264,7 @@ export const loader = async ({ request }) => {
         const productSummary = isProductDiscount
             ? (pdSummary || "All Products")
             : isMixMatch
-                ? (pdSummary || `${mainCount} Product${mainCount === 1 ? "" : "s"} (${subCount} Tier${subCount === 1 ? "" : "s"})`)
+                ? (pdSummary || `${mainCount} Product${mainCount === 1 ? "" : "s"}`)
                 : isCartGoal
                     ? `${mainCount} Tier${mainCount === 1 ? "" : "s"}${subCount > 0 ? ` (${subCount} Gift)` : ""}`
                     : isBogo
@@ -410,7 +409,7 @@ export const action = async ({ request }) => {
             return { success: true };
         } catch (err) {
             console.error("-------------------> [Unified Offers: Delete] Error deleting offer:", err);
-            return { error: "Failed to delete offer from database" };
+            return { error: "Could not delete this offer. Please try again." };
         }
     }
 
@@ -733,7 +732,7 @@ export default function AllOffersIndex() {
     ], [offers.length, activeCount, scheduledCount, deactivatedCount]);
 
     return (
-        <s-page heading="All Discounts">
+        <s-page heading="Offers">
             <s-link slot="breadcrumb-actions" href="/app">
                 Home
             </s-link>
@@ -773,7 +772,7 @@ export default function AllOffersIndex() {
                 </s-button>
 
                 <s-button href="/app/customize/selected">
-                    Product Add-ons Widget
+                    Product Add Ons Widget
                 </s-button>
 
                 <s-button href="/app/customize/cart-goal">
@@ -790,7 +789,7 @@ export default function AllOffersIndex() {
                 <s-box paddingBlockEnd="base">
                     <s-banner heading="Activate StackUp on your store" tone="warning">
                         <s-paragraph>
-                            Turn on the StackUp App Embed in your theme editor and click Save so your widgets and discounts go live.
+                            Turn on StackUp in your Theme Editor and click Save so your offers can show on your store.
                         </s-paragraph>
                         <s-button
                             slot="secondary-actions"
@@ -838,7 +837,7 @@ export default function AllOffersIndex() {
                             <s-search-field
                                 label="Search offers"
                                 labelAccessibilityVisibility="exclusive"
-                                placeholder="Filter discounts by name or ID..."
+                                placeholder="Search by offer name or ID"
                                 value={searchQuery}
                                 onInput={(e) => handleSearchChange(e.target.value)}
                             ></s-search-field>
@@ -853,7 +852,7 @@ export default function AllOffersIndex() {
                                 <s-option value="MIX_MATCH">Mix & Match</s-option>
                                 <s-option value="PRODUCT_DISCOUNT">Product Discount</s-option>
                                 <s-option value="PAIRED">Frequently Bought</s-option>
-                                <s-option value="SELECTED">Product Add-ons</s-option>
+                                <s-option value="SELECTED">Product Add Ons</s-option>
                                 <s-option value="VOLUME">Volume Discount</s-option>
                                 <s-option value="BOGO">BOGO & Buy X Get Y</s-option>
                                 <s-option value="CART_GOAL">Cart Goal</s-option>
@@ -964,8 +963,8 @@ export default function AllOffersIndex() {
                                     </s-box>
                                     <s-text slot="subheading">
                                         {isFilteredOrSorted
-                                            ? "Try clearing your filters or search query to see more offers."
-                                            : "Create your discount offers to incentivize customers to purchase in your store."}
+                                            ? "Try clearing your search or changing your filters."
+                                            : "Create your first offer to start offering bundles, volume discounts, or cart rewards."}
                                     </s-text>
                                     {isFilteredOrSorted ? (
                                         <s-button
@@ -1193,13 +1192,10 @@ export default function AllOffersIndex() {
                     </s-modal>
 
                     {/* Theme App Block Missing Warning Modal */}
-                    <s-modal id="theme-block-warning-modal" heading="Widget block not added to theme">
+                    <s-modal id="theme-block-warning-modal" heading="Add this offer block to your theme">
                         <s-stack gap="base">
                             <s-paragraph>
-                                The <b>&ldquo;{themeWarningOffer?.blockInfo?.blockName || "Widget"}&rdquo;</b> block has not been added to your theme yet.
-                            </s-paragraph>
-                            <s-paragraph tone="subdued">
-                                Without this block, customers will not be able to see the <b>&ldquo;{themeWarningOffer?.title}&rdquo;</b> widget on your store.
+                                Add the <b>&ldquo;{themeWarningOffer?.blockInfo?.blockName || "Widget"}&rdquo;</b> block in your Theme Editor so customers can see <b>&ldquo;{themeWarningOffer?.title}&rdquo;</b> on your store.
                             </s-paragraph>
                         </s-stack>
 

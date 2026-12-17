@@ -601,22 +601,22 @@ export default function MixMatchWidgetCustomize() {
           {!isAppEmbedEnabled && (
             <s-banner tone="warning" heading="Activate StackUp on your store">
               <s-paragraph>
-                Activate the StackUp App Embed in your theme so your widgets and discounts work on the storefront.
+                Turn on StackUp in your Theme Editor and click Save so your offers can show on your store.
               </s-paragraph>
               <s-button
                 slot="secondary-actions"
                 href={appEmbedUrl || themeEditorUrl}
                 target="_blank"
               >
-                Activate App Embed
+                Enable in theme
               </s-button>
             </s-banner>
           )}
 
           {!isBlockAdded && (
-            <s-banner tone="info" heading="Widget block not added to theme">
+            <s-banner tone="info" heading="Add this offer block to your theme">
               <s-paragraph>
-                The &ldquo;StackUp Mix &amp; Match Box&rdquo; block has not been added to your theme yet. Add it in the Theme Editor so customers can see your Build a Box widget on product pages.
+                Add the &ldquo;StackUp Mix &amp; Match Box&rdquo; block in your Theme Editor so customers can see your Build a Box widget on product pages.
               </s-paragraph>
               <s-button
                 slot="secondary-actions"

@@ -324,15 +324,15 @@ function CreatePairedProductsOffer(props) {
     }
     const pct = parseFloat(percentage);
     if (isNaN(pct) || pct <= 0 || pct > 100) {
-      shopify.toast.show("Please enter a valid discount percentage between 1 and 100", { isError: true });
+      shopify.toast.show("Enter a discount between 1% and 100%", { isError: true });
       return;
     }
     if (mainProducts.length === 0) {
-      shopify.toast.show("Please select at least one Main Product", { isError: true });
+      shopify.toast.show("Select at least one main product", { isError: true });
       return;
     }
     if (subProducts.length === 0) {
-      shopify.toast.show("Please select at least one Sub / Add-on Product", { isError: true });
+      shopify.toast.show("Select at least one add-on product", { isError: true });
       return;
     }
     if (!startsAtDate || !startsAtDate.trim()) {
@@ -466,7 +466,7 @@ function CreatePairedProductsOffer(props) {
             >
               <s-grid-item gridColumn="span 7">
                 <s-text-field
-                  label="Discount title (Internal & Checkout)"
+                  label="Offer name (shown at checkout)"
                   name="title"
                   placeholder="e.g. Phone + Charger Bundle 20% OFF"
                   value={title}
@@ -491,7 +491,7 @@ function CreatePairedProductsOffer(props) {
 
               <s-grid-item gridColumn="span 10">
                 <s-text-field
-                  label="Widget title (Displayed on Product Page)"
+                  label="Storefront heading"
                   name="widgetTitle"
                   placeholder="e.g. Frequently Bought Together (leave blank for default)"
                   value={widgetTitle}
@@ -503,7 +503,7 @@ function CreatePairedProductsOffer(props) {
           </s-section>
 
           {/* 1. Main Products */}
-          <s-section heading="1. Select Main Product(s)">
+          <s-section heading="1. Choose main products">
             <s-stack gap="base">
               <s-paragraph tone="subdued">
                 Choose the primary product page(s) where this bundle will be displayed. When a customer views any of these product pages, the bundle widget will appear.
@@ -593,7 +593,7 @@ function CreatePairedProductsOffer(props) {
           </s-section>
 
           {/* 2. Sub Products */}
-          <s-section heading="2. Select Sub / Add-on Product(s)">
+          <s-section heading="2. Choose add-on products">
             <s-stack gap="base">
               <s-paragraph tone="subdued">
                 Choose the companion/accessory product(s) bundled with the main product. All selected companion products will be displayed together in the storefront bundle widget.
@@ -1192,15 +1192,15 @@ function PairedProductsEdit(data) {
         }
         const pct = parseFloat(percentage);
         if (isNaN(pct) || pct <= 0 || pct > 100) {
-            shopify.toast.show("Please enter a valid discount percentage between 1 and 100", { isError: true });
+            shopify.toast.show("Enter a discount between 1% and 100%", { isError: true });
             return;
         }
         if (mainProducts.length === 0) {
-            shopify.toast.show("Please select at least one Main Product", { isError: true });
+            shopify.toast.show("Select at least one main product", { isError: true });
             return;
         }
         if (subProducts.length === 0) {
-            shopify.toast.show("Please select at least one Sub / Add-on Product", { isError: true });
+            shopify.toast.show("Select at least one add-on product", { isError: true });
             return;
         }
         if (!startsAtDate || !startsAtDate.trim()) {
@@ -1514,7 +1514,7 @@ function PairedProductsEdit(data) {
                         >
                             <s-grid-item gridColumn="span 7">
                                 <s-text-field
-                                    label="Discount title (Internal & Checkout)"
+                                    label="Offer name (shown at checkout)"
                                     name="title"
                                     placeholder="e.g. Phone + Charger Bundle 20% OFF"
                                     value={title}
@@ -1539,7 +1539,7 @@ function PairedProductsEdit(data) {
 
                             <s-grid-item gridColumn="span 10">
                                 <s-text-field
-                                    label="Widget title (Displayed on Product Page)"
+                                    label="Storefront heading"
                                     name="widgetTitle"
                                     placeholder="e.g. Frequently Bought Together (leave blank for default)"
                                     value={widgetTitle}
@@ -1551,7 +1551,7 @@ function PairedProductsEdit(data) {
                     </s-section>
 
                     {/* 1. Main Products */}
-                    <s-section heading="1. Select Main Product(s)">
+                    <s-section heading="1. Choose main products">
                         <s-stack gap="base">
                             <s-paragraph tone="subdued">
                                 Choose the primary product page(s) where this bundle will be displayed. When a customer views any of these product pages, the bundle widget will appear.
@@ -1641,7 +1641,7 @@ function PairedProductsEdit(data) {
                     </s-section>
 
                     {/* 2. Sub Products */}
-                    <s-section heading="2. Select Sub / Add-on Product(s)">
+                    <s-section heading="2. Choose add-on products">
                         <s-stack gap="base">
                             <s-paragraph tone="subdued">
                                 Choose the companion/accessory product(s) bundled with the main product. All selected companion products will be displayed together in the storefront bundle widget.

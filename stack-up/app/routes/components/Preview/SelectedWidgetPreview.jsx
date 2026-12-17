@@ -30,7 +30,7 @@ function formatMoney(amount, shopCurrency) {
 }
 
 /**
- * Live Selected / Special Add-Ons Widget Preview Component
+ * Live Selected / Special Add Ons Widget Preview Component
  */
 export default function SelectedWidgetPreview({
   title = "",
@@ -89,7 +89,7 @@ export default function SelectedWidgetPreview({
     styles.buttonSize === "compact" ? (asSection ? "10.5px" : "13px") : styles.buttonSize === "large" ? (asSection ? "12px" : "15.5px") : (asSection ? "11px" : "14px");
 
   const globalHeading = widgetSettings?.content?.heading || "{widgettitle}";
-  const offerHeading = widgetTitle?.trim() || "Special Add-Ons Just for You";
+  const offerHeading = widgetTitle?.trim() || "Special Add Ons Just for You";
   const baseHeading = globalHeading.includes("{widgettitle}")
     ? globalHeading.replace(/{widgettitle}/gi, offerHeading)
     : (widgetTitle?.trim() || globalHeading);
@@ -102,8 +102,8 @@ export default function SelectedWidgetPreview({
   const content = {
     heading: resolvedHeading,
     subheading: widgetSettings?.content?.subheading || "Recommended companion items for this product",
-    buttonText: widgetSettings?.content?.buttonText || "Add to Cart with Add-Ons",
-    badgeText: widgetSettings?.content?.badgeText || "Save {percentage}% OFF Add-Ons",
+    buttonText: widgetSettings?.content?.buttonText || "Add to Cart with Add Ons",
+    badgeText: widgetSettings?.content?.badgeText || "Save {percentage}% OFF Add Ons",
   };
 
   const display = {
@@ -169,7 +169,7 @@ export default function SelectedWidgetPreview({
   const finalTotal = mainPrice + addonsDiscounted;
   const totalSavings = addonsOriginal - addonsDiscounted;
 
-  const badgeLabel = (content.badgeText || "Save {percentage}% OFF Add-Ons").replace(
+  const badgeLabel = (content.badgeText || "Save {percentage}% OFF Add Ons").replace(
     "{percentage}",
     String(discPct)
   );
@@ -507,7 +507,7 @@ export default function SelectedWidgetPreview({
           <line x1="3" y1="6" x2="21" y2="6" />
           <path d="M16 10a4 4 0 0 1-8 0" />
         </svg>
-        <span>{content.buttonText || "Add to Cart with Add-Ons"}</span>
+        <span>{content.buttonText || "Add to Cart with Add Ons"}</span>
       </button>
     </div>
   );

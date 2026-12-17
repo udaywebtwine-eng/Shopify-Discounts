@@ -20,7 +20,7 @@ export default function ThemeBlockStatusBanner({
       heading={`Add the "${blockName}" block to your theme`}
     >
       <s-paragraph>
-        To display this {description} on your storefront, please add the app block to your theme in the Theme Editor (under <strong>Template → Add block → Apps → {blockName}</strong>).
+        To show this {description} on your store, open your Theme Editor and add the <strong>{blockName}</strong> block (under <strong>Template → Add block → Apps</strong>).
       </s-paragraph>
       {deepLinkUrl && (
         <s-button
@@ -29,7 +29,7 @@ export default function ThemeBlockStatusBanner({
           target="_blank"
           icon="external"
         >
-          Add Block in Theme Editor
+          Open Theme Editor
         </s-button>
       )}
     </s-banner>

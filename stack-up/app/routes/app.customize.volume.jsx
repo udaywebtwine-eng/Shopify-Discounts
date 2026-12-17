@@ -487,23 +487,23 @@ export default function VolumeDiscountCustomize() {
           {!isAppEmbedEnabled && (
             <s-banner tone="warning" heading="Activate StackUp on your store">
               <s-paragraph>
-                Activate the StackUp App Embed in your theme so your widgets and discounts work on the storefront.
+                Turn on StackUp in your Theme Editor and click Save so your offers can show on your store.
               </s-paragraph>
               <s-button
                 slot="secondary-actions"
                 href={appEmbedUrl || themeEditorUrl}
                 target="_blank"
               >
-                Activate App Embed
+                Enable in theme
               </s-button>
             </s-banner>
           )}
 
           {/* Top Banner / Theme Integration Alert (hidden when block is already added) */}
           {!isBlockAdded && (
-            <s-banner tone="info" heading="Widget block not added to theme">
+            <s-banner tone="info" heading="Add this offer block to your theme">
               <s-paragraph>
-                The &ldquo;StackUp Volume Discounts&rdquo; block has not been added to your theme yet. Add it in the Theme Editor so customers can see your volume tiers on product pages.
+                Add the &ldquo;StackUp Volume Discounts&rdquo; block in your Theme Editor so customers can see your volume tiers on product pages.
               </s-paragraph>
               <s-button
                 slot="secondary-actions"

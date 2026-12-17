@@ -402,7 +402,7 @@ export const loader = async ({ request }) => {
         }
 
         let discountType = "Frequently Bought";
-        if (off.type === "SELECTED") discountType = "Product Add-ons";
+        if (off.type === "SELECTED") discountType = "Product Add Ons";
         else if (off.type === "VOLUME") discountType = "Volume Discount";
         else if (off.type === "BOGO") discountType = "BOGO & Buy X Get Y";
         else if (off.type === "CART_GOAL") discountType = "Cart Goal";
@@ -683,12 +683,12 @@ export default function Analytics() {
     const combinedOrders = kpi.totalOrders + (kpi.pendingCodCount || 0);
     const kpiCards = [
         {
-            title: "Revenue generated",
+            title: "Offer revenue",
             value: `${currencySymbol}${combinedRevenue.toLocaleString(undefined, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
             })}`,
-            subtext: "Total bundle sales (Paid + Pending COD)",
+            subtext: "Total sales from your offers (Paid + Cash on Delivery)",
             icon: <s-icon type="money" />,
         },
         {
@@ -707,9 +707,9 @@ export default function Analytics() {
             icon: <s-icon type="chart-vertical" />,
         },
         {
-            title: "Bundle ROI",
+            title: "Return on discount",
             value: `${kpi.roi}%`,
-            subtext: "Return on discount",
+            subtext: "Extra revenue earned compared to the discount given",
             icon: <s-icon type="chart-line" />,
         },
     ];
@@ -720,23 +720,23 @@ export default function Analytics() {
 
     const engagementCards = [
         {
-            title: "Offer Views",
+            title: "Offer views",
             value: totalViews.toLocaleString(),
-            subtext: "Unique session views on storefront",
+            subtext: "How many times customers saw your offers",
             icon: <s-icon type="view" />,
             tone: "info",
         },
         {
-            title: "Cart Clicks",
+            title: "Add to cart clicks",
             value: totalCartClicks.toLocaleString(),
-            subtext: "Add-to-cart clicks from offers",
+            subtext: "Times customers clicked Add to cart on an offer",
             icon: <s-icon type="cart" />,
             tone: "success",
         },
         {
-            title: "Click-Through Rate",
+            title: "Click rate",
             value: `${ctr}%`,
-            subtext: "Cart clicks divided by views",
+            subtext: "Percentage of views that led to an Add to cart click",
             icon: <s-icon type="cursor" />,
             tone: "caution",
         },
@@ -827,7 +827,7 @@ export default function Analytics() {
                                                     <s-box padding="small">
                                                         <s-stack gap="small-200">
                                                             <s-stack direction="inline" justifyContent="space-between" gap="base" alignItems="center">
-                                                                <s-text tone="subdued">Paid (Billing):</s-text>
+                                                                <s-text tone="subdued">Paid orders:</s-text>
                                                                 <s-badge tone="success">
                                                                     {currencySymbol}
                                                                     {kpi.revenueGenerated.toLocaleString(undefined, {
@@ -837,7 +837,7 @@ export default function Analytics() {
                                                                 </s-badge>
                                                             </s-stack>
                                                             <s-stack direction="inline" justifyContent="space-between" gap="base" alignItems="center">
-                                                                <s-text tone="subdued">Pending COD:</s-text>
+                                                                <s-text tone="subdued">Cash on Delivery (pending):</s-text>
                                                                 <s-badge tone="warning">
                                                                     {currencySymbol}
                                                                     {(kpi.pendingCodRevenue || 0).toLocaleString(undefined, {
@@ -865,11 +865,11 @@ export default function Analytics() {
                                                     <s-box padding="small">
                                                         <s-stack gap="small-200">
                                                             <s-stack direction="inline" justifyContent="space-between" gap="base" alignItems="center">
-                                                                <s-text tone="subdued">Paid Orders:</s-text>
+                                                                <s-text tone="subdued">Paid orders:</s-text>
                                                                 <s-badge tone="info">{kpi.totalOrders}</s-badge>
                                                             </s-stack>
                                                             <s-stack direction="inline" justifyContent="space-between" gap="base" alignItems="center">
-                                                                <s-text tone="subdued">Pending COD:</s-text>
+                                                                <s-text tone="subdued">Cash on Delivery (pending):</s-text>
                                                                 <s-badge tone="warning">{kpi.pendingCodCount || 0}</s-badge>
                                                             </s-stack>
                                                         </s-stack>

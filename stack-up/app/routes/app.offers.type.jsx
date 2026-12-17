@@ -32,25 +32,25 @@ const OFFER_TYPES = [
     title: "Frequently Bought",
     image: "/new-1.png",
     description:
-      "Pair complementary products together on your product page. When customers add both to cart, they unlock an instant bundle discount.",
+      "Bundle related products on your product page. Customers get a discount when they buy them together.",
     path: "/app/offers/paired/create",
     buttonLabel: "Create Frequently Bought Offer",
   },
   {
     type: "SELECTED",
-    title: "Product Add-ons",
+    title: "Product Add Ons",
     image: "/new-2.png",
     description:
-      "Recommend high-converting add-on products with simple checkboxes on the product page. Customers get special discounts only on add-ons.",
+      "Let customers check boxes on your product page to add discounted extras to their order.",
     path: "/app/offers/selected/create",
-    buttonLabel: "Create Product Add-ons Offer",
+    buttonLabel: "Create Product Add Ons Offer",
   },
   {
     type: "VOLUME",
     title: "Volume Discount",
     image: "/new-3.png",
     description:
-      "Motivate shoppers to purchase higher quantities with tiered volume discounts. Automatic savings are calculated and applied at checkout.",
+      "Give bigger discounts when customers buy 2, 3, or more of the same item.",
     path: "/app/offers/volume/create",
     buttonLabel: "Create Volume Discount Offer",
   },
@@ -59,7 +59,7 @@ const OFFER_TYPES = [
     title: "BOGO & Buy X Get Y",
     image: "/new-4.png",
     description:
-      "Reward customers with free items or special deals when purchasing qualifying items. Fully supports Buy 1 Get 1 and tiered gifts.",
+      "Reward customers with a free or discounted item when they buy qualifying products.",
     path: "/app/offers/bogo/create",
     buttonLabel: "Create BOGO & Buy X Get Y Offer",
   },
@@ -68,16 +68,16 @@ const OFFER_TYPES = [
     title: "Cart Goal",
     image: "/new-6.png",
     description:
-      "Boost order value inside the cart drawer with an animated progress bar. Motivate shoppers to unlock tiered discounts and rewards.",
+      "Add a progress bar in the cart to reward customers with discounts, free shipping, or a free gift as they spend more.",
     path: "/app/offers/cart-goal/create",
     buttonLabel: "Create Cart Goal Offer",
   },
   {
     type: "MIX_MATCH",
     title: "Mix & Match",
-    image: "/new-6.png",
+    image: "/new-5.png",
     description:
-      "Let shoppers fill a custom box with products they choose. The more items they add, the bigger discount they unlock.",
+      "Let customers build their own bundle from selected products and unlock bigger savings as they add more.",
     path: "/app/offers/mix-match/create",
     buttonLabel: "Create Mix & Match Offer",
   },
@@ -86,7 +86,7 @@ const OFFER_TYPES = [
     title: "Product Discount",
     image: "/new-7.png",
     description:
-      "Run storewide, collection, or product-specific percentage and fixed-amount sales with a live countdown announcement bar and sale badges.",
+      "Run percentage or fixed-amount sales on products, collections, or your whole store with sale badges and countdown timers.",
     path: "/app/offers/product-discount/create",
     buttonLabel: "Create Product Discount Offer",
   },
@@ -125,7 +125,7 @@ export default function NewOfferSelect() {
   const isBusy = Boolean(selectedType) || navigation.state === "loading";
 
   return (
-    <s-page heading="Select discount type">
+    <s-page heading="Create an offer">
       <s-link slot="breadcrumb-actions" href="/app/offers">
         All Discounts
       </s-link>
@@ -133,9 +133,9 @@ export default function NewOfferSelect() {
       {/* Title and Description */}
       <s-box paddingBlockEnd="base">
         <s-stack gap="small-400">
-          <s-heading>Choose a Discount Campaign</s-heading>
+          <s-heading>Choose an offer type</s-heading>
           <s-paragraph color="subdued">
-            Select the discount format you want to create. All StackUp offers apply automatically at checkout - no coupon codes required.
+            Pick the type of offer you want to run. All discounts apply automatically at checkout—no coupon codes needed.
           </s-paragraph>
         </s-stack>
       </s-box>
@@ -230,14 +230,14 @@ export default function NewOfferSelect() {
 
       {/* Cart Goal Active Limit Modal */}
       {hasCartGoal && (
-        <s-modal id="cart-goal-limit-modal" heading="Active campaign limit reached">
+        <s-modal id="cart-goal-limit-modal" heading="You already have a Cart Goal offer">
           <s-stack gap="base">
             <s-paragraph>
-              Only 1 Cart Goal campaign can run at a time to prevent duplicate progress bars on your storefront.
+              Only 1 Cart Goal offer can exist at a time so your store doesn&apos;t show duplicate progress bars.
             </s-paragraph>
             {existingCartGoal?.title && (
               <s-paragraph tone="subdued">
-                Currently active campaign: <b>&ldquo;{existingCartGoal.title}&rdquo;</b>
+                Current offer: <b>&ldquo;{existingCartGoal.title}&rdquo;</b>
               </s-paragraph>
             )}
           </s-stack>
@@ -246,7 +246,7 @@ export default function NewOfferSelect() {
             variant="primary"
             href={`/app/offers/cart-goal/edit/${existingCartGoal?.id || existingCartGoal?.numericId}`}
           >
-            Edit existing campaign
+            Edit Cart Goal offer
           </s-button>
           <s-button
             slot="secondary-actions"

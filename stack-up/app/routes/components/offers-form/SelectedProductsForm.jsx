@@ -30,7 +30,7 @@ function CreateSelectedProductsOffer({
 
   const DEFAULT_PERCENTAGE = "10";
 
-  const [title, setTitle] = useState("Special Add-Ons Just for You");
+  const [title, setTitle] = useState("Special Add Ons Just for You");
   const [widgetTitle, setWidgetTitle] = useState("");
   const [percentage, setPercentage] = useState(DEFAULT_PERCENTAGE);
 
@@ -219,7 +219,7 @@ function CreateSelectedProductsOffer({
   };
 
   const isDirty = Boolean(
-    title.trim() !== "Special Add-Ons Just for You" ||
+    title.trim() !== "Special Add Ons Just for You" ||
     widgetTitle.trim() !== "" ||
     percentage !== DEFAULT_PERCENTAGE ||
     targetProducts.length > 0 ||
@@ -258,7 +258,7 @@ function CreateSelectedProductsOffer({
   const handleDiscard = (e) => {
     e?.preventDefault?.();
     e?.stopPropagation?.();
-    setTitle("Special Add-Ons Just for You");
+    setTitle("Special Add Ons Just for You");
     setWidgetTitle("");
     setPercentage(DEFAULT_PERCENTAGE);
     setTargetProducts([]);
@@ -289,15 +289,15 @@ function CreateSelectedProductsOffer({
     }
     const pct = parseFloat(percentage);
     if (isNaN(pct) || pct <= 0 || pct > 100) {
-      shopify.toast.show("Please enter a valid discount percentage between 1 and 100", { isError: true });
+      shopify.toast.show("Enter a discount between 1% and 100%", { isError: true });
       return;
     }
     if (targetProducts.length === 0) {
-      shopify.toast.show("Please select at least one Main / Target Product", { isError: true });
+      shopify.toast.show("Select at least one main product", { isError: true });
       return;
     }
     if (offeredProducts.length === 0) {
-      shopify.toast.show("Please select at least one Recommended Add-On Product", { isError: true });
+      shopify.toast.show("Select at least one add-on product", { isError: true });
       return;
     }
     if (!startsAtDate || !startsAtDate.trim()) {
@@ -430,9 +430,9 @@ function CreateSelectedProductsOffer({
             >
               <s-grid-item gridColumn="span 7">
                 <s-text-field
-                  label="Discount title (Internal & Checkout)"
+                  label="Offer name (shown at checkout)"
                   name="title"
-                  placeholder="e.g. Special Add-Ons 10% OFF"
+                  placeholder="e.g. Special Add Ons 10% OFF"
                   value={title}
                   onInput={(e) => setTitle(e.target.value)}
                   details="Shown at checkout and in Shopify Admin when this discount applies."
@@ -455,22 +455,22 @@ function CreateSelectedProductsOffer({
 
               <s-grid-item gridColumn="span 10">
                 <s-text-field
-                  label="Widget title (Displayed on Product Page)"
+                  label="Storefront heading"
                   name="widgetTitle"
-                  placeholder="e.g. Special Add-Ons Just for You (leave blank for default)"
+                  placeholder="e.g. Special Add Ons Just for You (leave blank for default)"
                   value={widgetTitle}
                   onInput={(e) => setWidgetTitle(e.target.value)}
-                  details="Custom heading shown above the add-ons widget on the storefront for this offer."
+                  details="Custom heading shown above the add ons widget on the storefront for this offer."
                 ></s-text-field>
               </s-grid-item>
             </s-grid>
           </s-section>
 
           {/* 1. Target / Main Products */}
-          <s-section heading="1. Select Main / Target Product(s)">
+          <s-section heading="1. Choose main products">
             <s-stack gap="base">
               <s-paragraph tone="subdued">
-                Choose the product page(s) where this add-on widget will appear. When a customer views any of these product pages, the add-ons widget will be displayed.
+                Choose the product page(s) where this add-on widget will appear. When a customer views any of these product pages, the add ons widget will be displayed.
               </s-paragraph>
 
               <s-stack gap="base">
@@ -549,7 +549,7 @@ function CreateSelectedProductsOffer({
           </s-section>
 
           {/* 2. Recommended / Add-On Products */}
-          <s-section heading="2. Select Recommended Add-On Product(s)">
+          <s-section heading="2. Choose add-on products">
             <s-stack gap="base">
               <s-paragraph tone="subdued">
                 Choose the companion/add-on products displayed in the widget with checkboxes and discounted prices.
@@ -1119,15 +1119,15 @@ function EditSelectedProductOffer(props) {
         }
         const pct = parseFloat(percentage);
         if (isNaN(pct) || pct <= 0 || pct > 100) {
-            shopify.toast.show("Please enter a valid discount percentage between 1 and 100", { isError: true });
+            shopify.toast.show("Enter a discount between 1% and 100%", { isError: true });
             return;
         }
         if (targetProducts.length === 0) {
-            shopify.toast.show("Please select at least one Main / Target Product", { isError: true });
+            shopify.toast.show("Select at least one main product", { isError: true });
             return;
         }
         if (offeredProducts.length === 0) {
-            shopify.toast.show("Please select at least one Recommended Add-On Product", { isError: true });
+            shopify.toast.show("Select at least one add-on product", { isError: true });
             return;
         }
         if (!startsAtDate || !startsAtDate.trim()) {
@@ -1424,9 +1424,9 @@ function EditSelectedProductOffer(props) {
                         >
                             <s-grid-item gridColumn="span 7">
                                 <s-text-field
-                                    label="Discount title (Internal & Checkout)"
+                                    label="Offer name (shown at checkout)"
                                     name="title"
-                                    placeholder="e.g. Special Add-Ons 10% OFF"
+                                    placeholder="e.g. Special Add Ons 10% OFF"
                                     value={title}
                                     onInput={(e) => setTitle(e.target.value)}
                                     details="Shown at checkout and in Shopify Admin when this discount applies."
@@ -1448,22 +1448,22 @@ function EditSelectedProductOffer(props) {
 
                             <s-grid-item gridColumn="span 10">
                                 <s-text-field
-                                    label="Widget title (Displayed on Product Page)"
+                                    label="Storefront heading"
                                     name="widgetTitle"
-                                    placeholder="e.g. Special Add-Ons Just for You (leave blank for default)"
+                                    placeholder="e.g. Special Add Ons Just for You (leave blank for default)"
                                     value={widgetTitle}
                                     onInput={(e) => setWidgetTitle(e.target.value)}
-                                    details="Custom heading shown above the add-ons widget on the storefront for this offer."
+                                    details="Custom heading shown above the add ons widget on the storefront for this offer."
                                 ></s-text-field>
                             </s-grid-item>
                         </s-grid>
                     </s-section>
 
                     {/* 1. Main / Target Products */}
-                    <s-section heading="1. Select Main / Target Product(s)">
+                    <s-section heading="1. Choose main products">
                         <s-stack gap="base">
                             <s-paragraph tone="subdued">
-                                Choose the product page(s) where this add-on widget will appear. When a customer views any of these product pages, the add-ons widget will be displayed.
+                                Choose the product page(s) where this add-on widget will appear. When a customer views any of these product pages, the add ons widget will be displayed.
                             </s-paragraph>
 
                             <s-stack gap="base">
@@ -1542,7 +1542,7 @@ function EditSelectedProductOffer(props) {
                     </s-section>
 
                     {/* 2. Recommended Add-On Products */}
-                    <s-section heading="2. Select Recommended Add-On Product(s)">
+                    <s-section heading="2. Choose add-on products">
                         <s-stack gap="base">
                             <s-paragraph tone="subdued">
                                 Choose the companion/add-on products displayed in the widget with checkboxes and discounted prices.

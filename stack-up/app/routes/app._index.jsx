@@ -272,7 +272,7 @@ export default function Index() {
       title: "Enable StackUp in your theme",
       description: (
         <>
-          Turn on the StackUp app embed in your Theme Editor and click <b>Save</b> so discount widgets can show on your store.
+          Turn on StackUp in your Theme Editor and click <b>Save</b> so offers can appear on your store.
         </>
       ),
       image: "/setup-step-1-embed.svg",
@@ -295,7 +295,7 @@ export default function Index() {
       completed: counts.total > 0,
       title: "Create your first discount offer",
       description:
-        "Pick a discount type — such as Volume Discount, Frequently Bought, Mix & Match, BOGO, Cart Goal, or Product Discount — and set your savings.",
+        "Choose an offer type-such as Frequently Bought, Volume Discount, BOGO, Mix & Match, Cart Goal, or Product Discount-pick your products, and set your discount rules.",
       image: "/setup-step-2-offer.svg",
       alt: "Create offer illustration",
       action: counts.total > 0 ? (
@@ -317,7 +317,7 @@ export default function Index() {
       title: "Add widget blocks to your product page",
       description: (
         <>
-          Open your Theme Editor on a Product page, click <b>Add block</b>, and place the StackUp widget block where you want shoppers to see it.
+          Open a product page in your Theme Editor, click <b>Add block</b>, and choose where to show your StackUp offer.
         </>
       ),
       image: "/setup-step-3-blocks.svg",
@@ -329,7 +329,6 @@ export default function Index() {
           variant="primary"
           href={productThemeEditorUrl}
           target="_blank"
-          icon="external"
         >
           Open Theme Editor
         </s-button>
@@ -342,7 +341,7 @@ export default function Index() {
       id: "bundles",
       title: "Frequently Bought Together",
       subtitle: "Bundle & Save",
-      description: "Pair high-converting complementary items directly on your product pages with one-click checkout.",
+      description: "Suggest matching products together so customers can add the bundle in one click.",
       image: "/new-1.png",
       actionText: "Try bundle offers",
       actionUrl: "/app/offers/paired/create",
@@ -352,7 +351,7 @@ export default function Index() {
       id: "cart-goal",
       title: "Cart Goal Progress Bar",
       subtitle: "Spend More, Save More",
-      description: "Encourage bigger cart values with an interactive progress bar for free gifts, discounts & free shipping.",
+      description: "Show a progress bar in the cart to unlock free gifts, discounts, or free shipping.",
       image: "/new-6.png",
       actionText: "Create cart goal",
       actionUrl: "/app/offers/cart-goal/create",
@@ -362,7 +361,7 @@ export default function Index() {
       id: "volume",
       title: "Quantity Breaks & Tiered Pricing",
       subtitle: "Buy More, Save More",
-      description: "Motivate wholesale or multi-unit buying with clear tiered pricing tables on product pages.",
+      description: "Offer tiered discounts when customers buy more of the same product.",
       image: "/new-3.png",
       actionText: "Create volume tiers",
       actionUrl: "/app/offers/volume/create",
@@ -403,7 +402,7 @@ export default function Index() {
         <s-stack direction="inline" justifyContent="space-between" alignItems="end">
           <s-box>
             <s-heading>Overview</s-heading>
-            <s-paragraph>Performance summary for the last 30 days</s-paragraph>
+            <s-paragraph>Your discount performance over the last 30 days</s-paragraph>
           </s-box>
           <s-box>
             <s-stack direction="inline" gap="base">
@@ -436,11 +435,11 @@ export default function Index() {
                   variant="secondary"
                   tone="neutral"
                   icon="apps"
-                  accessibilityLabel="View all discount offers"
+                  accessibilityLabel="View all offers"
                   interestFor="btn-tip-offers"
                   onClick={() => navigate("/app/offers")}
                 />
-                <s-tooltip id="btn-tip-offers">Create discount offers</s-tooltip>
+                <s-tooltip id="btn-tip-offers">View all offers</s-tooltip>
               </s-box>
             </s-stack>
           </s-box>
@@ -452,9 +451,9 @@ export default function Index() {
           {/* Header Action Controls */}
           <s-stack slot="secondary-actions" direction="inline" gap="small-200" alignItems="center">
             {isAppEmbedEnabled ? (
-              <s-badge tone="success">● Widget on</s-badge>
+              <s-badge tone="success">App active</s-badge>
             ) : (
-              <s-badge tone="critical">● Widget off</s-badge>
+              <s-badge tone="critical">App off</s-badge>
             )}
 
             {!isAppEmbedEnabled && (
@@ -465,7 +464,7 @@ export default function Index() {
                 target="_blank"
                 icon="external"
               >
-                Turn on
+                Enable in theme
               </s-button>
             )}
 
@@ -474,7 +473,7 @@ export default function Index() {
               tone="neutral"
               onClick={() => navigate("/app/analytics")}
             >
-              Full Analytics →
+              View analytics
             </s-button>
           </s-stack>
 
@@ -495,7 +494,7 @@ export default function Index() {
                   <s-icon type="money" />
                 </s-box>
                 <s-stack gap="small-500">
-                  <s-heading>Added revenue</s-heading>
+                  <s-heading>Extra revenue</s-heading>
                   <s-badge tone="success">
                     {formatMoney(metrics.addedRevenue)}
                   </s-badge>
@@ -561,7 +560,7 @@ export default function Index() {
                 <s-stack gap="small-500">
                   <s-heading>Active campaigns</s-heading>
                   <s-badge tone={counts.total > 0 ? "warning" : "neutral"}>
-                    {counts.total} {counts.total > 0 ? "Live" : "Idle"}
+                    {counts.total} Active
                   </s-badge>
                 </s-stack>
               </s-stack>
@@ -677,7 +676,7 @@ export default function Index() {
             slot="secondary-actions"
             onClick={() => navigate("/app/offers/type")}
           >
-            See all engines
+            See all offer types
           </s-button>
 
           <s-grid

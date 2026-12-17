@@ -715,7 +715,7 @@ export default function VolumeDiscountForm({
             >
               <s-grid-item gridColumn="span 7">
                 <s-text-field
-                  label="Discount title (Internal & Checkout)"
+                  label="Offer name (shown at checkout)"
                   name="title"
                   placeholder="e.g. Volume Discount (Buy More, Save More)"
                   value={title}
@@ -741,7 +741,7 @@ export default function VolumeDiscountForm({
 
               <s-grid-item gridColumn="span 10">
                 <s-text-field
-                  label="Widget title (Displayed on Product Page)"
+                  label="Storefront heading"
                   name="widgetTitle"
                   placeholder="e.g. Buy More, Save More (leave blank for default)"
                   value={widgetTitle}
@@ -752,7 +752,7 @@ export default function VolumeDiscountForm({
             </s-grid>
           </s-section>
 
-          <s-section heading="1. Select Eligible Product(s)">
+          <s-section heading="1. Choose eligible products">
             <s-stack gap="base">
               <s-paragraph tone="subdued">
                 Choose the product page(s) where this volume discount widget will appear and apply.

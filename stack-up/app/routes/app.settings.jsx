@@ -81,13 +81,13 @@ export const action = async ({ request }) => {
         if (errors.length > 0) {
             return Response.json({
                 success: false,
-                message: `Some master discounts could not be updated: ${errors.join("; ")}`,
+                message: `Could not update all discount settings (${errors.join("; ")}). Try saving again, or click "Sync discounts" below.`,
             });
         }
 
         return Response.json({
             success: true,
-            message: "Combinations saved successfully across all Master Discounts!",
+            message: "Discount combination settings saved.",
         });
     }
 
@@ -101,7 +101,7 @@ export const action = async ({ request }) => {
             syncAllActiveBogoOffersToShopMetafield(admin).catch(() => { }),
             syncAllActiveCartGoalOffersToShopMetafield(admin).catch(() => { }),
         ]);
-        return Response.json({ success: true, message: "Master discounts resynced successfully!", masterDiscounts: res });
+        return Response.json({ success: true, message: "Discounts synced.", masterDiscounts: res });
     }
 
     return Response.json({ success: false });
@@ -153,7 +153,7 @@ export default function Settings() {
                 <s-section heading="Combinations">
                     <s-stack gap="base">
                         <s-heading >
-                            Control whether this discount can be combined with other discounts. Defaults to OFF for merchant margin safety.
+                            Choose which other Shopify discounts can combine with StackUp offers.
                         </s-heading>
 
                         <s-box background="base" border="small" borderRadius="base">
@@ -165,7 +165,7 @@ export default function Settings() {
                                         <s-stack gap="extra-tight">
                                             <s-text weight="semibold">Product discounts</s-text>
                                             <s-text tone="subdued" size="small">
-                                                Multiple can apply per order · One per product (best value wins)
+                                                Allow StackUp offers to combine with other product discounts.
                                             </s-text>
                                         </s-stack>
                                     </s-stack>
@@ -187,7 +187,7 @@ export default function Settings() {
                                         <s-stack gap="extra-tight">
                                             <s-text weight="semibold">Order discounts</s-text>
                                             <s-text tone="subdued" size="small">
-                                                Multiple can apply per order
+                                                Allow StackUp offers to combine with order-level discounts.
                                             </s-text>
                                         </s-stack>
                                     </s-stack>
@@ -209,7 +209,7 @@ export default function Settings() {
                                         <s-stack gap="extra-tight">
                                             <s-text weight="semibold">Shipping discounts</s-text>
                                             <s-text tone="subdued" size="small">
-                                                Only one can apply per order (best value wins)
+                                                Allow StackUp offers to combine with shipping discounts.
                                             </s-text>
                                         </s-stack>
                                     </s-stack>
@@ -229,16 +229,16 @@ export default function Settings() {
                                 onClick={handleSaveCombinations}
                                 loading={isSaving ? true : undefined}
                             >
-                                Save
+                                Save changes
                             </s-button>
                         </s-stack>
                     </s-stack>
                 </s-section>
 
                 {/* Master Automatic Discounts Banner */}
-                <s-banner tone="info" heading="Master Automatic Discounts (Active in Checkout)">
+                <s-banner tone="info" heading="Automatic checkout discounts">
                     <s-paragraph>
-                        Bundle prices are applied automatically at checkout via Shopify Functions (Selected Products &amp; Paired Products). Don&apos;t delete them in Shopify Admin: StackUp recreates them on the next sync.
+                        StackUp manages automatic discounts in your Shopify Discounts list so checkout savings apply smoothly. Please keep them active—if any are deleted, click Sync discounts to restore them.
                     </s-paragraph>
                     <s-button
                         slot="secondary-actions"
@@ -252,7 +252,7 @@ export default function Settings() {
                         onClick={handleResyncDiscounts}
                         loading={isResyncing ? true : undefined}
                     >
-                        Resync master discounts
+                        Sync discounts
                     </s-button>
                 </s-banner>
             </s-stack>

@@ -570,10 +570,9 @@ export default function ProductDiscountForm({
       >
         <s-stack gap="base">
           {!isEdit && !isFunctionDeployed && (
-            <s-banner tone="warning" heading="Master Discount pending">
+            <s-banner tone="warning" heading="Checkout discounts aren't ready yet">
               <s-paragraph>
-                Run <code>shopify app deploy</code> or reload the app so the{" "}
-                <strong>product-discount</strong> function is registered in Shopify.
+                Automatic discounts need to be synced before this offer can apply at checkout. Go to Settings and click Sync discounts.
               </s-paragraph>
             </s-banner>
           )}
@@ -594,7 +593,7 @@ export default function ProductDiscountForm({
           )}
 
           {(clientError || actionData?.error) && (
-            <s-banner tone="critical" heading="Validation Error">
+            <s-banner tone="critical" heading="Please fix the following">
               <s-paragraph>{clientError || actionData?.error}</s-paragraph>
             </s-banner>
           )}
@@ -604,7 +603,7 @@ export default function ProductDiscountForm({
             <s-grid gridTemplateColumns="repeat(10, 1fr)" gap="small">
               <s-grid-item gridColumn="span 10">
                 <s-text-field
-                  label="Discount title (Internal & Checkout)"
+                  label="Offer name (shown at checkout)"
                   value={title}
                   onInput={(e) => setTitle(e.target.value)}
                   details="Shown at checkout and in Shopify Admin when this discount applies."

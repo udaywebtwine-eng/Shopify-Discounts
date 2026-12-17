@@ -535,7 +535,7 @@ export default function BogoForm({
           )}
 
           {actionData?.error && (
-            <s-banner tone="critical" heading={isEdit ? "Could not update promotion" : "Could not create promotion"}>
+            <s-banner tone="critical" heading={isEdit ? "Could not save offer" : "Could not create offer"}>
               <s-paragraph>{actionData.error}</s-paragraph>
             </s-banner>
           )}
@@ -543,7 +543,7 @@ export default function BogoForm({
           {conflictBanner && (
             <s-banner
               tone="critical"
-              heading="Product conflict detected"
+              heading="Product already in another offer"
               dismissible
               onDismiss={() => setConflictBanner(null)}
             >
@@ -556,7 +556,7 @@ export default function BogoForm({
             <s-grid gridTemplateColumns="repeat(10, 1fr)" gap="small" justifyContent="center">
               <s-grid-item gridColumn="span 10">
                 <s-text-field
-                  label="Discount title (Internal & Checkout)"
+                  label="Offer name (shown at checkout)"
                   name="title"
                   placeholder="e.g. Buy 1 Get 1 Free (Special BOGO Deal)"
                   value={title}
@@ -568,7 +568,7 @@ export default function BogoForm({
 
               <s-grid-item gridColumn="span 10">
                 <s-text-field
-                  label="Widget title (Displayed on Product Page)"
+                  label="Storefront heading"
                   name="widgetTitle"
                   placeholder={
                     dealType === "BOGO"

@@ -231,10 +231,10 @@ export default function ProductDiscountCustomize() {
           {!isAppEmbedEnabled && (
             <s-banner tone="warning" heading="Activate StackUp on your store">
               <s-paragraph>
-                Turn on the StackUp App Embed in your theme editor and click Save so your widgets and discounts go live.
+                Turn on StackUp in your Theme Editor and click Save so your offers can show on your store.
               </s-paragraph>
               <s-button slot="secondary-actions" href={appEmbedUrl} target="_blank">
-                Open Theme Editor
+                Enable in theme
               </s-button>
             </s-banner>
           )}
