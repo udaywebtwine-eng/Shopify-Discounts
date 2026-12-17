@@ -41,7 +41,7 @@ export const loader = async ({ request }) => {
     return {
         shopName,
         shop: session.shop,
-        masterDiscounts, 
+        masterDiscounts,
         activeCombinations,
         discountsAdminUrl,
     };
@@ -231,6 +231,38 @@ export default function Settings() {
                             >
                                 Save changes
                             </s-button>
+                        </s-stack>
+                    </s-stack>
+                </s-section>
+
+
+                {/* Privacy & Support */}
+                <s-section heading="Privacy & Support">
+                    <s-stack gap="base">
+                        <s-stack direction="inline" justifyContent="space-between" alignItems="center">
+                            <s-heading >
+                                Review how StackUp handles store data, or reach out to our team if you need help.
+                            </s-heading>
+                            <s-stack direction="inline" gap="small">
+                                <s-button
+                                    variant="secondary"
+                                    href="mailto:contact@webtwine.com"
+                                >
+                                    Email support
+                                </s-button>
+                                <s-button
+                                    variant="primary"
+                                    href="/privacy-policy"
+                                    target="_blank"
+                                // icon="upload"
+                                >
+
+                                    Privacy policy
+                                    <s-icon type="upload" />
+
+                                </s-button>
+                            </s-stack>
+
                         </s-stack>
                     </s-stack>
                 </s-section>
