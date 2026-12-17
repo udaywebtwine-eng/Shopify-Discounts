@@ -716,7 +716,7 @@ export default function MixMatchWidgetCustomize() {
             >
               <s-stack direction="inline" gap="small-200" alignItems="center">
                 <s-icon type="note" size="small" />
-                <s-heading size="small">Content &amp; Labels</s-heading>
+                <s-heading size="small">Content</s-heading>
               </s-stack>
               <s-button
                 accessibilityLabel="Toggle Content section"
@@ -836,7 +836,7 @@ export default function MixMatchWidgetCustomize() {
                     </s-select>
                   </s-grid>
 
-                  <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
                     <s-number-field
                       label="Corner Radius (px)"
                       value={String(styles.borderRadius ?? 14)}
@@ -852,15 +852,15 @@ export default function MixMatchWidgetCustomize() {
                       max={6}
                       onInput={(e) => setStyles({ ...styles, borderWidth: Number(e.target.value) })}
                     />
-
-                    <s-number-field
-                      label="Card Padding (px)"
-                      value={String(styles.cardPadding ?? 18)}
-                      min={8}
-                      max={36}
-                      onInput={(e) => setStyles({ ...styles, cardPadding: Number(e.target.value) })}
-                    />
                   </s-grid>
+
+                  <s-number-field
+                    label="Card Padding (px)"
+                    value={String(styles.cardPadding ?? 18)}
+                    min={8}
+                    max={36}
+                    onInput={(e) => setStyles({ ...styles, cardPadding: Number(e.target.value) })}
+                  />
                 </s-grid>
               </>
             )}
@@ -895,7 +895,7 @@ export default function MixMatchWidgetCustomize() {
               <>
                 <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
-                  <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
                     <s-color-field
                       label="Heading Color"
                       value={styles.headingColor}
@@ -910,18 +910,18 @@ export default function MixMatchWidgetCustomize() {
                       max={28}
                       onInput={(e) => setStyles({ ...styles, headingSize: Number(e.target.value) })}
                     />
-
-                    <s-select
-                      label="Heading Weight"
-                      value={String(styles.headingWeight || "700")}
-                      onChange={(e) => setStyles({ ...styles, headingWeight: e.target.value })}
-                    >
-                      <s-option value="500">Medium (500)</s-option>
-                      <s-option value="600">Semibold (600)</s-option>
-                      <s-option value="700">Bold (700)</s-option>
-                      <s-option value="800">Extra Bold (800)</s-option>
-                    </s-select>
                   </s-grid>
+
+                  <s-select
+                    label="Heading Weight"
+                    value={String(styles.headingWeight || "700")}
+                    onChange={(e) => setStyles({ ...styles, headingWeight: e.target.value })}
+                  >
+                    <s-option value="500">Medium (500)</s-option>
+                    <s-option value="600">Semibold (600)</s-option>
+                    <s-option value="700">Bold (700)</s-option>
+                    <s-option value="800">Extra Bold (800)</s-option>
+                  </s-select>
 
                   <s-grid gridTemplateColumns="1fr 1fr" gap="base">
                     <s-color-field

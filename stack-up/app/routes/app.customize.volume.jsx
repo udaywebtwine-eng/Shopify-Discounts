@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useLoaderData, useActionData, useSubmit, useNavigation } from "react-router";
 import { useAppBridge, SaveBar } from "@shopify/app-bridge-react";
+import CustomizeAccordion from "./components/CustomizeAccordion";
 import { authenticate } from "../shopify.server";
 import { checkAllThemeBlocksStatus } from "../utils/themeBlockStatus.server";
 import { syncAppStatusMetafield } from "../utils/appStatus.server";
@@ -370,8 +371,12 @@ export default function VolumeDiscountCustomize() {
   // Accordion Expansion State
   const [expanded, setExpanded] = useState({
     content: true,
-    styles: true,
-    display: true,
+    styles: false,
+    selection: false,
+    typography: false,
+    badgesAndBanner: false,
+    buttons: false,
+    display: false,
   });
 
   // Track if changes have been made (Dirty check)
@@ -657,290 +662,290 @@ export default function VolumeDiscountCustomize() {
             )}
           </s-section>
 
-          {/* 2. STYLES ACCORDION */}
-          <s-section>
-            <s-grid
-              gridTemplateColumns="1fr auto"
-              gap="base"
-              alignItems="center"
-              onClick={() => setExpanded((prev) => ({ ...prev, styles: !prev.styles }))}
-              style={{ cursor: "pointer", userSelect: "none" }}
-            >
-              <s-stack direction="inline" gap="small-200" alignItems="center">
-                <s-icon type="color" size="small" />
-                <s-heading size="small">Styles & Colors</s-heading>
-              </s-stack>
-              <s-button
-                accessibilityLabel="Toggle Styles section"
-                variant="tertiary"
-                tone="neutral"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setExpanded((prev) => ({ ...prev, styles: !prev.styles }));
-                }}
-                icon={expanded.styles ? "chevron-up" : "chevron-down"}
-              />
+          {/* 2. CONTAINER & TIER CARDS */}
+          <CustomizeAccordion
+            title="Container & Tier Cards"
+            icon="color"
+            expanded={expanded.styles}
+            onToggle={() => setExpanded((prev) => ({ ...prev, styles: !prev.styles }))}
+          >
+            <s-grid gap="base">
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-color-field
+                  label="Container Box Background"
+                  value={styles.outerBoxBg}
+                  onInput={(e) => setStyles({ ...styles, outerBoxBg: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, outerBoxBg: e.target.value })}
+                ></s-color-field>
+
+                <s-color-field
+                  label="Tier Card Background"
+                  value={styles.cardSurface}
+                  onInput={(e) => setStyles({ ...styles, cardSurface: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, cardSurface: e.target.value })}
+                ></s-color-field>
+              </s-grid>
+
+              <s-color-field
+                label="Selected Tier Background"
+                value={styles.activeCardBg}
+                onInput={(e) => setStyles({ ...styles, activeCardBg: e.target.value })}
+                onChange={(e) => setStyles({ ...styles, activeCardBg: e.target.value })}
+              ></s-color-field>
+
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-color-field
+                  label="Border Color"
+                  value={styles.borderColor}
+                  onInput={(e) => setStyles({ ...styles, borderColor: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, borderColor: e.target.value })}
+                ></s-color-field>
+
+                <s-select
+                  label="Tier Card Shadow"
+                  value={styles.cardShadow}
+                  onChange={(e) => setStyles({ ...styles, cardShadow: e.target.value })}
+                >
+                  <s-option value="none">None (Flat)</s-option>
+                  <s-option value="soft">Soft Shadow</s-option>
+                  <s-option value="elevated">Elevated Shadow</s-option>
+                </s-select>
+              </s-grid>
+
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-number-field
+                  label="Corner Radius (px)"
+                  value={String(styles.borderRadius)}
+                  min={0}
+                  max={32}
+                  onInput={(e) => setStyles({ ...styles, borderRadius: Number(e.target.value) })}
+                ></s-number-field>
+
+                <s-number-field
+                  label="Border Width (px)"
+                  value={String(styles.borderWidth)}
+                  min={0}
+                  max={8}
+                  onInput={(e) => setStyles({ ...styles, borderWidth: Number(e.target.value) })}
+                ></s-number-field>
+              </s-grid>
+
+              <s-number-field
+                label="Card Padding (px)"
+                value={String(styles.cardPadding)}
+                min={10}
+                max={24}
+                onInput={(e) => setStyles({ ...styles, cardPadding: Number(e.target.value) })}
+              ></s-number-field>
             </s-grid>
+          </CustomizeAccordion>
 
-            {expanded.styles && (
-              <>
-                <s-box paddingBlock="small"><s-divider /></s-box>
-                <s-grid gap="base">
-                  {/* Surface & Border Colors */}
-                  <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
-                    <s-color-field
-                      label="Container Box Background"
-                      value={styles.outerBoxBg}
-                      onInput={(e) => setStyles({ ...styles, outerBoxBg: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, outerBoxBg: e.target.value })}
-                    ></s-color-field>
+          {/* 3. SELECTED TIER & RADIO */}
+          <CustomizeAccordion
+            title="Selected Border & Radio"
+            icon="check-circle"
+            expanded={expanded.selection}
+            onToggle={() => setExpanded((prev) => ({ ...prev, selection: !prev.selection }))}
+          >
+            <s-grid gap="base">
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-color-field
+                  label="Selected Border Color"
+                  value={styles.activeBorderColor}
+                  onInput={(e) => setStyles({ ...styles, activeBorderColor: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, activeBorderColor: e.target.value })}
+                ></s-color-field>
 
-                    <s-color-field
-                      label="Tier Card Background"
-                      value={styles.cardSurface}
-                      onInput={(e) => setStyles({ ...styles, cardSurface: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, cardSurface: e.target.value })}
-                    ></s-color-field>
+                <s-number-field
+                  label="Selected Border (px)"
+                  value={String(styles.activeBorderWidth || 2)}
+                  min={1}
+                  max={8}
+                  onInput={(e) => setStyles({ ...styles, activeBorderWidth: Number(e.target.value) })}
+                ></s-number-field>
+              </s-grid>
 
-                    <s-color-field
-                      label="Selected Tier Background"
-                      value={styles.activeCardBg}
-                      onInput={(e) => setStyles({ ...styles, activeCardBg: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, activeCardBg: e.target.value })}
-                    ></s-color-field>
-                  </s-grid>
+              <s-color-field
+                label="Radio Accent Color"
+                value={styles.radioColor}
+                onInput={(e) => setStyles({ ...styles, radioColor: e.target.value })}
+                onChange={(e) => setStyles({ ...styles, radioColor: e.target.value })}
+              ></s-color-field>
+            </s-grid>
+          </CustomizeAccordion>
 
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                    <s-color-field
-                      label="Border Color"
-                      value={styles.borderColor}
-                      onInput={(e) => setStyles({ ...styles, borderColor: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, borderColor: e.target.value })}
-                    ></s-color-field>
+          {/* 4. TYPOGRAPHY & TEXT COLORS */}
+          <CustomizeAccordion
+            title="Typography & Text Colors"
+            icon="text"
+            expanded={expanded.typography}
+            onToggle={() => setExpanded((prev) => ({ ...prev, typography: !prev.typography }))}
+          >
+            <s-grid gap="base">
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-color-field
+                  label="Heading Color"
+                  value={styles.headingColor}
+                  onInput={(e) => setStyles({ ...styles, headingColor: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, headingColor: e.target.value })}
+                ></s-color-field>
 
-                    <s-select
-                      label="Tier Card Shadow"
-                      value={styles.cardShadow}
-                      onChange={(e) => setStyles({ ...styles, cardShadow: e.target.value })}
-                    >
-                      <s-option value="none">None (Flat)</s-option>
-                      <s-option value="soft">Soft Shadow</s-option>
-                      <s-option value="elevated">Elevated Shadow</s-option>
-                    </s-select>
-                  </s-grid>
+                <s-color-field
+                  label="Tier Title Color"
+                  value={styles.textColor}
+                  onInput={(e) => setStyles({ ...styles, textColor: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, textColor: e.target.value })}
+                ></s-color-field>
+              </s-grid>
 
-                  {/* Border Radius, Width & Padding */}
-                  <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
-                    <s-number-field
-                      label="Corner Radius (px)"
-                      value={String(styles.borderRadius)}
-                      min={0}
-                      max={32}
-                      onInput={(e) => setStyles({ ...styles, borderRadius: Number(e.target.value) })}
-                    ></s-number-field>
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-color-field
+                  label="Subtitle & Per-Item Color"
+                  value={styles.subTextColor}
+                  onInput={(e) => setStyles({ ...styles, subTextColor: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, subTextColor: e.target.value })}
+                ></s-color-field>
 
-                    <s-number-field
-                      label="Border Width (px)"
-                      value={String(styles.borderWidth)}
-                      min={0}
-                      max={8}
-                      onInput={(e) => setStyles({ ...styles, borderWidth: Number(e.target.value) })}
-                    ></s-number-field>
+                <s-color-field
+                  label="Price Color"
+                  value={styles.priceColor}
+                  onInput={(e) => setStyles({ ...styles, priceColor: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, priceColor: e.target.value })}
+                ></s-color-field>
+              </s-grid>
 
-                    <s-number-field
-                      label="Card Padding (px)"
-                      value={String(styles.cardPadding)}
-                      min={10}
-                      max={24}
-                      onInput={(e) => setStyles({ ...styles, cardPadding: Number(e.target.value) })}
-                    ></s-number-field>
-                  </s-grid>
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-color-field
+                  label="Original Price Color"
+                  value={styles.comparePriceColor}
+                  onInput={(e) => setStyles({ ...styles, comparePriceColor: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, comparePriceColor: e.target.value })}
+                ></s-color-field>
 
-                  <s-divider />
+                <s-number-field
+                  label="Heading Size (px)"
+                  value={String(styles.headingSize)}
+                  min={13}
+                  max={24}
+                  onInput={(e) => setStyles({ ...styles, headingSize: Number(e.target.value) })}
+                ></s-number-field>
+              </s-grid>
 
-                  {/* Active Card Border & Radio */}
-                  <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
-                    <s-color-field
-                      label="Selected Border Color"
-                      value={styles.activeBorderColor}
-                      onInput={(e) => setStyles({ ...styles, activeBorderColor: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, activeBorderColor: e.target.value })}
-                    ></s-color-field>
+              <s-select
+                label="Heading Weight"
+                value={String(styles.headingWeight)}
+                onChange={(e) => setStyles({ ...styles, headingWeight: e.target.value })}
+              >
+                <s-option value="600">Semibold</s-option>
+                <s-option value="700">Bold</s-option>
+                <s-option value="800">Extra Bold</s-option>
+              </s-select>
+            </s-grid>
+          </CustomizeAccordion>
 
-                    <s-number-field
-                      label="Selected Border (px)"
-                      value={String(styles.activeBorderWidth || 2)}
-                      min={1}
-                      max={8}
-                      onInput={(e) => setStyles({ ...styles, activeBorderWidth: Number(e.target.value) })}
-                    ></s-number-field>
+          {/* 5. BADGES & SAVINGS BANNER */}
+          <CustomizeAccordion
+            title="Badges & Savings Banner"
+            icon="discount"
+            expanded={expanded.badgesAndBanner}
+            onToggle={() => setExpanded((prev) => ({ ...prev, badgesAndBanner: !prev.badgesAndBanner }))}
+          >
+            <s-grid gap="base">
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-color-field
+                  label="Tier Tag Background"
+                  value={styles.pillBg}
+                  onInput={(e) => setStyles({ ...styles, pillBg: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, pillBg: e.target.value })}
+                ></s-color-field>
 
-                    <s-color-field
-                      label="Radio Accent Color"
-                      value={styles.radioColor}
-                      onInput={(e) => setStyles({ ...styles, radioColor: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, radioColor: e.target.value })}
-                    ></s-color-field>
-                  </s-grid>
+                <s-color-field
+                  label="Tier Tag Text Color"
+                  value={styles.pillTextColor}
+                  onInput={(e) => setStyles({ ...styles, pillTextColor: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, pillTextColor: e.target.value })}
+                ></s-color-field>
+              </s-grid>
 
-                  <s-divider />
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-color-field
+                  label="Highlight Ribbon Background"
+                  value={styles.badgeBg}
+                  onInput={(e) => setStyles({ ...styles, badgeBg: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, badgeBg: e.target.value })}
+                ></s-color-field>
 
-                  {/* Typography & Text Colors */}
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                    <s-color-field
-                      label="Heading Color"
-                      value={styles.headingColor}
-                      onInput={(e) => setStyles({ ...styles, headingColor: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, headingColor: e.target.value })}
-                    ></s-color-field>
+                <s-color-field
+                  label="Highlight Ribbon Text"
+                  value={styles.badgeTextColor}
+                  onInput={(e) => setStyles({ ...styles, badgeTextColor: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, badgeTextColor: e.target.value })}
+                ></s-color-field>
+              </s-grid>
 
-                    <s-color-field
-                      label="Tier Title Color"
-                      value={styles.textColor}
-                      onInput={(e) => setStyles({ ...styles, textColor: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, textColor: e.target.value })}
-                    ></s-color-field>
-                  </s-grid>
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-color-field
+                  label="Savings Banner Background"
+                  value={styles.savingsBg}
+                  onInput={(e) => setStyles({ ...styles, savingsBg: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, savingsBg: e.target.value })}
+                ></s-color-field>
 
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                    <s-color-field
-                      label="Subtitle & Per-Item Color"
-                      value={styles.subTextColor}
-                      onInput={(e) => setStyles({ ...styles, subTextColor: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, subTextColor: e.target.value })}
-                    ></s-color-field>
+                <s-color-field
+                  label="Savings Banner Text"
+                  value={styles.savingsTextColor}
+                  onInput={(e) => setStyles({ ...styles, savingsTextColor: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, savingsTextColor: e.target.value })}
+                ></s-color-field>
+              </s-grid>
+            </s-grid>
+          </CustomizeAccordion>
 
-                    <s-color-field
-                      label="Price Color"
-                      value={styles.priceColor}
-                      onInput={(e) => setStyles({ ...styles, priceColor: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, priceColor: e.target.value })}
-                    ></s-color-field>
-                  </s-grid>
+          {/* 6. BUTTON STYLING */}
+          <CustomizeAccordion
+            title="Button Styling"
+            icon="button"
+            expanded={expanded.buttons}
+            onToggle={() => setExpanded((prev) => ({ ...prev, buttons: !prev.buttons }))}
+          >
+            <s-grid gap="base">
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-color-field
+                  label="Button Background"
+                  value={styles.buttonBg}
+                  onInput={(e) => setStyles({ ...styles, buttonBg: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, buttonBg: e.target.value })}
+                ></s-color-field>
 
-                  <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
-                    <s-color-field
-                      label="Original Price Color"
-                      value={styles.comparePriceColor}
-                      onInput={(e) => setStyles({ ...styles, comparePriceColor: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, comparePriceColor: e.target.value })}
-                    ></s-color-field>
+                <s-color-field
+                  label="Button Text Color"
+                  value={styles.buttonTextColor}
+                  onInput={(e) => setStyles({ ...styles, buttonTextColor: e.target.value })}
+                  onChange={(e) => setStyles({ ...styles, buttonTextColor: e.target.value })}
+                ></s-color-field>
+              </s-grid>
 
-                    <s-number-field
-                      label="Heading Size (px)"
-                      value={String(styles.headingSize)}
-                      min={13}
-                      max={24}
-                      onInput={(e) => setStyles({ ...styles, headingSize: Number(e.target.value) })}
-                    ></s-number-field>
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-number-field
+                  label="Button Corner Radius (px)"
+                  value={String(styles.buttonRadius)}
+                  min={0}
+                  max={30}
+                  onInput={(e) => setStyles({ ...styles, buttonRadius: Number(e.target.value) })}
+                ></s-number-field>
 
-                    <s-select
-                      label="Heading Weight"
-                      value={String(styles.headingWeight)}
-                      onChange={(e) => setStyles({ ...styles, headingWeight: e.target.value })}
-                    >
-                      <s-option value="600">Semibold</s-option>
-                      <s-option value="700">Bold</s-option>
-                      <s-option value="800">Extra Bold</s-option>
-                    </s-select>
-                  </s-grid>
-
-                  <s-divider />
-
-                  {/* Discount Pill & Highlight Ribbon */}
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                    <s-color-field
-                      label="Tier Tag Background"
-                      value={styles.pillBg}
-                      onInput={(e) => setStyles({ ...styles, pillBg: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, pillBg: e.target.value })}
-                    ></s-color-field>
-
-                    <s-color-field
-                      label="Tier Tag Text Color"
-                      value={styles.pillTextColor}
-                      onInput={(e) => setStyles({ ...styles, pillTextColor: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, pillTextColor: e.target.value })}
-                    ></s-color-field>
-                  </s-grid>
-
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                    <s-color-field
-                      label="Highlight Ribbon Background"
-                      value={styles.badgeBg}
-                      onInput={(e) => setStyles({ ...styles, badgeBg: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, badgeBg: e.target.value })}
-                    ></s-color-field>
-
-                    <s-color-field
-                      label="Highlight Ribbon Text"
-                      value={styles.badgeTextColor}
-                      onInput={(e) => setStyles({ ...styles, badgeTextColor: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, badgeTextColor: e.target.value })}
-                    ></s-color-field>
-                  </s-grid>
-
-                  <s-divider />
-
-                  {/* Action Button Styling */}
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                    <s-color-field
-                      label="Button Background"
-                      value={styles.buttonBg}
-                      onInput={(e) => setStyles({ ...styles, buttonBg: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, buttonBg: e.target.value })}
-                    ></s-color-field>
-
-                    <s-color-field
-                      label="Button Text Color"
-                      value={styles.buttonTextColor}
-                      onInput={(e) => setStyles({ ...styles, buttonTextColor: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, buttonTextColor: e.target.value })}
-                    ></s-color-field>
-                  </s-grid>
-
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                    <s-number-field
-                      label="Button Corner Radius (px)"
-                      value={String(styles.buttonRadius)}
-                      min={0}
-                      max={30}
-                      onInput={(e) => setStyles({ ...styles, buttonRadius: Number(e.target.value) })}
-                    ></s-number-field>
-
-                    <s-select
-                      label="Button Size"
-                      value={styles.buttonSize}
-                      onChange={(e) => setStyles({ ...styles, buttonSize: e.target.value })}
-                    >
-                      <s-option value="compact">Compact</s-option>
-                      <s-option value="medium">Medium</s-option>
-                      <s-option value="large">Large</s-option>
-                    </s-select>
-                  </s-grid>
-
-                  <s-divider />
-
-                  {/* Total Savings Banner Colors */}
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                    <s-color-field
-                      label="Savings Banner Background"
-                      value={styles.savingsBg}
-                      onInput={(e) => setStyles({ ...styles, savingsBg: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, savingsBg: e.target.value })}
-                    ></s-color-field>
-
-                    <s-color-field
-                      label="Savings Banner Text"
-                      value={styles.savingsTextColor}
-                      onInput={(e) => setStyles({ ...styles, savingsTextColor: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, savingsTextColor: e.target.value })}
-                    ></s-color-field>
-                  </s-grid>
-                </s-grid>
-              </>
-            )}
-          </s-section>
+                <s-select
+                  label="Button Size"
+                  value={styles.buttonSize}
+                  onChange={(e) => setStyles({ ...styles, buttonSize: e.target.value })}
+                >
+                  <s-option value="compact">Compact</s-option>
+                  <s-option value="medium">Medium</s-option>
+                  <s-option value="large">Large</s-option>
+                </s-select>
+              </s-grid>
+            </s-grid>
+          </CustomizeAccordion>
 
           {/* 3. DISPLAY SETTINGS (VISIBILITY TOGGLES) */}
           <s-section>

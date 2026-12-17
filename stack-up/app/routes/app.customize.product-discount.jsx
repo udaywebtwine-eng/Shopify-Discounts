@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useLoaderData, useActionData, useSubmit, useNavigation } from "react-router";
 import { useAppBridge, SaveBar } from "@shopify/app-bridge-react";
+import CustomizeAccordion from "./components/CustomizeAccordion";
 import { authenticate } from "../shopify.server";
 import { syncAppStatusMetafield } from "../utils/appStatus.server";
 import { DEFAULT_PRODUCT_DISCOUNT_WIDGET_SETTINGS } from "../utils/productDiscountConstants";
@@ -160,8 +161,9 @@ export default function ProductDiscountCustomize() {
 
   const [expanded, setExpanded] = useState({
     content: true,
-    styles: true,
-    display: true,
+    announcementStyles: false,
+    badgeStyles: false,
+    display: false,
   });
 
   useEffect(() => {
@@ -281,117 +283,102 @@ export default function ProductDiscountCustomize() {
             )}
           </s-section>
 
-          {/* 2. STYLES & COLORS ACCORDION */}
-          <s-section>
-            <s-grid
-              gridTemplateColumns="1fr auto"
-              gap="base"
-              alignItems="center"
-              onClick={() => setExpanded((prev) => ({ ...prev, styles: !prev.styles }))}
-              style={{ cursor: "pointer", userSelect: "none" }}
-            >
-              <s-stack direction="inline" gap="small-200" alignItems="center">
-                <s-icon type="color" size="small" />
-                <s-heading size="small">Styles & Colors</s-heading>
-              </s-stack>
-              <s-button
-                accessibilityLabel="Toggle Styles section"
-                variant="tertiary"
-                tone="neutral"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setExpanded((prev) => ({ ...prev, styles: !prev.styles }));
-                }}
-                icon={expanded.styles ? "chevron-up" : "chevron-down"}
-              />
+          {/* 2. ANNOUNCEMENT BAR STYLING */}
+          <CustomizeAccordion
+            title="Announcement Bar Styling"
+            icon="color"
+            expanded={expanded.announcementStyles}
+            onToggle={() => setExpanded((prev) => ({ ...prev, announcementStyles: !prev.announcementStyles }))}
+          >
+            <s-grid gap="base">
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-color-field
+                  label="Announcement Bar Background"
+                  value={announcementBar.bgColor}
+                  onInput={(e) => setAnnouncementBar({ ...announcementBar, bgColor: e.target.value })}
+                  onChange={(e) => setAnnouncementBar({ ...announcementBar, bgColor: e.target.value })}
+                ></s-color-field>
+
+                <s-color-field
+                  label="Announcement Bar Text"
+                  value={announcementBar.textColor}
+                  onInput={(e) => setAnnouncementBar({ ...announcementBar, textColor: e.target.value })}
+                  onChange={(e) => setAnnouncementBar({ ...announcementBar, textColor: e.target.value })}
+                ></s-color-field>
+              </s-grid>
+
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-color-field
+                  label="Countdown Pill Background"
+                  value={announcementBar.accentColor}
+                  onInput={(e) => setAnnouncementBar({ ...announcementBar, accentColor: e.target.value })}
+                  onChange={(e) => setAnnouncementBar({ ...announcementBar, accentColor: e.target.value })}
+                ></s-color-field>
+
+                <s-color-field
+                  label="Countdown Pill Text"
+                  value={announcementBar.accentTextColor}
+                  onInput={(e) => setAnnouncementBar({ ...announcementBar, accentTextColor: e.target.value })}
+                  onChange={(e) => setAnnouncementBar({ ...announcementBar, accentTextColor: e.target.value })}
+                ></s-color-field>
+              </s-grid>
+
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-number-field
+                  label="Font Size (px)"
+                  value={String(announcementBar.fontSize)}
+                  min={11}
+                  max={24}
+                  onInput={(e) =>
+                    setAnnouncementBar({ ...announcementBar, fontSize: Number(e.target.value) || 13 })
+                  }
+                ></s-number-field>
+
+                <s-number-field
+                  label="Vertical Padding (px)"
+                  value={String(announcementBar.paddingY)}
+                  min={4}
+                  max={30}
+                  onInput={(e) =>
+                    setAnnouncementBar({ ...announcementBar, paddingY: Number(e.target.value) || 10 })
+                  }
+                ></s-number-field>
+              </s-grid>
             </s-grid>
+          </CustomizeAccordion>
 
-            {expanded.styles && (
-              <>
-                <s-box paddingBlock="small"><s-divider /></s-box>
-                <s-grid gap="base">
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                    <s-color-field
-                      label="Announcement Bar Background"
-                      value={announcementBar.bgColor}
-                      onInput={(e) => setAnnouncementBar({ ...announcementBar, bgColor: e.target.value })}
-                      onChange={(e) => setAnnouncementBar({ ...announcementBar, bgColor: e.target.value })}
-                    ></s-color-field>
+          {/* 3. PRODUCT SALE BADGE & PRICE */}
+          <CustomizeAccordion
+            title="Product Sale Badge & Price"
+            icon="discount"
+            expanded={expanded.badgeStyles}
+            onToggle={() => setExpanded((prev) => ({ ...prev, badgeStyles: !prev.badgeStyles }))}
+          >
+            <s-grid gap="base">
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-color-field
+                  label="Sale Badge Background"
+                  value={productBadge.badgeBg}
+                  onInput={(e) => setProductBadge({ ...productBadge, badgeBg: e.target.value })}
+                  onChange={(e) => setProductBadge({ ...productBadge, badgeBg: e.target.value })}
+                ></s-color-field>
 
-                    <s-color-field
-                      label="Announcement Bar Text"
-                      value={announcementBar.textColor}
-                      onInput={(e) => setAnnouncementBar({ ...announcementBar, textColor: e.target.value })}
-                      onChange={(e) => setAnnouncementBar({ ...announcementBar, textColor: e.target.value })}
-                    ></s-color-field>
-                  </s-grid>
+                <s-color-field
+                  label="Sale Badge Text Color"
+                  value={productBadge.badgeTextColor}
+                  onInput={(e) => setProductBadge({ ...productBadge, badgeTextColor: e.target.value })}
+                  onChange={(e) => setProductBadge({ ...productBadge, badgeTextColor: e.target.value })}
+                ></s-color-field>
+              </s-grid>
 
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                    <s-color-field
-                      label="Countdown Pill Background"
-                      value={announcementBar.accentColor}
-                      onInput={(e) => setAnnouncementBar({ ...announcementBar, accentColor: e.target.value })}
-                      onChange={(e) => setAnnouncementBar({ ...announcementBar, accentColor: e.target.value })}
-                    ></s-color-field>
-
-                    <s-color-field
-                      label="Countdown Pill Text"
-                      value={announcementBar.accentTextColor}
-                      onInput={(e) => setAnnouncementBar({ ...announcementBar, accentTextColor: e.target.value })}
-                      onChange={(e) => setAnnouncementBar({ ...announcementBar, accentTextColor: e.target.value })}
-                    ></s-color-field>
-                  </s-grid>
-
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                    <s-number-field
-                      label="Font Size (px)"
-                      value={String(announcementBar.fontSize)}
-                      min={11}
-                      max={24}
-                      onInput={(e) =>
-                        setAnnouncementBar({ ...announcementBar, fontSize: Number(e.target.value) || 13 })
-                      }
-                    ></s-number-field>
-
-                    <s-number-field
-                      label="Vertical Padding (px)"
-                      value={String(announcementBar.paddingY)}
-                      min={4}
-                      max={30}
-                      onInput={(e) =>
-                        setAnnouncementBar({ ...announcementBar, paddingY: Number(e.target.value) || 10 })
-                      }
-                    ></s-number-field>
-                  </s-grid>
-
-                  <s-divider />
-
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                    <s-color-field
-                      label="Sale Badge Background"
-                      value={productBadge.badgeBg}
-                      onInput={(e) => setProductBadge({ ...productBadge, badgeBg: e.target.value })}
-                      onChange={(e) => setProductBadge({ ...productBadge, badgeBg: e.target.value })}
-                    ></s-color-field>
-
-                    <s-color-field
-                      label="Sale Badge Text Color"
-                      value={productBadge.badgeTextColor}
-                      onInput={(e) => setProductBadge({ ...productBadge, badgeTextColor: e.target.value })}
-                      onChange={(e) => setProductBadge({ ...productBadge, badgeTextColor: e.target.value })}
-                    ></s-color-field>
-                  </s-grid>
-
-                  <s-color-field
-                    label="Sale Price Color"
-                    value={productBadge.salePriceColor}
-                    onInput={(e) => setProductBadge({ ...productBadge, salePriceColor: e.target.value })}
-                    onChange={(e) => setProductBadge({ ...productBadge, salePriceColor: e.target.value })}
-                  ></s-color-field>
-                </s-grid>
-              </>
-            )}
-          </s-section>
+              <s-color-field
+                label="Sale Price Color"
+                value={productBadge.salePriceColor}
+                onInput={(e) => setProductBadge({ ...productBadge, salePriceColor: e.target.value })}
+                onChange={(e) => setProductBadge({ ...productBadge, salePriceColor: e.target.value })}
+              ></s-color-field>
+            </s-grid>
+          </CustomizeAccordion>
 
           {/* 3. DISPLAY SETTINGS ACCORDION */}
           <s-section>

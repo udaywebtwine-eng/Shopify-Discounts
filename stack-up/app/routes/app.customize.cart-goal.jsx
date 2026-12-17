@@ -642,7 +642,7 @@ export default function CartGoalCustomize() {
             >
               <s-stack direction="inline" gap="small-200" alignItems="center">
                 <s-icon type="note" size="small" />
-                <s-heading size="small">Content &amp; Messages</s-heading>
+                <s-heading size="small">Content</s-heading>
               </s-stack>
               <s-button
                 accessibilityLabel="Toggle Content section"
@@ -832,7 +832,7 @@ export default function CartGoalCustomize() {
                     />
                   </s-grid>
 
-                  <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
                     <s-color-field
                       label="Achieved Color"
                       value={styles.achievedColor}
@@ -847,15 +847,15 @@ export default function CartGoalCustomize() {
                       max={20}
                       onInput={(e) => setStyles({ ...styles, barHeight: Number(e.target.value) || 8 })}
                     />
-
-                    <s-number-field
-                      label="Milestone Dot (px)"
-                      value={String(styles.dotSize ?? 22)}
-                      min={16}
-                      max={32}
-                      onInput={(e) => setStyles({ ...styles, dotSize: Number(e.target.value) || 22 })}
-                    />
                   </s-grid>
+
+                  <s-number-field
+                    label="Milestone Dot (px)"
+                    value={String(styles.dotSize ?? 22)}
+                    min={16}
+                    max={32}
+                    onInput={(e) => setStyles({ ...styles, dotSize: Number(e.target.value) || 22 })}
+                  />
                 </s-grid>
               </>
             )}
@@ -890,7 +890,7 @@ export default function CartGoalCustomize() {
               <>
                 <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
-                  <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
                     <s-color-field
                       label="Heading Color"
                       value={styles.headingColor}
@@ -905,20 +905,20 @@ export default function CartGoalCustomize() {
                       max={24}
                       onInput={(e) => setStyles({ ...styles, headingSize: Number(e.target.value) || 15 })}
                     />
-
-                    <s-select
-                      label="Heading Weight"
-                      value={String(styles.headingWeight || "700")}
-                      onChange={(e) => setStyles({ ...styles, headingWeight: e.target.value })}
-                    >
-                      <s-option value="500">Medium (500)</s-option>
-                      <s-option value="600">Semibold (600)</s-option>
-                      <s-option value="700">Bold (700)</s-option>
-                      <s-option value="800">Extra Bold (800)</s-option>
-                    </s-select>
                   </s-grid>
 
-                  <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
+                  <s-select
+                    label="Heading Weight"
+                    value={String(styles.headingWeight || "700")}
+                    onChange={(e) => setStyles({ ...styles, headingWeight: e.target.value })}
+                  >
+                    <s-option value="500">Medium (500)</s-option>
+                    <s-option value="600">Semibold (600)</s-option>
+                    <s-option value="700">Bold (700)</s-option>
+                    <s-option value="800">Extra Bold (800)</s-option>
+                  </s-select>
+
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
                     <s-color-field
                       label="Message Color"
                       value={styles.textColor}
@@ -933,14 +933,14 @@ export default function CartGoalCustomize() {
                       max={18}
                       onInput={(e) => setStyles({ ...styles, messageSize: Number(e.target.value) || 13 })}
                     />
-
-                    <s-color-field
-                      label="Milestone Label Color"
-                      value={styles.milestoneTextColor}
-                      onInput={(e) => setStyles({ ...styles, milestoneTextColor: e.target.value })}
-                      onChange={(e) => setStyles({ ...styles, milestoneTextColor: e.target.value })}
-                    />
                   </s-grid>
+
+                  <s-color-field
+                    label="Milestone Label Color"
+                    value={styles.milestoneTextColor}
+                    onInput={(e) => setStyles({ ...styles, milestoneTextColor: e.target.value })}
+                    onChange={(e) => setStyles({ ...styles, milestoneTextColor: e.target.value })}
+                  />
                 </s-grid>
               </>
             )}
@@ -957,7 +957,7 @@ export default function CartGoalCustomize() {
             >
               <s-stack direction="inline" gap="small-200" alignItems="center">
                 <s-icon type="dns-settings" size="small" />
-                <s-heading size="small">Display &amp; Placement</s-heading>
+                <s-heading size="small">Display Settings</s-heading>
               </s-stack>
               <s-button
                 accessibilityLabel="Toggle Display section"

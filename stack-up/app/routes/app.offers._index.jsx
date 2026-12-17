@@ -277,20 +277,22 @@ export const loader = async ({ request }) => {
                                 ? `${mainCount} Target + ${subCount} Add-on`
                                 : `${mainCount} Main + ${subCount} Sub`;
 
-        // Determine theme block status for this offer type
-        const blockKey = isMixMatch
-            ? "mixMatch"
-            : isCartGoal
-                ? "cartGoal"
-                : isBogo
-                    ? "bogo"
-                    : isVolume
-                        ? "volume"
-                        : isSelected
-                            ? "selected"
-                            : "paired";
+        // Determine theme block status for this offer type (Product Discount runs via App Embed, no block required)
+        const blockKey = isProductDiscount
+            ? null
+            : isMixMatch
+                ? "mixMatch"
+                : isCartGoal
+                    ? "cartGoal"
+                    : isBogo
+                        ? "bogo"
+                        : isVolume
+                            ? "volume"
+                            : isSelected
+                                ? "selected"
+                                : "paired";
 
-        const blockInfo = themeBlocksStatus?.[blockKey] || null;
+        const blockInfo = blockKey ? (themeBlocksStatus?.[blockKey] || null) : null;
         const isBlockMissing = blockInfo ? !blockInfo.isBlockAdded : false;
 
         return {
