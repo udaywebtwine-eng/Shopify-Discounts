@@ -135,7 +135,7 @@ export default function ProductDiscountForm({
       };
     }
     return {
-      title: `Flash Sale #${nextOfferNumber}`,
+      title: "",
       discountType: "PERCENTAGE",
       discountValue: "20",
       applyTo: conflictData?.anyProductDiscountOffer ? "PRODUCTS" : "ALL",
@@ -604,9 +604,11 @@ export default function ProductDiscountForm({
               <s-grid-item gridColumn="span 10">
                 <s-text-field
                   label="Offer name (shown at checkout)"
+                  placeholder="e.g. FLASH SALE 20% OFF"
                   value={title}
-                  onInput={(e) => setTitle(e.target.value)}
-                  details="Shown at checkout and in Shopify Admin when this discount applies."
+                  maxLength={60}
+                  onInput={(e) => setTitle(e.target.value.toUpperCase().slice(0, 60))}
+                  details={`Shown in UPPERCASE at checkout (${title.length}/60).`}
                   required
                 />
               </s-grid-item>
@@ -707,8 +709,9 @@ export default function ProductDiscountForm({
                   <s-text-field
                     label="Announcement Text"
                     value={announcementText}
-                    onInput={(e) => setAnnouncementText(e.target.value)}
-                    details="Use {discount} to auto-insert the discount value."
+                    maxLength={120}
+                    onInput={(e) => setAnnouncementText(e.target.value.slice(0, 120))}
+                    details={`Use {discount} to auto-insert the discount value (${announcementText.length}/120).`}
                   />
                   <s-select
                     label="Display on pages"

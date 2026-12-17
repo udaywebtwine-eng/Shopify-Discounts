@@ -104,8 +104,6 @@ endif
 assign gh = ct.heading | default: '{widgettitle}'
 if gh contains '{widgettitle}'
 assign widget_heading = gh | replace: '{widgettitle}', def_h
-elsif is_active and mm.wt != blank
-assign widget_heading = mm.wt
 else
 assign widget_heading = gh
 endif

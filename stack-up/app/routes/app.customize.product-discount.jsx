@@ -269,9 +269,10 @@ export default function ProductDiscountCustomize() {
                 <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   <s-text-field
-                    label="Product Sale Badge Text (Use {discount} variable)"
+                    label="Product Sale Badge Text"
                     value={productBadge.badgeText}
-                    onInput={(e) => setProductBadge({ ...productBadge, badgeText: e.target.value })}
+                    maxLength={30}
+                    onInput={(e) => setProductBadge({ ...productBadge, badgeText: e.target.value.slice(0, 30) })}
                     placeholder="Sale {discount}"
                     details="Use {discount} to dynamically display the percentage or fixed amount off (e.g. Sale 50%)."
                   ></s-text-field>

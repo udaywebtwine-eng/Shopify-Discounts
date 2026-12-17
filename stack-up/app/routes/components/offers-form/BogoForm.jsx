@@ -109,7 +109,7 @@ export default function BogoForm({
     }
   }, [isEdit, actionData, searchParams, shopify, setSearchParams, offer]);
 
-  const [title, setTitle] = useState(isEdit ? (offer?.title || "") : createDefaultTitle);
+  const [title, setTitle] = useState(isEdit ? (offer?.title || "") : "");
   const [widgetTitle, setWidgetTitle] = useState(isEdit ? (offer?.widgetTitle || "") : "");
   const [dealType, setDealType] = useState(isEdit ? (offer?.dealType || "BOGO") : "BUY_X_GET_Y");
   const [bogoSameItem, setBogoSameItem] = useState(isEdit ? (offer?.sameItem !== false) : true);
@@ -268,7 +268,7 @@ export default function BogoForm({
       return (
         buyProducts.length > 0 ||
         getProducts.length > 0 ||
-        title !== createDefaultTitle ||
+        title.trim() !== "" ||
         widgetTitle !== "" ||
         dealType !== "BUY_X_GET_Y" ||
         bogoSameItem !== true ||
@@ -351,7 +351,7 @@ export default function BogoForm({
       setGetQty(1);
       setDiscountType("PERCENTAGE");
       setDiscountValue(50);
-      setTitle(createDefaultTitle);
+      setTitle("");
       setWidgetTitle("");
       setBuyProducts([]);
       setGetProducts([]);
@@ -560,8 +560,9 @@ export default function BogoForm({
                   name="title"
                   placeholder="e.g. Buy 1 Get 1 Free (Special BOGO Deal)"
                   value={title}
-                  onInput={(e) => setTitle(e.target.value)}
-                  details="Shown at checkout and in Shopify Admin when this discount applies."
+                  maxLength={60}
+                  onInput={(e) => setTitle(e.target.value.toUpperCase().slice(0, 60))}
+                  details={`Shown in UPPERCASE at checkout (${title.length}/60).`}
                   required
                 />
               </s-grid-item>
@@ -578,7 +579,8 @@ export default function BogoForm({
                         : `e.g. Buy ${buyQty} Get ${getQty} with ${discountValue || 50}% off (leave blank for default)`
                   }
                   value={widgetTitle}
-                  onInput={(e) => setWidgetTitle(e.target.value)}
+                  maxLength={80}
+                  onInput={(e) => setWidgetTitle(e.target.value.slice(0, 80))}
                   details="Custom heading shown above the BOGO widget on the storefront for this offer."
                 />
               </s-grid-item>

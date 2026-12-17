@@ -47,8 +47,6 @@
 {% assign resolved_offer_title = 'Frequently Bought Together' %}
 {% endif %}
 {% assign heading = global_heading | replace: '{widgettitle}', resolved_offer_title %}
-{% elsif offer_custom_heading != blank %}
-{% assign heading = offer_custom_heading %}
 {% else %}
 {% assign heading = global_heading %}
 {% endif %}

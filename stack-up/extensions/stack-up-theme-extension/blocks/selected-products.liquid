@@ -32,8 +32,6 @@
 {% assign resolved_offer_title = 'Special Add-Ons Just for You' %}
 {% endif %}
 {% assign heading_text = global_heading | replace: '{widgettitle}', resolved_offer_title %}
-{% elsif offer_custom_heading != blank %}
-{% assign heading_text = offer_custom_heading %}
 {% else %}
 {% assign heading_text = global_heading %}
 {% endif %}

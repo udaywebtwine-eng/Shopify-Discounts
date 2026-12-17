@@ -1030,8 +1030,9 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
                   name="title"
                   placeholder="e.g. Build a Box / Mix & Match Bundle"
                   value={title}
-                  onInput={(e) => setTitle(e.target.value)}
-                  details="Shown at checkout and in Shopify Admin when this discount applies."
+                  maxLength={60}
+                  onInput={(e) => setTitle(e.target.value.toUpperCase().slice(0, 60))}
+                  details={`Shown in UPPERCASE at checkout (${title.length}/60).`}
                   required
                 ></s-text-field>
               </s-grid-item>
@@ -1056,7 +1057,8 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
                   name="widgetTitle"
                   placeholder="e.g. Build Your Custom Box (leave blank for default)"
                   value={widgetTitle}
-                  onInput={(e) => setWidgetTitle(e.target.value)}
+                  maxLength={80}
+                  onInput={(e) => setWidgetTitle(e.target.value.slice(0, 80))}
                   details="Custom heading shown above the mix & match bundle builder on the storefront."
                 ></s-text-field>
               </s-grid-item>
@@ -1067,7 +1069,8 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
                   name="widgetSubtitle"
                   placeholder="e.g. Select your favorite items to unlock bundle discounts"
                   value={widgetSubtitle}
-                  onInput={(e) => setWidgetSubtitle(e.target.value)}
+                  maxLength={120}
+                  onInput={(e) => setWidgetSubtitle(e.target.value.slice(0, 120))}
                   details="Subheading displayed below the widget title."
                 ></s-text-field>
               </s-grid-item>
@@ -1078,7 +1081,8 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
                   name="description"
                   placeholder="e.g. Additional instructions or terms for customers..."
                   value={description}
-                  onInput={(e) => setDescription(e.target.value)}
+                  maxLength={200}
+                  onInput={(e) => setDescription(e.target.value.slice(0, 200))}
                   multiline="3"
                   details="Additional instructions or terms displayed in the bundle widget."
                 ></s-text-field>
@@ -1366,7 +1370,8 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
                                   label="Tier label"
                                   placeholder={`Pick ${tier.items}, save ${tier.discountValue}%`}
                                   value={tier.label || ""}
-                                  onInput={(e) => handleUpdateTier(idx, "label", e.target.value)}
+                                  maxLength={40}
+                                  onInput={(e) => handleUpdateTier(idx, "label", e.target.value.slice(0, 40))}
                                   details="Badge or callout shown to customers in the bundle widget."
                                 ></s-text-field>
                               </s-grid>

@@ -30,7 +30,7 @@ function CreateSelectedProductsOffer({
 
   const DEFAULT_PERCENTAGE = "10";
 
-  const [title, setTitle] = useState("Special Add Ons Just for You");
+  const [title, setTitle] = useState("");
   const [widgetTitle, setWidgetTitle] = useState("");
   const [percentage, setPercentage] = useState(DEFAULT_PERCENTAGE);
 
@@ -219,7 +219,7 @@ function CreateSelectedProductsOffer({
   };
 
   const isDirty = Boolean(
-    title.trim() !== "Special Add Ons Just for You" ||
+    title.trim() !== "" ||
     widgetTitle.trim() !== "" ||
     percentage !== DEFAULT_PERCENTAGE ||
     targetProducts.length > 0 ||
@@ -258,7 +258,7 @@ function CreateSelectedProductsOffer({
   const handleDiscard = (e) => {
     e?.preventDefault?.();
     e?.stopPropagation?.();
-    setTitle("Special Add Ons Just for You");
+    setTitle("");
     setWidgetTitle("");
     setPercentage(DEFAULT_PERCENTAGE);
     setTargetProducts([]);
@@ -434,8 +434,9 @@ function CreateSelectedProductsOffer({
                   name="title"
                   placeholder="e.g. Special Add Ons 10% OFF"
                   value={title}
-                  onInput={(e) => setTitle(e.target.value)}
-                  details="Shown at checkout and in Shopify Admin when this discount applies."
+                  maxLength={60}
+                  onInput={(e) => setTitle(e.target.value.toUpperCase().slice(0, 60))}
+                  details={`Shown in UPPERCASE at checkout (${title.length}/60).`}
                   required
                 ></s-text-field>
               </s-grid-item>
@@ -459,7 +460,8 @@ function CreateSelectedProductsOffer({
                   name="widgetTitle"
                   placeholder="e.g. Special Add Ons Just for You (leave blank for default)"
                   value={widgetTitle}
-                  onInput={(e) => setWidgetTitle(e.target.value)}
+                  maxLength={80}
+                  onInput={(e) => setWidgetTitle(e.target.value.slice(0, 80))}
                   details="Custom heading shown above the add ons widget on the storefront for this offer."
                 ></s-text-field>
               </s-grid-item>
@@ -1428,8 +1430,9 @@ function EditSelectedProductOffer(props) {
                                     name="title"
                                     placeholder="e.g. Special Add Ons 10% OFF"
                                     value={title}
-                                    onInput={(e) => setTitle(e.target.value)}
-                                    details="Shown at checkout and in Shopify Admin when this discount applies."
+                                    maxLength={60}
+                                    onInput={(e) => setTitle(e.target.value.toUpperCase().slice(0, 60))}
+                                    details={`Shown in UPPERCASE at checkout (${title.length}/60).`}
                                     required
                                 ></s-text-field>
                             </s-grid-item>
@@ -1452,7 +1455,8 @@ function EditSelectedProductOffer(props) {
                                     name="widgetTitle"
                                     placeholder="e.g. Special Add Ons Just for You (leave blank for default)"
                                     value={widgetTitle}
-                                    onInput={(e) => setWidgetTitle(e.target.value)}
+                                    maxLength={80}
+                                    onInput={(e) => setWidgetTitle(e.target.value.slice(0, 80))}
                                     details="Custom heading shown above the add ons widget on the storefront for this offer."
                                 ></s-text-field>
                             </s-grid-item>

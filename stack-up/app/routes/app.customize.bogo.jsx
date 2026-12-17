@@ -665,35 +665,44 @@ export default function BogoCustomize() {
                 <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   <s-text-field
-                    label="Widget Title / Heading (Use {widgettitle} variable)"
+                    label="Storefront heading"
                     value={content.heading}
-                    onInput={(e) => setContent({ ...content, heading: e.target.value })}
+                    maxLength={80}
+                    onInput={(e) => setContent({ ...content, heading: e.target.value.slice(0, 80) })}
                     placeholder="e.g. {widgettitle}"
-                    details="Use {widgettitle} to dynamically display each offer's individual title set in the offer editor."
+                    details="Keep {widgettitle} to show each offer's own Storefront heading. Type your own text to show the same heading on all offers."
                   ></s-text-field>
                   <s-text-field
-                    label="Button Text (Use {total} variable)"
+                    label="Button Text"
                     value={content.buttonText}
-                    onInput={(e) => setContent({ ...content, buttonText: e.target.value })}
+                    maxLength={35}
+                    onInput={(e) => setContent({ ...content, buttonText: e.target.value.slice(0, 35) })}
                     placeholder="Add {total} items to Cart"
+                    details="Use {total} to insert the total number of items."
                   ></s-text-field>
                   <s-text-field
-                    label="Reward Badge Label (Use {get_qty} and {discount} variables)"
+                    label="Reward Badge Label"
                     value={content.badgeText}
-                    onInput={(e) => setContent({ ...content, badgeText: e.target.value })}
+                    maxLength={30}
+                    onInput={(e) => setContent({ ...content, badgeText: e.target.value.slice(0, 30) })}
                     placeholder="Add {get_qty} items for {discount}"
+                    details="Use {get_qty} for the reward quantity and {discount} for the discount value."
                   ></s-text-field>
                   <s-text-field
                     label="Buy Step Tag"
                     value={content.buyTagText}
-                    onInput={(e) => setContent({ ...content, buyTagText: e.target.value })}
+                    maxLength={30}
+                    onInput={(e) => setContent({ ...content, buyTagText: e.target.value.slice(0, 30) })}
                     placeholder="Buy {buy_qty}/{buy_qty}"
+                    details="Use {buy_qty} to insert the buy quantity."
                   ></s-text-field>
                   <s-text-field
                     label="Get Step Tag"
                     value={content.getTagText}
-                    onInput={(e) => setContent({ ...content, getTagText: e.target.value })}
+                    maxLength={30}
+                    onInput={(e) => setContent({ ...content, getTagText: e.target.value.slice(0, 30) })}
                     placeholder="Get {get_qty}/{get_qty}"
+                    details="Use {get_qty} to insert the reward quantity."
                   ></s-text-field>
                 </s-grid>
               </>
@@ -1209,10 +1218,13 @@ export default function BogoCustomize() {
                     {display.showWidgetTitle && (
                       <div
                         style={{
+                          minWidth: 0,
                           fontSize: `${styles.headingSize}px`,
                           fontWeight: Number(styles.headingWeight) || 700,
                           color: styles.headingColor,
-                          whiteSpace: "nowrap",
+                          whiteSpace: "normal",
+                          overflowWrap: "anywhere",
+                          wordBreak: "break-word",
                         }}
                       >
                         {(content.heading || "{widgettitle}")

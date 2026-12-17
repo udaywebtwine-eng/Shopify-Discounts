@@ -733,9 +733,6 @@ export default function AllOffersIndex() {
 
     return (
         <s-page heading="Offers">
-            <s-link slot="breadcrumb-actions" href="/app">
-                Home
-            </s-link>
 
             {/* Create Offer Button -> Navigates to dedicated /app/offers/type page */}
             <s-button
@@ -1008,7 +1005,19 @@ export default function AllOffersIndex() {
                                             {/* Offer Name */}
                                             <s-table-cell>
                                                 <s-link href={editUrl}>
-                                                    <s-text weight="bold">{offer.title}</s-text>
+                                                    <span
+                                                        title={offer.title}
+                                                        style={{
+                                                            display: "inline-block",
+                                                            maxWidth: "220px",
+                                                            overflow: "hidden",
+                                                            textOverflow: "ellipsis",
+                                                            whiteSpace: "nowrap",
+                                                            verticalAlign: "bottom",
+                                                        }}
+                                                    >
+                                                        <s-text weight="bold">{offer.title}</s-text>
+                                                    </span>
                                                 </s-link>
                                             </s-table-cell>
 

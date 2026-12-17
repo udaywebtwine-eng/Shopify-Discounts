@@ -547,29 +547,34 @@ export default function SelectedProductsCustomize() {
                 <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   <s-text-field
-                    label="Widget Title / Heading (Use {widgettitle} variable)"
+                    label="Storefront heading"
                     value={content.heading}
-                    onInput={(e) => setContent({ ...content, heading: e.target.value })}
+                    maxLength={80}
+                    onInput={(e) => setContent({ ...content, heading: e.target.value.slice(0, 80) })}
                     placeholder="e.g. {widgettitle}"
-                    details="Use {widgettitle} to dynamically display each offer's individual title set in the offer editor."
+                    details="Keep {widgettitle} to show each offer's own Storefront heading. Type your own text to show the same heading on all offers."
                   ></s-text-field>
                   <s-text-field
                     label="Subheading Text"
                     value={content.subheading}
-                    onInput={(e) => setContent({ ...content, subheading: e.target.value })}
+                    maxLength={120}
+                    onInput={(e) => setContent({ ...content, subheading: e.target.value.slice(0, 120) })}
                     placeholder="Recommended companion items for this product"
                   ></s-text-field>
                   <s-text-field
                     label="Button Text"
                     value={content.buttonText}
-                    onInput={(e) => setContent({ ...content, buttonText: e.target.value })}
+                    maxLength={35}
+                    onInput={(e) => setContent({ ...content, buttonText: e.target.value.slice(0, 35) })}
                     placeholder="Add to Cart with Add Ons"
                   ></s-text-field>
                   <s-text-field
-                    label="Badge Label (Use {percentage} variable)"
+                    label="Badge Label"
                     value={content.badgeText}
-                    onInput={(e) => setContent({ ...content, badgeText: e.target.value })}
+                    maxLength={30}
+                    onInput={(e) => setContent({ ...content, badgeText: e.target.value.slice(0, 30) })}
                     placeholder="Save {percentage}% OFF Add Ons"
+                    details="Use {percentage} to insert the add-on discount percentage."
                   ></s-text-field>
                 </s-grid>
               </>

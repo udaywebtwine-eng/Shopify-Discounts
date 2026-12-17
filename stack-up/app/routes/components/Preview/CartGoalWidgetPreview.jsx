@@ -187,7 +187,7 @@ export default function CartGoalWidgetPreview({
   const globalHeading = contentConfig.heading || "{widgettitle}";
   const resolvedHeading = globalHeading.includes("{widgettitle}")
     ? globalHeading.replace(/{widgettitle}/gi, offerHeading)
-    : (widgetTitle?.trim() || globalHeading);
+    : globalHeading;
 
   // Active discount savings calculation
   const currentDiscountAmount = useMemo(() => {

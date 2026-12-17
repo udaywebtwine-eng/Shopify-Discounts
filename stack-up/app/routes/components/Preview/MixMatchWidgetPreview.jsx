@@ -338,8 +338,14 @@ export default function MixMatchWidgetPreview({
               {(showTitle || showDivider) && (
                 <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: showSubheading ? "4px" : "0" }}>
                   {showTitle && (
-                    <h3 style={{ margin: 0, fontSize: `${headingSize}px`, fontWeight: headingWeight, color: headingColor, lineHeight: "1.3" }}>
-                      {widgetTitle?.trim() || title?.trim() || "Build Your Custom Box"}
+                    <h3 style={{ margin: 0, fontSize: `${headingSize}px`, fontWeight: headingWeight, color: headingColor, lineHeight: "1.3", minWidth: 0, overflowWrap: "anywhere", wordBreak: "break-word" }}>
+                      {(() => {
+                        const globalHeading = widgetSettings?.content?.heading || "{widgettitle}";
+                        const offerHeading = widgetTitle?.trim() || title?.trim() || "Build Your Custom Box";
+                        return globalHeading.includes("{widgettitle}")
+                          ? globalHeading.replace(/\{widgettitle\}/gi, offerHeading)
+                          : globalHeading;
+                      })()}
                     </h3>
                   )}
                   {showDivider && (
@@ -348,7 +354,7 @@ export default function MixMatchWidgetPreview({
                 </div>
               )}
               {showSubheading && (
-                <p style={{ margin: 0, fontSize: "13px", color: mutedText, lineHeight: "1.4" }}>
+                <p style={{ margin: 0, fontSize: "13px", color: mutedText, lineHeight: "1.4", minWidth: 0, overflowWrap: "anywhere", wordBreak: "break-word" }}>
                   {widgetSubtitle?.trim() || "Select your favorite items to fill your box and unlock bundle savings."}
                 </p>
               )}

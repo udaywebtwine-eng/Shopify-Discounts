@@ -107,7 +107,7 @@ export default function VolumeWidgetPreview({
   const offerHeading = widgetTitle?.trim() || "Buy more, Save more";
   const resolvedHeading = globalHeading.includes("{widgettitle}")
     ? globalHeading.replace(/{widgettitle}/gi, offerHeading)
-    : (widgetTitle?.trim() || globalHeading);
+    : globalHeading;
 
   const customButtonText = widgetSettings?.content?.buttonText || "Add {quantity} to Cart";
 
@@ -195,10 +195,13 @@ export default function VolumeWidgetPreview({
             <h3
               style={{
                 margin: 0,
+                minWidth: 0,
                 fontSize: `${styles.headingSize}px`,
                 fontWeight: Number(styles.headingWeight) || 700,
                 color: styles.headingColor,
-                whiteSpace: "nowrap",
+                whiteSpace: "normal",
+                overflowWrap: "anywhere",
+                wordBreak: "break-word",
                 letterSpacing: "-0.01em",
               }}
             >

@@ -470,8 +470,9 @@ function CreatePairedProductsOffer(props) {
                   name="title"
                   placeholder="e.g. Phone + Charger Bundle 20% OFF"
                   value={title}
-                  onInput={(e) => setTitle(e.target.value)}
-                  details="Shown at checkout and in Shopify Admin when this discount applies."
+                  maxLength={60}
+                  onInput={(e) => setTitle(e.target.value.toUpperCase().slice(0, 60))}
+                  details={`Shown in UPPERCASE at checkout (${title.length}/60).`}
                   required
                 ></s-text-field>
               </s-grid-item>
@@ -495,7 +496,8 @@ function CreatePairedProductsOffer(props) {
                   name="widgetTitle"
                   placeholder="e.g. Frequently Bought Together (leave blank for default)"
                   value={widgetTitle}
-                  onInput={(e) => setWidgetTitle(e.target.value)}
+                  maxLength={80}
+                  onInput={(e) => setWidgetTitle(e.target.value.slice(0, 80))}
                   details="Custom heading shown above the bundle widget on the storefront for this offer."
                 ></s-text-field>
               </s-grid-item>
@@ -1518,8 +1520,9 @@ function PairedProductsEdit(data) {
                                     name="title"
                                     placeholder="e.g. Phone + Charger Bundle 20% OFF"
                                     value={title}
-                                    onInput={(e) => setTitle(e.target.value)}
-                                    details="Shown at checkout and in Shopify Admin when this discount applies."
+                                    maxLength={60}
+                                    onInput={(e) => setTitle(e.target.value.toUpperCase().slice(0, 60))}
+                                    details={`Shown in UPPERCASE at checkout (${title.length}/60).`}
                                     required
                                 ></s-text-field>
                             </s-grid-item>
@@ -1543,7 +1546,8 @@ function PairedProductsEdit(data) {
                                     name="widgetTitle"
                                     placeholder="e.g. Frequently Bought Together (leave blank for default)"
                                     value={widgetTitle}
-                                    onInput={(e) => setWidgetTitle(e.target.value)}
+                                    maxLength={80}
+                                    onInput={(e) => setWidgetTitle(e.target.value.slice(0, 80))}
                                     details="Custom heading shown above the bundle widget on the storefront for this offer."
                                 ></s-text-field>
                             </s-grid-item>

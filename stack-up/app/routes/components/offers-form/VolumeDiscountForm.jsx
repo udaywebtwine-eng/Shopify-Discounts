@@ -157,7 +157,7 @@ export default function VolumeDiscountForm({
     return DEFAULT_TIERS;
   }, [isEdit, offer]);
 
-  const [title, setTitle] = useState(isEdit ? offer?.title || "" : "Quantity Breaks (Buy More, Save More)");
+  const [title, setTitle] = useState(isEdit ? offer?.title || "" : "");
   const [widgetTitle, setWidgetTitle] = useState(isEdit ? offer?.widgetTitle || "" : "");
   const [products, setProducts] = useState(isEdit ? offer?.products || [] : []);
   const [tiers, setTiers] = useState(initialTiers);
@@ -719,8 +719,9 @@ export default function VolumeDiscountForm({
                   name="title"
                   placeholder="e.g. Volume Discount (Buy More, Save More)"
                   value={title}
-                  onInput={(e) => setTitle(e.target.value)}
-                  details="Shown at checkout and in Shopify Admin when this discount applies."
+                  maxLength={60}
+                  onInput={(e) => setTitle(e.target.value.toUpperCase().slice(0, 60))}
+                  details={`Shown in UPPERCASE at checkout (${title.length}/60).`}
                   required
                 ></s-text-field>
               </s-grid-item>
@@ -745,7 +746,8 @@ export default function VolumeDiscountForm({
                   name="widgetTitle"
                   placeholder="e.g. Buy More, Save More (leave blank for default)"
                   value={widgetTitle}
-                  onInput={(e) => setWidgetTitle(e.target.value)}
+                  maxLength={80}
+                  onInput={(e) => setWidgetTitle(e.target.value.slice(0, 80))}
                   details="Custom heading shown above the quantity breaks widget on the storefront for this offer."
                 ></s-text-field>
               </s-grid-item>
@@ -919,16 +921,19 @@ export default function VolumeDiscountForm({
                                   label="Title"
                                   placeholder="Buy {quantity}"
                                   value={tier.title || "Buy {quantity}"}
-                                  onInput={(e) => handleUpdateTier(idx, "title", e.target.value)}
+                                  maxLength={40}
+                                  onInput={(e) => handleUpdateTier(idx, "title", e.target.value.slice(0, 40))}
                                 ></s-text-field>
 
                                 <s-text-field
                                   label="Label"
                                   placeholder="Standard"
                                   value={tier.label ?? tier.s ?? ""}
+                                  maxLength={40}
                                   onInput={(e) => {
-                                    handleUpdateTier(idx, "label", e.target.value);
-                                    handleUpdateTier(idx, "s", e.target.value);
+                                    const val = e.target.value.slice(0, 40);
+                                    handleUpdateTier(idx, "label", val);
+                                    handleUpdateTier(idx, "s", val);
                                   }}
                                 ></s-text-field>
 
@@ -936,9 +941,11 @@ export default function VolumeDiscountForm({
                                   label="Badge"
                                   placeholder="e.g. Most popular"
                                   value={tier.badge ?? tier.b ?? ""}
+                                  maxLength={30}
                                   onInput={(e) => {
-                                    handleUpdateTier(idx, "badge", e.target.value);
-                                    handleUpdateTier(idx, "b", e.target.value);
+                                    const val = e.target.value.slice(0, 30);
+                                    handleUpdateTier(idx, "badge", val);
+                                    handleUpdateTier(idx, "b", val);
                                   }}
                                 ></s-text-field>
                               </s-grid>

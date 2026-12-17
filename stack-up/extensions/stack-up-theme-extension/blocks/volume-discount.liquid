@@ -115,8 +115,6 @@ assign default_heading = volume_data.wt | default: volume_data.widgetTitle | def
 assign global_heading = custom_settings.content.heading | default: '{widgettitle}'
 if global_heading contains '{widgettitle}'
 assign widget_heading = global_heading | replace: '{widgettitle}', default_heading
-elsif volume_data.wt != blank or volume_data.widgetTitle != blank
-assign widget_heading = default_heading
 else
 assign widget_heading = global_heading
 endif

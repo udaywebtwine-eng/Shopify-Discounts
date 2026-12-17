@@ -618,17 +618,19 @@ export default function VolumeDiscountCustomize() {
                 <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   <s-text-field
-                    label="Widget Heading"
+                    label="Storefront heading"
                     value={content.heading}
-                    onInput={(e) => setContent({ ...content, heading: e.target.value })}
+                    maxLength={80}
+                    onInput={(e) => setContent({ ...content, heading: e.target.value.slice(0, 80) })}
                     placeholder="e.g. {widgettitle}"
-                    details="Use {widgettitle} to show each offer's own title (or type a fixed title for all offers)."
+                    details="Keep {widgettitle} to show each offer's own Storefront heading. Type your own text to show the same heading on all offers."
                   ></s-text-field>
 
                   <s-text-field
                     label="Add to Cart Button Text"
                     value={content.buttonText}
-                    onInput={(e) => setContent({ ...content, buttonText: e.target.value })}
+                    maxLength={35}
+                    onInput={(e) => setContent({ ...content, buttonText: e.target.value.slice(0, 35) })}
                     placeholder="Add {quantity} to Cart"
                     details="Use {quantity} to automatically show the selected tier quantity (for example: Add 2 to Cart)."
                   ></s-text-field>
@@ -636,7 +638,8 @@ export default function VolumeDiscountCustomize() {
                   <s-text-field
                     label="Default Highlight Ribbon Text"
                     value={content.badgeText}
-                    onInput={(e) => setContent({ ...content, badgeText: e.target.value })}
+                    maxLength={30}
+                    onInput={(e) => setContent({ ...content, badgeText: e.target.value.slice(0, 30) })}
                     placeholder="Most popular"
                     details="Shown on the highlighted tier when no custom ribbon text is set on the offer."
                   ></s-text-field>
@@ -644,7 +647,8 @@ export default function VolumeDiscountCustomize() {
                   <s-text-field
                     label="Savings Banner Text"
                     value={content.savingsText}
-                    onInput={(e) => setContent({ ...content, savingsText: e.target.value })}
+                    maxLength={40}
+                    onInput={(e) => setContent({ ...content, savingsText: e.target.value.slice(0, 40) })}
                     placeholder="Save {amount} ({percentage}% OFF)"
                     details="Use {amount} for saved money and {percentage} for discount percent."
                   ></s-text-field>
@@ -1162,10 +1166,13 @@ export default function VolumeDiscountCustomize() {
                   >
                     <span
                       style={{
+                        minWidth: 0,
                         fontSize: `${styles.headingSize}px`,
                         fontWeight: Number(styles.headingWeight) || 700,
                         color: styles.headingColor,
-                        whiteSpace: "nowrap",
+                        whiteSpace: "normal",
+                        overflowWrap: "anywhere",
+                        wordBreak: "break-word",
                       }}
                     >
                       {(content.heading || "{widgettitle}")

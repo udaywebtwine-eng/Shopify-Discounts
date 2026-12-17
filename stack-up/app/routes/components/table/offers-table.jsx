@@ -411,7 +411,19 @@ export default function OffersTable({ offersData = [], currencySymbol = "$" }) {
                                     </s-table-cell>
                                     <s-table-cell>
                                         <s-link href={editUrl}>
-                                            <s-text weight="bold">{offer.title}</s-text>
+                                            <span
+                                                title={offer.title}
+                                                style={{
+                                                    display: "inline-block",
+                                                    maxWidth: "220px",
+                                                    overflow: "hidden",
+                                                    textOverflow: "ellipsis",
+                                                    whiteSpace: "nowrap",
+                                                    verticalAlign: "bottom",
+                                                }}
+                                            >
+                                                <s-text weight="bold">{offer.title}</s-text>
+                                            </span>
                                         </s-link>
                                     </s-table-cell>
                                     <s-table-cell>

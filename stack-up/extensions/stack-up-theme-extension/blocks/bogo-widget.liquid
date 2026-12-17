@@ -161,8 +161,6 @@ assign get_tag_label = custom_settings.content.getTagText | default: 'Get {get_q
 {% assign custom_heading_template = custom_settings.content.heading | default: '{widgettitle}' %}
 {% if custom_heading_template contains '{widgettitle}' %}
 {% assign resolved_heading = custom_heading_template | replace: '{widgettitle}', current_widget_title %}
-{% elsif offer_widget_title != blank %}
-{% assign resolved_heading = offer_widget_title %}
 {% else %}
 {% assign resolved_heading = custom_heading_template %}
 {% endif %}

@@ -87,7 +87,7 @@ export default function CartGoalForm({
 
   // Form State
   const defaultTitle = `Spend More, Save More #${nextOfferNumber}`;
-  const [title, setTitle] = useState(isEdit ? (offer?.title || "Cart Goal") : defaultTitle);
+  const [title, setTitle] = useState(isEdit ? (offer?.title || "") : "");
   const [widgetTitle, setWidgetTitle] = useState(isEdit ? (configuration.widgetTitle || "") : "");
   const [status, setStatus] = useState(isEdit ? (offer?.status || "ACTIVE") : "ACTIVE");
   const [applyTo, setApplyTo] = useState(isEdit ? (configuration.applyTo || "ALL") : "ALL");
@@ -378,7 +378,7 @@ export default function CartGoalForm({
       (hasEndDate && endsAtTime !== (offer?.endsAtTime || "23:59:59"))
     )
     : Boolean(
-      title.trim() !== defaultTitle ||
+      title.trim() !== "" ||
       widgetTitle.trim() !== "" ||
       status !== "ACTIVE" ||
       applyTo !== "ALL" ||
@@ -432,7 +432,7 @@ export default function CartGoalForm({
       setEndsAtTime(offer?.endsAtTime || "23:59:59");
       shopify.saveBar?.hide("edit-cart-goal-save-bar");
     } else {
-      setTitle(defaultTitle);
+      setTitle("");
       setWidgetTitle("");
       setStatus("ACTIVE");
       setApplyTo("ALL");
@@ -699,8 +699,9 @@ export default function CartGoalForm({
                 name="title"
                 placeholder="e.g. Spend More, Save More (Tiered Savings)"
                 value={title}
-                onInput={(e) => setTitle(e.target.value)}
-                details="Shown at checkout and in Shopify Admin when this discount applies."
+                maxLength={60}
+                onInput={(e) => setTitle(e.target.value.toUpperCase().slice(0, 60))}
+                details={`Shown in UPPERCASE at checkout (${title.length}/60).`}
                 required
               ></s-text-field>
 
@@ -709,7 +710,8 @@ export default function CartGoalForm({
                 name="widgetTitle"
                 placeholder="e.g. Spend More, Save More (leave blank for default)"
                 value={widgetTitle}
-                onInput={(e) => setWidgetTitle(e.target.value)}
+                maxLength={80}
+                onInput={(e) => setWidgetTitle(e.target.value.slice(0, 80))}
                 details="Custom heading shown above the progress bar on the storefront for this offer."
               ></s-text-field>
             </s-grid>

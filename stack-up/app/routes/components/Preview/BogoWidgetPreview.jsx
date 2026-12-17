@@ -163,7 +163,7 @@ export default function BogoWidgetPreview({
   const rawHeadingTemplate = widgetSettings?.content?.heading || "{widgettitle}";
   const resolvedHeading = (rawHeadingTemplate.includes("{widgettitle}")
     ? rawHeadingTemplate.replace(/{widgettitle}/gi, defaultHeaderTitle)
-    : (widgetTitle?.trim() || rawHeadingTemplate))
+    : rawHeadingTemplate)
     .replace(/{buy_qty}/gi, String(parsedBuyQty))
     .replace(/{get_qty}/gi, String(parsedGetQty))
     .replace(/{discount}/gi, discountOffText);
@@ -241,10 +241,13 @@ export default function BogoWidgetPreview({
         >
           <span
             style={{
+              minWidth: 0,
               fontSize: `${styles.headingSize}px`,
               fontWeight: Number(styles.headingWeight) || 700,
               color: styles.headingColor,
-              whiteSpace: "nowrap",
+              whiteSpace: "normal",
+              overflowWrap: "anywhere",
+              wordBreak: "break-word",
             }}
           >
             {resolvedHeading}

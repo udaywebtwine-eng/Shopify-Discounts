@@ -92,7 +92,7 @@ export default function SelectedWidgetPreview({
   const offerHeading = widgetTitle?.trim() || "Special Add Ons Just for You";
   const baseHeading = globalHeading.includes("{widgettitle}")
     ? globalHeading.replace(/{widgettitle}/gi, offerHeading)
-    : (widgetTitle?.trim() || globalHeading);
+    : globalHeading;
 
   const resolvedHeading = baseHeading
     .replace(/{widgetname}/gi, title || "Special Offer")
@@ -203,19 +203,22 @@ export default function SelectedWidgetPreview({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: "6px",
+          gap: "8px",
           paddingBottom: "1px",
         }}
       >
         {display.showWidgetTitle && (
           <div
             style={{
+              flex: "1 1 70%",
+              minWidth: 0,
+              maxWidth: display.showSaleBadge && discPct > 0 ? "70%" : "100%",
               fontSize: asSection ? "12px" : `${styles.headingSize}px`,
               fontWeight: Number(styles.headingWeight) || 700,
               color: styles.headingColor,
-              display: "flex",
-              alignItems: "center",
-              gap: "5px",
+              lineHeight: 1.3,
+              overflowWrap: "anywhere",
+              wordBreak: "break-word",
             }}
           >
             <span>{resolvedHeading}</span>
@@ -225,6 +228,8 @@ export default function SelectedWidgetPreview({
         {display.showSaleBadge && discPct > 0 && (
           <span
             style={{
+              flex: "0 0 auto",
+              maxWidth: "30%",
               background: styles.badgeBg,
               color: styles.badgeTextColor,
               fontSize: "9px",
@@ -234,8 +239,12 @@ export default function SelectedWidgetPreview({
               border: "1px solid rgba(16, 185, 129, 0.25)",
               display: "inline-flex",
               alignItems: "center",
+              justifyContent: "center",
+              textAlign: "center",
               gap: "3px",
               whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
             }}
           >
             <span>{badgeLabel}</span>
@@ -251,6 +260,9 @@ export default function SelectedWidgetPreview({
             color: styles.subTextColor,
             lineHeight: 1.35,
             marginBottom: "2px",
+            minWidth: 0,
+            overflowWrap: "anywhere",
+            wordBreak: "break-word",
           }}
         >
           {content.subheading}

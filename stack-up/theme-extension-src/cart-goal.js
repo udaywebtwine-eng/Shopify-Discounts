@@ -216,10 +216,12 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
     applyCartGoalCardStyles(card, w, customSettings?.display);
 
     const showWidgetTitle = customSettings?.display?.showWidgetTitle !== false;
-    if (showWidgetTitle && offer && offer.widgetTitle && offer.widgetTitle.trim()) {
+    const rawHeadingTpl = customSettings?.content?.heading || '{widgettitle}';
+    const resolvedHeading = rawHeadingTpl.replace(/\{widgettitle\}/gi, offer?.widgetTitle || 'Spend More, Save More');
+    if (showWidgetTitle && resolvedHeading.trim()) {
       const headline = document.createElement('div');
       headline.className = 'stackup-cart-goal-headline';
-      headline.textContent = offer.widgetTitle;
+      headline.textContent = resolvedHeading.trim();
       card.appendChild(headline);
     }
 

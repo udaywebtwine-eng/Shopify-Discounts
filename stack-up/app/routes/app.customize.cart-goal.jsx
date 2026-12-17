@@ -661,17 +661,19 @@ export default function CartGoalCustomize() {
                 <s-box paddingBlock="small"><s-divider /></s-box>
                 <s-grid gap="base">
                   <s-text-field
-                    label="Widget Title / Heading (Use {widgettitle} variable)"
+                    label="Storefront heading"
                     value={content.heading}
-                    onInput={(e) => setContent({ ...content, heading: e.target.value })}
+                    maxLength={80}
+                    onInput={(e) => setContent({ ...content, heading: e.target.value.slice(0, 80) })}
                     placeholder="e.g. {widgettitle}"
-                    details="Use {widgettitle} to dynamically display each offer's individual title set in the offer editor."
+                    details="Keep {widgettitle} to show each offer's own Storefront heading. Type your own text to show the same heading on all offers."
                   />
 
                   <s-text-field
                     label="Initial Message (0% progress)"
                     value={content.initialMessage}
-                    onInput={(e) => setContent({ ...content, initialMessage: e.target.value })}
+                    maxLength={120}
+                    onInput={(e) => setContent({ ...content, initialMessage: e.target.value.slice(0, 120) })}
                     placeholder="Add {{remaining}} more to unlock {{next_tier}}!"
                     details="Placeholders: {{remaining}} (amount left) and {{next_tier}} (reward name)."
                   />
@@ -679,7 +681,8 @@ export default function CartGoalCustomize() {
                   <s-text-field
                     label="Progress Message (Tier unlocked)"
                     value={content.progressMessage}
-                    onInput={(e) => setContent({ ...content, progressMessage: e.target.value })}
+                    maxLength={120}
+                    onInput={(e) => setContent({ ...content, progressMessage: e.target.value.slice(0, 120) })}
                     placeholder="{{current_tier}} unlocked! Add {{remaining}} for {{next_tier}}!"
                     details="Placeholders: {{current_tier}}, {{remaining}}, and {{next_tier}}."
                   />
@@ -687,7 +690,8 @@ export default function CartGoalCustomize() {
                   <s-text-field
                     label="Goal Completed Message"
                     value={content.completedMessage}
-                    onInput={(e) => setContent({ ...content, completedMessage: e.target.value })}
+                    maxLength={120}
+                    onInput={(e) => setContent({ ...content, completedMessage: e.target.value.slice(0, 120) })}
                     placeholder="Congratulations! You unlocked maximum savings + Free Shipping!"
                     details="Displayed when customers reach the highest milestone threshold."
                   />
@@ -1186,10 +1190,13 @@ export default function CartGoalCustomize() {
                   >
                     <div
                       style={{
+                        minWidth: 0,
                         fontSize: `${styles.headingSize}px`,
                         fontWeight: Number(styles.headingWeight) || 700,
                         color: styles.headingColor,
-                        whiteSpace: "nowrap",
+                        whiteSpace: "normal",
+                        overflowWrap: "anywhere",
+                        wordBreak: "break-word",
                       }}
                     >
                       {(content.heading || "{widgettitle}").replace(/{widgettitle}/gi, "Spend More, Save More")}
@@ -1205,6 +1212,9 @@ export default function CartGoalCustomize() {
                     color: styles.textColor,
                     marginBottom: "14px",
                     lineHeight: 1.35,
+                    minWidth: 0,
+                    overflowWrap: "anywhere",
+                    wordBreak: "break-word",
                     textAlign: display.textAlign || "center",
                   }}
                 >

@@ -74,7 +74,7 @@ export default function WidgetPreview({
   const offerHeading = widgetTitle?.trim() || "Frequently Bought Together";
   const baseHeading = globalHeading.includes("{widgettitle}")
     ? globalHeading.replace(/{widgettitle}/gi, offerHeading)
-    : (widgetTitle?.trim() || globalHeading);
+    : globalHeading;
 
   const resolvedHeading = baseHeading
     .replace(/{widgetname}/gi, title || "Bundle")
@@ -235,9 +235,10 @@ export default function WidgetPreview({
                 fontSize: "12px",
                 fontWeight: Number(styles.headingWeight) || 700,
                 color: styles.headingColor,
-                display: "flex",
-                alignItems: "center",
-                gap: "5px",
+                lineHeight: 1.3,
+                minWidth: 0,
+                overflowWrap: "anywhere",
+                wordBreak: "break-word",
                 paddingBottom: "1px",
               }}
             >
