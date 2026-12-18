@@ -663,6 +663,7 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
   }
 
   const productJsCache = new Map();
+  const productJsInFlight = new Map();
 
   async function resolveProductCatalogEntry(handle, catalogMap) {
     if (!handle) return null;
@@ -672,23 +673,33 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
     if (productJsCache.has(handle)) {
       return productJsCache.get(handle);
     }
-    try {
-      const rootUrl = window.Shopify?.routes?.root || '/';
-      const res = await fetch(`${rootUrl}products/${encodeURIComponent(handle)}.js`, {
-        headers: { Accept: 'application/json' },
-      });
-      if (!res.ok) {
-        productJsCache.set(handle, null);
-        return null;
-      }
-      const data = await res.json();
-      const entry = data && data.id ? { id: data.id, price: Number(data.price) || 0, meta: null } : null;
-      productJsCache.set(handle, entry);
-      return entry;
-    } catch {
-      productJsCache.set(handle, null);
-      return null;
+    if (productJsInFlight.has(handle)) {
+      return productJsInFlight.get(handle);
     }
+    const promise = (async () => {
+      try {
+        const rootUrl = window.Shopify?.routes?.root || '/';
+        const res = await fetch(`${rootUrl}products/${encodeURIComponent(handle)}.js`, {
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) {
+          if (res.status === 404) {
+            productJsCache.set(handle, null);
+          }
+          return null;
+        }
+        const data = await res.json();
+        const entry = data && data.id ? { id: data.id, price: Number(data.price) || 0, meta: null } : null;
+        productJsCache.set(handle, entry);
+        return entry;
+      } catch {
+        return null;
+      } finally {
+        productJsInFlight.delete(handle);
+      }
+    })();
+    productJsInFlight.set(handle, promise);
+    return promise;
   }
 
   function findCardPriceElement(card) {
@@ -817,7 +828,6 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
     if (badgeCfg.enabled === false) return;
 
     const handledCards = new Set();
-    let fallbackFetchCount = 0;
 
     async function resolveEntry(handle, productId) {
       if (productId && catalogById?.[String(productId)]) {
@@ -826,9 +836,10 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
       if (handle && catalogMap?.[handle]) {
         return catalogMap[handle];
       }
+      if (handle && productJsCache.has(handle)) {
+        return productJsCache.get(handle);
+      }
       if (handle && globalOffers.some((o) => !o.barOnly)) {
-        if (fallbackFetchCount >= 24) return null;
-        fallbackFetchCount++;
         return resolveProductCatalogEntry(handle, catalogMap);
       }
       return null;
@@ -844,9 +855,36 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
       );
     }
 
-    // Pass 1: Direct `<product-price>` tags (Horizon / Atelier — often has data-product-id & div[ref="priceContainer"])
     const pageCtx = safeParseJson('stackup-pd-page-context') || {};
     const productPriceTags = document.querySelectorAll('product-price');
+    const links = document.querySelectorAll('a[href*="/products/"]');
+
+    if (globalOffers.some((o) => !o.barOnly)) {
+      const pendingHandles = new Set();
+      for (const pp of productPriceTags) {
+        if (isExcludedContainer(pp) || isMainProductDetailElement(pp)) continue;
+        if (pp.querySelector('.stackup-pd-price-wrap') || pp.nextElementSibling?.classList?.contains('stackup-pd-price-wrap')) continue;
+        const directProdId = pp.dataset?.productId ? String(pp.dataset.productId).trim() : '';
+        if (directProdId && catalogById?.[directProdId]) continue;
+        const found = findEnclosingCardHandle(pp);
+        const h = found?.handle || '';
+        if (h && !catalogMap?.[h] && !productJsCache.has(h)) pendingHandles.add(h);
+      }
+      for (const link of links) {
+        if (isExcludedContainer(link) || isMainProductDetailElement(link)) continue;
+        const h = extractProductHandleFromHref(link.getAttribute('href') || '');
+        if (h && !catalogMap?.[h] && !productJsCache.has(h)) pendingHandles.add(h);
+      }
+      const toFetch = Array.from(pendingHandles);
+      for (let i = 0; i < toFetch.length; i += 4) {
+        await Promise.all(toFetch.slice(i, i + 4).map((h) => resolveProductCatalogEntry(h, catalogMap)));
+        if (i + 4 < toFetch.length) {
+          await new Promise((r) => setTimeout(r, 100));
+        }
+      }
+    }
+
+    // Pass 1: Direct `<product-price>` tags (Horizon / Atelier — often has data-product-id & div[ref="priceContainer"])
     for (const pp of productPriceTags) {
       if (isExcludedContainer(pp)) continue;
       if (isMainProductDetailElement(pp)) continue;
@@ -870,7 +908,6 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
     }
 
     // Pass 2: Universal link-to-card fallback (Dawn, Impulse, Prestige, custom themes without `<product-price>`)
-    const links = document.querySelectorAll('a[href*="/products/"]');
     for (const link of links) {
       if (isExcludedContainer(link)) continue;
       if (isMainProductDetailElement(link)) continue;
