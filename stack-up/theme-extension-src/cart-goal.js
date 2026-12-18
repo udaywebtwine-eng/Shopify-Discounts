@@ -30,6 +30,10 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
   let lastCartGoalSyncTime = 0;
   let lastRenderedCartGoalOffer = null;
   let lastDrawerWidgetEl = null;
+  let lastCartPageCardHtml = '';
+  const productLiveDataCache = {};
+  const collectionLiveProductsCache = {};
+  const runtimeEligibleProductIds = new Set();
 
   function escapeHtml(str) {
     if (str == null) return '';
@@ -381,11 +385,26 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
           if (pid) eligibleProdIds.add(pid);
         });
       }
-      if (isSpecificCollections && Array.isArray(offer.collectionProductIds)) {
-        offer.collectionProductIds.forEach(pid => {
-          const idStr = String(pid).split('/').pop();
-          if (idStr) eligibleProdIds.add(idStr);
-        });
+      if (isSpecificCollections) {
+        if (Array.isArray(offer.collectionProductIds)) {
+          offer.collectionProductIds.forEach(pid => {
+            const idStr = String(pid).split('/').pop();
+            if (idStr) eligibleProdIds.add(idStr);
+          });
+        }
+        if (Array.isArray(offer.collections)) {
+          offer.collections.forEach(col => {
+            const handle = String(col?.handle || '').trim();
+            const cachedList = handle ? collectionLiveProductsCache[handle] : null;
+            if (Array.isArray(cachedList)) {
+              cachedList.forEach(prod => {
+                const pid = String(prod?.id || '').split('/').pop();
+                if (pid) eligibleProdIds.add(pid);
+              });
+            }
+          });
+        }
+        runtimeEligibleProductIds.forEach(pid => eligibleProdIds.add(pid));
       }
 
       let liquidCollectionMap = {};
@@ -669,7 +688,8 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
           scopeBadgeText = `🏷️ Valid on: <strong>${colTitles}</strong> collection only`;
         } else if (isSpecificProducts && Array.isArray(offer.products) && offer.products.length > 0) {
           if (offer.products.length === 1) {
-            scopeBadgeText = `🏷️ Valid on: <strong>${escapeHtml(offer.products[0].title || 'Product')}</strong> only`;
+            const singleTitle = offer.products[0].title || '1 selected product';
+            scopeBadgeText = `🏷️ Valid on: <strong>${escapeHtml(singleTitle)}</strong> only`;
           } else {
             scopeBadgeText = `🏷️ Valid on selected <strong>${offer.products.length} products</strong> only`;
           }
@@ -807,25 +827,183 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
         }
 
         let productsSection = card ? card.querySelector('.stackup-cart-goal-products-section') : null;
-        if (isSpecificProducts && Array.isArray(offer.products) && offer.products.length > 0) {
+        const hasExplicitProducts = isSpecificProducts && Array.isArray(offer.products) && offer.products.length > 0;
+        const hasCollectionsWithHandles =
+          isSpecificCollections &&
+          Array.isArray(offer.collections) &&
+          offer.collections.some((c) => c && c.handle);
+
+        if (hasExplicitProducts || hasCollectionsWithHandles) {
           if (!productsSection && card) {
             productsSection = document.createElement('div');
             productsSection.className = 'stackup-cart-goal-products-section';
             card.appendChild(productsSection);
           }
           if (productsSection) {
-            const currentOfferId = offer.id || '';
+            const currentOfferId = `${offer.id || ''}:${hasCollectionsWithHandles ? 'col' : 'prod'}`;
             if (productsSection.dataset.renderedOfferId !== currentOfferId) {
               productsSection.dataset.renderedOfferId = currentOfferId;
-              productsSection.innerHTML = renderCartGoalProductsList(offer.products, cartCurrencyCode, currencyRate);
-              attachCartGoalProductEvents(productsSection, offer.products, currentOfferId);
+              if (hasCollectionsWithHandles) {
+                const hadAllCached = offer.collections.every((c) => {
+                  const h = String(c?.handle || '').trim();
+                  return !h || Object.prototype.hasOwnProperty.call(collectionLiveProductsCache, h);
+                });
+                hydrateCartGoalCollectionProducts(offer.collections).then((colProducts) => {
+                  if (productsSection.dataset.renderedOfferId !== currentOfferId) return;
+                  if (colProducts.length === 0) {
+                    productsSection.style.display = 'none';
+                    return;
+                  }
+                  productsSection.innerHTML = renderCartGoalProductsList(colProducts, cartCurrencyCode, currencyRate);
+                  attachCartGoalProductEvents(productsSection, colProducts, offer.id || '');
+                  productsSection.style.display = 'block';
+                  if (!hadAllCached) {
+                    queueCartGoalSync(10);
+                  }
+                });
+              } else {
+                const needsHydration = offer.products.some(
+                  (p) => p && p.handle && (!p.title || !Array.isArray(p.variants) || p.variants.length === 0)
+                );
+                if (needsHydration) {
+                  hydrateCartGoalProducts(offer.products).then((hydrated) => {
+                    if (productsSection.dataset.renderedOfferId !== currentOfferId) return;
+                    if (hydrated.length === 0) {
+                      productsSection.style.display = 'none';
+                      return;
+                    }
+                    productsSection.innerHTML = renderCartGoalProductsList(hydrated, cartCurrencyCode, currencyRate);
+                    attachCartGoalProductEvents(productsSection, hydrated, offer.id || '');
+                    productsSection.style.display = 'block';
+                    if (hydrated.length === 1 && hydrated[0].title && badgeRow) {
+                      const badgeEl = badgeRow.querySelector('.stackup-cart-goal-scope-badge');
+                      if (badgeEl) {
+                        badgeEl.innerHTML = `🏷️ Valid on: <strong>${escapeHtml(hydrated[0].title)}</strong> only`;
+                      }
+                    }
+                  });
+                } else {
+                  productsSection.innerHTML = renderCartGoalProductsList(offer.products, cartCurrencyCode, currencyRate);
+                  attachCartGoalProductEvents(productsSection, offer.products, offer.id || '');
+                }
+              }
             }
             productsSection.style.display = 'block';
           }
         } else if (productsSection) {
           productsSection.style.display = 'none';
         }
+        if (isCartPage() && card && widget.id === 'stackup-cart-goal-bar') {
+          lastCartPageCardHtml = card.outerHTML;
+        }
       });
+
+      async function hydrateCartGoalCollectionProducts(collections) {
+        const rootUrl = window.Shopify?.routes?.root || '/';
+        const seenIds = new Set();
+        const combined = [];
+
+        const perColLists = await Promise.all(
+          (collections || []).map(async (col) => {
+            const handle = String(col?.handle || '').trim();
+            if (!handle) return [];
+            if (Object.prototype.hasOwnProperty.call(collectionLiveProductsCache, handle)) {
+              return collectionLiveProductsCache[handle];
+            }
+            try {
+              const res = await fetch(`${rootUrl}collections/${encodeURIComponent(handle)}/products.json?limit=50`);
+              if (!res.ok) {
+                collectionLiveProductsCache[handle] = [];
+                return [];
+              }
+              const data = await res.json();
+              const mapped = (Array.isArray(data.products) ? data.products : []).map((p) => {
+                const rawImg = p.images?.[0]?.src || '';
+                const normalizedImg = typeof rawImg === 'string' && rawImg.startsWith('//') ? `https:${rawImg}` : rawImg;
+                const variants = Array.isArray(p.variants)
+                  ? p.variants.map((v) => ({
+                    id: String(v.id),
+                    title: v.title || 'Default Title',
+                    price: parseFloat(v.price) || 0,
+                    available: v.available !== false,
+                  }))
+                  : [];
+                return {
+                  id: p.id ? `gid://shopify/Product/${p.id}` : '',
+                  title: p.title || 'Product',
+                  handle: p.handle || '',
+                  image: normalizedImg,
+                  price: variants[0]?.price || 0,
+                  variants,
+                };
+              });
+              collectionLiveProductsCache[handle] = mapped;
+              return mapped;
+            } catch {
+              return [];
+            }
+          })
+        );
+
+        perColLists.forEach((list) => {
+          list.forEach((prod) => {
+            if (!prod || !prod.id || seenIds.has(prod.id)) return;
+            seenIds.add(prod.id);
+            combined.push(prod);
+          });
+        });
+
+        return combined;
+      }
+
+      async function hydrateCartGoalProducts(products) {
+        const rootUrl = window.Shopify?.routes?.root || '/';
+        const resolved = await Promise.all(
+          products.map(async (p) => {
+            if (!p) return null;
+            if (p.title && Array.isArray(p.variants) && p.variants.length > 0) {
+              return p;
+            }
+            const handle = String(p.handle || '').trim();
+            if (!handle) {
+              return p.title ? p : null;
+            }
+            if (Object.prototype.hasOwnProperty.call(productLiveDataCache, handle)) {
+              return productLiveDataCache[handle];
+            }
+            try {
+              const res = await fetch(`${rootUrl}products/${encodeURIComponent(handle)}.js`);
+              if (!res.ok) {
+                productLiveDataCache[handle] = null;
+                return null;
+              }
+              const data = await res.json();
+              const rawImg = data.featured_image || (Array.isArray(data.images) && data.images[0]) || '';
+              const normalizedImg = typeof rawImg === 'string' && rawImg.startsWith('//') ? `https:${rawImg}` : rawImg;
+              const hydrated = {
+                id: p.id || (data.id ? `gid://shopify/Product/${data.id}` : ''),
+                title: data.title || p.title || 'Product',
+                handle: data.handle || handle,
+                image: normalizedImg || p.image || '',
+                price: (data.price || 0) / 100,
+                variants: Array.isArray(data.variants)
+                  ? data.variants.map((v) => ({
+                    id: String(v.id),
+                    title: v.title || 'Default Title',
+                    price: (v.price || 0) / 100,
+                    available: v.available !== false,
+                  }))
+                  : [],
+              };
+              productLiveDataCache[handle] = hydrated;
+              return hydrated;
+            } catch {
+              return p.title ? p : null;
+            }
+          })
+        );
+        return resolved.filter(Boolean);
+      }
 
       function renderCartGoalProductsList(products, currencyCode, currencyRate) {
         const isMulti = products.length > 3;
@@ -982,6 +1160,8 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
               });
               if (res.ok) {
                 const addedData = await res.json();
+                const cleanPid = String(pId || '').split('/').pop();
+                if (cleanPid) runtimeEligibleProductIds.add(cleanPid);
                 await refreshThemeCartUI(addedData);
                 queueCartGoalSync(10);
               } else {
@@ -1004,29 +1184,37 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
 
         try {
           const cartItemsElem = document.querySelector('cart-items');
-          const cartDrawerElem = document.querySelector('cart-drawer');
+          const cartDrawerElem = document.querySelector('cart-drawer, cart-drawer-component, #CartDrawer, .cart-drawer, [data-cart-drawer]');
+          const drawerSectionEl = cartDrawerElem ? cartDrawerElem.closest('.shopify-section') : null;
+          const dynamicDrawerSectionId = drawerSectionEl?.id ? drawerSectionEl.id.replace(/^shopify-section-/, '') : '';
+          const bubbleEl = document.querySelector('#cart-icon-bubble, .cart-count-bubble, [data-cart-count], cart-icon');
+          const bubbleSectionEl = bubbleEl ? bubbleEl.closest('.shopify-section') : null;
+          const dynamicBubbleSectionId = bubbleSectionEl?.id ? bubbleSectionEl.id.replace(/^shopify-section-/, '') : '';
 
           const sectionsToFetch = new Set(['cart-icon-bubble', 'cart-live-region-text']);
+          if (dynamicBubbleSectionId) sectionsToFetch.add(dynamicBubbleSectionId);
 
           const mainCartItems = document.getElementById('main-cart-items');
           const mainCartFooter = document.getElementById('main-cart-footer');
 
-          if (mainCartItems) {
-            const secId = mainCartItems.dataset?.id || 'main-cart-items';
-            sectionsToFetch.add(secId);
-          } else {
-            sectionsToFetch.add('main-cart-items');
+          if (isCartPage()) {
+            if (mainCartItems) {
+              sectionsToFetch.add(mainCartItems.dataset?.id || 'main-cart-items');
+            } else {
+              sectionsToFetch.add('main-cart-items');
+            }
+            if (mainCartFooter) {
+              sectionsToFetch.add(mainCartFooter.dataset?.id || 'main-cart-footer');
+            } else {
+              sectionsToFetch.add('main-cart-footer');
+            }
           }
 
-          if (mainCartFooter) {
-            const secId = mainCartFooter.dataset?.id || 'main-cart-footer';
-            sectionsToFetch.add(secId);
-          } else {
-            sectionsToFetch.add('main-cart-footer');
-          }
-
-          if (cartDrawerElem || document.getElementById('CartDrawer')) {
+          if (cartDrawerElem) {
             sectionsToFetch.add('cart-drawer');
+            if (dynamicDrawerSectionId) {
+              sectionsToFetch.add(dynamicDrawerSectionId);
+            }
           }
 
           const sectionsQuery = Array.from(sectionsToFetch).join(',');
@@ -1041,7 +1229,17 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
             const sectionsData = await res.json();
             const parser = new DOMParser();
 
-            if (cartItemsElem && typeof cartItemsElem.renderContents === 'function') {
+            if (cartDrawerElem && typeof cartDrawerElem.renderContents === 'function') {
+              try {
+                cartDrawerElem.renderContents({
+                  sections: sectionsData,
+                  item_count: updatedCartData?.item_count || 1,
+                });
+                updatedSuccessfully = true;
+              } catch (e) { }
+            }
+
+            if (!updatedSuccessfully && cartItemsElem && typeof cartItemsElem.renderContents === 'function') {
               try {
                 cartItemsElem.renderContents({
                   sections: sectionsData,
@@ -1051,16 +1249,21 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
               } catch (e) { }
             }
 
-            if (!updatedSuccessfully && (mainCartItems || document.querySelector('.cart-items, .cart__items'))) {
+            // Update cart icon bubble across Dawn, Horizon, and custom themes
+            const bubbleHtml = sectionsData['cart-icon-bubble'] || (dynamicBubbleSectionId && sectionsData[dynamicBubbleSectionId]);
+            if (typeof bubbleHtml === 'string') {
+              const parsedBubbleDoc = parser.parseFromString(bubbleHtml, 'text/html');
+              const newBubble = parsedBubbleDoc.getElementById('cart-icon-bubble') || parsedBubbleDoc.querySelector('.cart-count-bubble, cart-icon');
+              const curBubble = document.getElementById('cart-icon-bubble') || document.querySelector('.cart-count-bubble, cart-icon');
+              if (newBubble && curBubble) {
+                curBubble.innerHTML = newBubble.innerHTML;
+              }
+            }
+
+            if (!updatedSuccessfully && isCartPage() && (mainCartItems || document.querySelector('.cart-items, .cart__items'))) {
               for (const [secKey, secHtml] of Object.entries(sectionsData)) {
                 if (typeof secHtml !== 'string') continue;
                 const parsedDoc = parser.parseFromString(secHtml, 'text/html');
-
-                if (secKey === 'cart-icon-bubble') {
-                  const newBubble = parsedDoc.getElementById('cart-icon-bubble') || parsedDoc.body.firstElementChild;
-                  const curBubble = document.getElementById('cart-icon-bubble');
-                  if (newBubble && curBubble) curBubble.innerHTML = newBubble.innerHTML;
-                }
 
                 if (secKey.includes('items') || secKey.includes('main-cart-items') || parsedDoc.querySelector('.js-contents, .cart-items, .cart__items')) {
                   const newContents = parsedDoc.querySelector('.js-contents') || parsedDoc.getElementById('main-cart-items') || parsedDoc.querySelector('.cart-items, .cart__items');
@@ -1082,15 +1285,46 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
               }
             }
 
-            if (!isCartPage()) {
-              const targetDrawer = cartDrawerElem || document.getElementById('CartDrawer');
-              if (targetDrawer && sectionsData['cart-drawer']) {
-                const parsedDoc = parser.parseFromString(sectionsData['cart-drawer'], 'text/html');
-                const newInner = parsedDoc.querySelector('.drawer__inner') || parsedDoc.querySelector('cart-drawer') || parsedDoc.getElementById('CartDrawer');
-                const currentInner = targetDrawer.querySelector('.drawer__inner') || targetDrawer;
-                if (newInner && currentInner) {
-                  currentInner.innerHTML = newInner.innerHTML;
-                  updatedSuccessfully = true;
+            if (!updatedSuccessfully && !isCartPage() && cartDrawerElem) {
+              const drawerHtml = (dynamicDrawerSectionId && sectionsData[dynamicDrawerSectionId]) || sectionsData['cart-drawer'];
+              if (typeof drawerHtml === 'string') {
+                const parsedDoc = parser.parseFromString(drawerHtml, 'text/html');
+                const innerSelectors = [
+                  'cart-items-component',
+                  'cart-drawer-items',
+                  '.drawer__inner',
+                  '.cart-drawer__inner',
+                  '.cart-drawer__content',
+                  '.cart-drawer__items',
+                  '#CartDrawer',
+                ];
+                for (const sel of innerSelectors) {
+                  const newEl = parsedDoc.querySelector(sel);
+                  const curEl = cartDrawerElem.matches?.(sel) ? cartDrawerElem : cartDrawerElem.querySelector(sel);
+                  if (newEl && curEl) {
+                    const stackupBar = curEl.querySelector('#stackup-cart-goal-bar-drawer');
+                    curEl.innerHTML = newEl.innerHTML;
+                    if (stackupBar && !curEl.querySelector('#stackup-cart-goal-bar-drawer')) {
+                      ensureCartGoalInDrawer(lastRenderedCartGoalOffer || getCartGoalOffers()?.[0]);
+                    }
+                    updatedSuccessfully = true;
+                    // Also refresh drawer footer/summary if separate from items
+                    if (sel === 'cart-items-component' || sel === 'cart-drawer-items' || sel === '.cart-drawer__items') {
+                      const newSummary = parsedDoc.querySelector('.cart-drawer__summary, .cart-drawer__footer, .drawer__footer');
+                      const curSummary = cartDrawerElem.querySelector('.cart-drawer__summary, .cart-drawer__footer, .drawer__footer');
+                      if (newSummary && curSummary) {
+                        curSummary.innerHTML = newSummary.innerHTML;
+                      }
+                    }
+                    break;
+                  }
+                }
+                if (!updatedSuccessfully) {
+                  const newDrawer = parsedDoc.querySelector('cart-drawer, cart-drawer-component, #CartDrawer, .cart-drawer');
+                  if (newDrawer) {
+                    cartDrawerElem.innerHTML = newDrawer.innerHTML;
+                    updatedSuccessfully = true;
+                  }
                 }
               }
             }
@@ -1099,14 +1333,16 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
           console.warn('[StackUp:CartGoal] Live section update notice:', domErr);
         }
 
-        if (isCartPage() && !updatedSuccessfully) {
+        if (!updatedSuccessfully) {
           try {
             setInternalFetch(true);
             const pageRes = await fetch(window.location.href, { headers: { Accept: 'text/html' } });
             if (pageRes.ok) {
               const html = await pageRes.text();
               const doc = new DOMParser().parseFromString(html, 'text/html');
-              const cartSelectors = ['cart-items-component', 'cart-items', '#main-cart-items', '.cart__items', '.cart-items', 'form[action*="/cart"]'];
+              const cartSelectors = isCartPage()
+                ? ['cart-items-component', 'cart-items', '#main-cart-items', '.cart__items', '.cart-items', 'form[action*="/cart"]']
+                : ['cart-drawer-component .cart-drawer__inner', 'cart-drawer .drawer__inner', '#CartDrawer .drawer__inner', 'cart-drawer-items', '.cart-drawer__items'];
               for (const sel of cartSelectors) {
                 const curEl = document.querySelector(sel);
                 const newEl = doc.querySelector(sel);
@@ -1116,18 +1352,24 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
                   break;
                 }
               }
-              const newBubble = doc.getElementById('cart-icon-bubble');
-              const curBubble = document.getElementById('cart-icon-bubble');
+              const newBubble = doc.getElementById('cart-icon-bubble') || doc.querySelector('.cart-count-bubble, cart-icon');
+              const curBubble = document.getElementById('cart-icon-bubble') || document.querySelector('.cart-count-bubble, cart-icon');
               if (newBubble && curBubble) curBubble.innerHTML = newBubble.innerHTML;
+              const newColMap = doc.getElementById('stackup-cart-collection-map');
+              const curColMap = document.getElementById('stackup-cart-collection-map');
+              if (newColMap && curColMap) curColMap.textContent = newColMap.textContent;
             }
           } catch (e) { } finally {
             setInternalFetch(false);
           }
         }
 
-        ['cart:refresh', 'cart:updated'].forEach((evt) => {
+        ['cart:refresh', 'cart:updated', 'cart:update'].forEach((evt) => {
           try {
-            document.documentElement.dispatchEvent(new CustomEvent(evt, { bubbles: true }));
+            document.documentElement.dispatchEvent(new CustomEvent(evt, {
+              bubbles: true,
+              detail: { resource: updatedCartData, sourceId: 'stackup-cart-goal' },
+            }));
           } catch (e) { }
         });
 
@@ -1310,7 +1552,7 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
       }, true);
     }
 
-    // 5. Watch for theme Section Rendering swaps that wipe `#stackup-cart-goal-bar-drawer`
+    // 5. Watch for theme Section Rendering swaps / morphs that reset `#stackup-cart-goal-bar` or wipe `#stackup-cart-goal-bar-drawer`
     if (!window._stackupCartGoalDrawerObserverAttached && typeof MutationObserver !== 'undefined') {
       window._stackupCartGoalDrawerObserverAttached = true;
       let drawerSyncTimer = null;
@@ -1318,7 +1560,44 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
       const obsTarget = document.body || document.documentElement;
       if (obsTarget) {
         const obs = new MutationObserver((mutations) => {
-          if (isCartPage()) return;
+          if (isCartPage()) {
+            const cartWidget = document.getElementById('stackup-cart-goal-bar') || document.querySelector('.stackup-cart-goal-wrapper');
+            if (!cartWidget || isCartGoalUpdating) return;
+            const touchedOutsideOrReplaced = mutations.some((m) => {
+              if (m.type !== 'childList') return false;
+              const targetInsideWidget = m.target?.closest?.('.stackup-cart-goal-wrapper');
+              if (!targetInsideWidget) return true;
+              return m.removedNodes && m.removedNodes.length > 0;
+            });
+            if (!touchedOutsideOrReplaced) return;
+            const markers = cartWidget.querySelector('.stackup-cart-goal-markers');
+            const wasMorphedReset =
+              !cartWidget.classList.contains('stackup-visible') ||
+              !markers ||
+              markers.dataset.rendered !== 'true' ||
+              markers.children.length === 0;
+            const activeOffers = getCartGoalOffers();
+            const hasActiveTiers = Array.isArray(activeOffers?.[0]?.tiers) && activeOffers[0].tiers.length > 0;
+            if (wasMorphedReset && hasActiveTiers && checkIsAppEnabled()) {
+              if (!cartWidget.classList.contains('stackup-visible')) {
+                cartWidget.classList.add('stackup-visible');
+                cartWidget.style.removeProperty('display');
+              }
+              if (lastCartPageCardHtml) {
+                const curCard = cartWidget.querySelector('.stackup-cart-goal-card');
+                if (curCard) {
+                  curCard.outerHTML = lastCartPageCardHtml;
+                  const restoredProdSec = cartWidget.querySelector('.stackup-cart-goal-products-section');
+                  if (restoredProdSec) restoredProdSec.dataset.renderedOfferId = '';
+                }
+              }
+              if (drawerSyncTimer) clearTimeout(drawerSyncTimer);
+              drawerSyncTimer = setTimeout(() => {
+                if (typeof queueCartGoalSync === 'function') queueCartGoalSync(10);
+              }, 10);
+            }
+            return;
+          }
           const touchesDrawer = mutations.some((m) => {
             if (m.target?.closest?.('.stackup-cart-goal-wrapper')) return false;
             if (m.target?.closest?.(drawerMatchSelector)) return true;
@@ -1385,6 +1664,10 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
     initCartGoalWidget();
   }
   window.addEventListener('load', initCartGoalWidget);
+  window.addEventListener('pageshow', () => {
+    isCartGoalUpdating = false;
+    initCartGoalWidget();
+  });
 
   document.addEventListener('shopify:section:load', initCartGoalWidget);
   document.addEventListener('shopify:section:select', initCartGoalWidget);

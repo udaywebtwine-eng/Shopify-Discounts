@@ -27,6 +27,7 @@ import {
   checkAnchorProductCollectionOverlaps,
   checkCollectionAnchorProductOverlaps,
   validateAndPrepareOfferActivation,
+  fetchAllCollectionProductIds,
 } from "../utils/productConflicts.server";
 import { checkThemeBlockStatus } from "../utils/themeBlockStatus.server";
 import { syncRecentOrdersFromShopify } from "../utils/orders.server";
@@ -230,6 +231,9 @@ export const loader = async ({ request, params }) => {
       widgetSubtitle: cfg.widgetSubtitle || "",
       description: cfg.description || "",
       displayMode: cfg.displayMode || "SPECIFIC_PRODUCTS",
+      applyTo: cfg.applyTo === "PRODUCTS" || cfg.applyTo === "COLLECTIONS"
+        ? cfg.applyTo
+        : ((cfg.eligibleCollections || []).length > 0 ? "COLLECTIONS" : "PRODUCTS"),
       minItems: cfg.minItems || 3,
       maxItems: cfg.maxItems || 6,
       allowDuplicates: cfg.allowDuplicates !== false,
@@ -314,7 +318,7 @@ export const action = async ({ request, params }) => {
       }
       const syncRes = await syncAllActiveMixMatchOffersToShopMetafield(admin);
       if (!syncRes.success) {
-        return { error: `Offer deactivated in database, but Shopify sync failed: ${syncRes.error}` };
+        return { error: syncRes.error || "Offer was deactivated, but couldn't sync to your store. Please try again." };
       }
 
       return { success: "deactivated" };
@@ -341,7 +345,7 @@ export const action = async ({ request, params }) => {
       });
       const syncRes = await syncAllActiveMixMatchOffersToShopMetafield(admin);
       if (!syncRes.success) {
-        return { error: `Offer activated in database, but Shopify sync failed: ${syncRes.error}` };
+        return { error: syncRes.error || "Offer was activated, but couldn't sync to your store. Please try again." };
       }
 
       return { success: "activated" };
@@ -364,7 +368,7 @@ export const action = async ({ request, params }) => {
       await prisma.offer.deleteMany({ where: offerWhere });
       const syncRes = await syncAllActiveMixMatchOffersToShopMetafield(admin);
       if (!syncRes.success) {
-        return { error: `Offer deleted in database, but Shopify sync warning: ${syncRes.error}` };
+        return { error: syncRes.error || "Offer was deleted, but your store could not be updated. Please click Sync discounts in Settings." };
       }
 
       return redirect("/app/offers?deleted=true");
@@ -380,6 +384,7 @@ export const action = async ({ request, params }) => {
   const widgetSubtitle = (formData.get("widgetSubtitle") || "").trim();
   const description = (formData.get("description") || "").trim();
   const displayMode = (formData.get("displayMode") || "SPECIFIC_PRODUCTS").trim();
+  const rawApplyTo = (formData.get("applyTo") || "").trim().toUpperCase();
 
   const minItems = parseInt(formData.get("minItems") || "3", 10);
   const maxItems = parseInt(formData.get("maxItems") || "6", 10);
@@ -420,6 +425,17 @@ export const action = async ({ request, params }) => {
     eligibleCollections = [];
   }
 
+  const applyTo =
+    rawApplyTo === "PRODUCTS" || rawApplyTo === "COLLECTIONS"
+      ? rawApplyTo
+      : (eligibleCollections.length > 0 ? "COLLECTIONS" : "PRODUCTS");
+
+  if (applyTo === "COLLECTIONS") {
+    eligibleProducts = [];
+  } else {
+    eligibleCollections = [];
+  }
+
   let targetProducts = [];
   try {
     targetProducts = JSON.parse(targetProductsRaw);
@@ -427,8 +443,11 @@ export const action = async ({ request, params }) => {
     targetProducts = [];
   }
 
-  if (eligibleProducts.length === 0 && eligibleCollections.length === 0) {
-    return { error: "Please add at least one product or collection to the eligible product pool." };
+  if (applyTo === "COLLECTIONS" && eligibleCollections.length === 0) {
+    return { error: "Please select at least one collection." };
+  }
+  if (applyTo === "PRODUCTS" && eligibleProducts.length === 0) {
+    return { error: "Please select at least one product." };
   }
 
   if (displayMode === "SPECIFIC_PRODUCTS" && targetProducts.length === 0) {
@@ -604,38 +623,11 @@ export const action = async ({ request, params }) => {
     price: p.price || "",
   }));
 
-  // Resolve collection products to store in configuration for instant conflict detection
+  // Resolve collection products (paginated) to store in DB configuration for instant conflict detection
   let collectionProductIds = [];
   if (displayMode === "ALL_ELIGIBLE" && eligibleCollections.length > 0) {
-    for (const col of eligibleCollections) {
-      const colId = typeof col === "object" && col !== null ? col.id : String(col);
-      if (!colId) continue;
-      const fullGid = String(colId).startsWith("gid://") ? colId : `gid://shopify/Collection/${colId}`;
-      try {
-        const colRes = await admin.graphql(
-          `#graphql
-          query GetCollectionProductIdsOnUpdate($id: ID!) {
-            collection(id: $id) {
-              products(first: 250) {
-                nodes {
-                  id
-                }
-              }
-            }
-          }`,
-          { variables: { id: fullGid } }
-        );
-        const colJson = await colRes.json();
-        const nodes = colJson.data?.collection?.products?.nodes || [];
-        nodes.forEach((n) => {
-          if (n?.id) {
-            collectionProductIds.push(String(n.id).split("/").pop());
-          }
-        });
-      } catch (colErr) {
-        console.warn("[MixMatchEdit:Action] Error fetching collection products on update:", colErr);
-      }
-    }
+    const colItems = await fetchAllCollectionProductIds(admin, eligibleCollections);
+    collectionProductIds = Array.from(new Set(colItems.map((item) => item.numericId).filter(Boolean)));
   }
 
   const offerConfiguration = {
@@ -644,6 +636,7 @@ export const action = async ({ request, params }) => {
     allowDuplicates,
     maxQuantityPerProduct,
     displayMode,
+    applyTo,
     eligibleProducts: sanitizedEligibleProducts,
     eligibleCollections,
     collectionProductIds: Array.from(new Set(collectionProductIds)),
@@ -676,7 +669,7 @@ export const action = async ({ request, params }) => {
     const syncRes = await syncAllActiveMixMatchOffersToShopMetafield(admin);
     if (!syncRes.success) {
       console.warn("[MixMatchEdit:Action] Shopify sync failed:", syncRes.error);
-      return { error: `Offer updated in database, but Shopify metafield sync failed: ${syncRes.error}. Please re-save to sync.` };
+      return { error: syncRes.error || "Changes were saved, but couldn't sync to your store. Please try saving again." };
     }
 
     return { success: "saved" };

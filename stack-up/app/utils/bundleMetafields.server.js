@@ -1,6 +1,17 @@
 import prisma from "../db.server.js";
 import { computeOfferStatus } from "./timezone.js";
 
+async function parseGraphqlResponse(res, context) {
+  if (!res.ok) {
+    throw new Error(`${context}: Shopify API returned HTTP ${res.status}.`);
+  }
+  const json = await res.json();
+  if (Array.isArray(json.errors) && json.errors.length > 0) {
+    throw new Error(`${context}: ${json.errors.map((e) => e.message).join(", ")}`);
+  }
+  return json;
+}
+
 /**
  * ============================================================================
  * STACKUP PAIRED BUNDLES - PRODUCT-LEVEL METAFELD ENGINE (SHARDED)
@@ -97,31 +108,27 @@ export async function removePairedMetafieldFromProducts(admin, productIds = []) 
       key: "paired_bundle",
     }));
 
-    try {
-      const res = await admin.graphql(
-        `#graphql
-        mutation DeleteProductPairedBundle($metafields: [MetafieldIdentifierInput!]!) {
-          metafieldsDelete(metafields: $metafields) {
-            deletedMetafields {
-              ownerId
-              namespace
-              key
-            }
-            userErrors {
-              field
-              message
-            }
+    const res = await admin.graphql(
+      `#graphql
+      mutation DeleteProductPairedBundle($metafields: [MetafieldIdentifierInput!]!) {
+        metafieldsDelete(metafields: $metafields) {
+          deletedMetafields {
+            ownerId
+            namespace
+            key
           }
-        }`,
-        { variables: { metafields: deleteInputs } }
-      );
-      const json = await res.json();
-      const userErrors = json.data?.metafieldsDelete?.userErrors || [];
-      if (userErrors.length > 0) {
-        console.warn("[BundleMetafields] UserErrors deleting product paired bundle metafields:", userErrors);
-      }
-    } catch (err) {
-      console.error("[BundleMetafields] Failed to delete paired bundle metafields from products chunk:", err);
+          userErrors {
+            field
+            message
+          }
+        }
+      }`,
+      { variables: { metafields: deleteInputs } }
+    );
+    const json = await parseGraphqlResponse(res, "Failed to delete Paired Bundle product metafields");
+    const userErrors = json.data?.metafieldsDelete?.userErrors || [];
+    if (userErrors.length > 0) {
+      throw new Error(`Failed to delete Paired Bundle product metafields: ${userErrors.map((e) => e.message).join(", ")}`);
     }
   }
 }
@@ -144,14 +151,15 @@ export async function syncAllActiveOffersToShopMetafield(admin, shopDomain = nul
         }
       }`
     );
-    const shopJson = await shopRes.json();
+    const shopJson = await parseGraphqlResponse(shopRes, "Failed to load shop info for Paired Bundle sync");
     const shopId = shopJson.data?.shop?.id;
-    if (!shopId) return;
+    if (!shopId) {
+      throw new Error("Could not retrieve Shop ID for Paired Bundle sync.");
+    }
 
     const canonicalShop = (shopDomain || shopJson.data?.shop?.myshopifyDomain || "").trim();
     if (!canonicalShop) {
-      console.warn("[PairedSync] No shop domain available, aborting metafield sync.");
-      return;
+      throw new Error("Could not determine shop domain for Paired Bundle sync.");
     }
     const cleanShop = canonicalShop.replace(".myshopify.com", "");
     const shopFilter = {
@@ -364,15 +372,15 @@ export async function syncAllActiveOffersToShopMetafield(admin, shopDomain = nul
       const res = await admin.graphql(mutation, {
         variables: { metafields: chunk },
       });
-      const json = await res.json();
+      const json = await parseGraphqlResponse(res, "Failed to save Paired Bundle product metafields");
       const userErrors = json.data?.metafieldsSet?.userErrors || [];
       if (userErrors.length > 0) {
-        console.warn("[BundleMetafields] UserErrors saving product paired bundle:", userErrors);
+        throw new Error(`Failed to save Paired Bundle product metafields: ${userErrors.map((e) => e.message).join(", ")}`);
       }
     }
 
     // 7. Ensure the old Shop Metafield stays completely empty `{}` (only 2 bytes)
-    await admin.graphql(
+    const emptyRes = await admin.graphql(
       `#graphql
       mutation EmptyShopPairedMetafield($metafields: [MetafieldsSetInput!]!) {
         metafieldsSet(metafields: $metafields) {
@@ -399,8 +407,15 @@ export async function syncAllActiveOffersToShopMetafield(admin, shopDomain = nul
         },
       }
     );
+    const emptyJson = await parseGraphqlResponse(emptyRes, "Failed to clear legacy Paired Bundle shop metafield");
+    const emptyErrors = emptyJson.data?.metafieldsSet?.userErrors || [];
+    if (emptyErrors.length > 0) {
+      throw new Error(`Failed to clear legacy Paired Bundle shop metafield: ${emptyErrors.map((e) => e.message).join(", ")}`);
+    }
 
+    return { success: true };
   } catch (err) {
     console.error("[BundleMetafields] Error syncing paired offers to product metafields:", err);
+    return { success: false, error: err.message };
   }
 }

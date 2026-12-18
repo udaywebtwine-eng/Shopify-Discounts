@@ -313,7 +313,10 @@ export const action = async ({ request, params }) => {
                 where: offerWhere,
                 data: { status: "EXPIRED" },
             });
-            await syncAllActiveSelectedOffersToShopMetafield(admin);
+            const syncResult = await syncAllActiveSelectedOffersToShopMetafield(admin);
+            if (syncResult && syncResult.success === false) {
+                return { error: syncResult.error || "Failed to sync Selected Products deactivation to Shopify." };
+            }
             return { success: "deactivated" };
         } catch (err) {
             return { error: err instanceof Error ? err.message : "Failed to deactivate offer." };
@@ -332,7 +335,13 @@ export const action = async ({ request, params }) => {
                 where: offerWhere,
                 data: check.updateData,
             });
-            await syncAllActiveSelectedOffersToShopMetafield(admin);
+            const syncResult = await syncAllActiveSelectedOffersToShopMetafield(admin);
+            if (syncResult && syncResult.success === false) {
+                if (existing) {
+                    await prisma.offer.updateMany({ where: offerWhere, data: { status: existing.status, startsAt: existing.startsAt } }).catch(() => { });
+                }
+                return { error: syncResult.error || "Failed to sync Selected Products activation to Shopify." };
+            }
             return { success: "activated" };
         } catch (err) {
             return { error: err instanceof Error ? err.message : "Failed to activate offer." };
@@ -352,7 +361,10 @@ export const action = async ({ request, params }) => {
             await prisma.offer.deleteMany({
                 where: offerWhere,
             });
-            await syncAllActiveSelectedOffersToShopMetafield(admin);
+            const syncResult = await syncAllActiveSelectedOffersToShopMetafield(admin);
+            if (syncResult && syncResult.success === false) {
+                return { error: syncResult.error || "Offer deleted, but failed to sync Selected Products rules to Shopify. Please run Sync Discounts in Settings." };
+            }
             return redirect("/app/offers?deleted=true");
         } catch (err) {
             return { error: err instanceof Error ? err.message : "Failed to delete offer." };
@@ -490,7 +502,10 @@ export const action = async ({ request, params }) => {
                 },
             });
             // Sync Shop Metafield for instant storefront rendering & checkout evaluation
-            await syncAllActiveSelectedOffersToShopMetafield(admin);
+            const syncResult = await syncAllActiveSelectedOffersToShopMetafield(admin);
+            if (syncResult && syncResult.success === false) {
+                return { error: syncResult.error || "Failed to sync updated Selected Products rules to Shopify. Please try again." };
+            }
 
             return { success: "saved" };
         } catch (err) {

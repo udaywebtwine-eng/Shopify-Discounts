@@ -401,10 +401,16 @@ export const action = async ({ request }) => {
             };
             const targetSync = offerToDelete?.type && syncByType[offerToDelete.type];
             if (targetSync) {
-                await targetSync();
+                const syncResult = await targetSync();
+                if (syncResult && syncResult.success === false) {
+                    return { error: syncResult.error || "Offer deleted, but failed to sync rules to Shopify. Please run Sync Discounts in Settings." };
+                }
             } else {
                 for (const fn of Object.values(syncByType)) {
-                    await fn();
+                    const syncResult = await fn();
+                    if (syncResult && syncResult.success === false) {
+                        return { error: syncResult.error || "Offer deleted, but failed to sync some rules to Shopify. Please run Sync Discounts in Settings." };
+                    }
                 }
             }
 

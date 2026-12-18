@@ -73,8 +73,8 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
     title: "Build a Box / Mix & Match Bundle",
     widgetTitle: "",
     widgetSubtitle: "",
-    description: "",
     displayMode: "SPECIFIC_PRODUCTS",
+    applyTo: "COLLECTIONS",
     minItems: 3,
     maxItems: 6,
     maxQuantityPerProduct: "",
@@ -165,11 +165,16 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
       ];
   }, [offer.tiers]);
 
+  const initialApplyTo =
+    offer.applyTo === "PRODUCTS" || offer.applyTo === "COLLECTIONS"
+      ? offer.applyTo
+      : ((offer.eligibleCollections || []).length > 0 || !isEdit ? "COLLECTIONS" : "PRODUCTS");
+
   const [title, setTitle] = useState(offer.title || "");
   const [widgetTitle, setWidgetTitle] = useState(offer.widgetTitle || "");
   const [widgetSubtitle, setWidgetSubtitle] = useState(offer.widgetSubtitle || "");
-  const [description, setDescription] = useState(offer.description || "");
   const [displayMode, setDisplayMode] = useState(offer.displayMode || "SPECIFIC_PRODUCTS");
+  const [applyTo, setApplyTo] = useState(initialApplyTo);
 
   const [eligibleProducts, setEligibleProducts] = useState(offer.eligibleProducts || []);
   const [eligibleCollections, setEligibleCollections] = useState(offer.eligibleCollections || []);
@@ -198,8 +203,12 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
     setTitle(offer.title || "");
     setWidgetTitle(offer.widgetTitle || "");
     setWidgetSubtitle(offer.widgetSubtitle || "");
-    setDescription(offer.description || "");
     setDisplayMode(offer.displayMode || "SPECIFIC_PRODUCTS");
+    setApplyTo(
+      offer.applyTo === "PRODUCTS" || offer.applyTo === "COLLECTIONS"
+        ? offer.applyTo
+        : ((offer.eligibleCollections || []).length > 0 ? "COLLECTIONS" : "PRODUCTS")
+    );
     setEligibleProducts(offer.eligibleProducts || []);
     setEligibleCollections(offer.eligibleCollections || []);
     setTargetProducts(offer.targetProducts || []);
@@ -503,6 +512,57 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
     });
   };
 
+  // Handle switching Eligible Pool Type (Collections OR Products)
+  const handleApplyToChange = (newApplyTo) => {
+    setApplyTo(newApplyTo);
+    if (displayMode !== "ALL_ELIGIBLE") {
+      return;
+    }
+    if (newApplyTo === "COLLECTIONS") {
+      const conflictingCols = [];
+      let firstConflictLink = null;
+      (eligibleCollections || []).forEach((c) => {
+        const numId = String(c.id).split("/").pop();
+        if (usedColsMap.has(numId)) {
+          const conflict = usedColsMap.get(numId);
+          conflictingCols.push(`"${c.title}" (in offer: "${conflict.offerTitle}")`);
+          if (!firstConflictLink && conflict.editUrl) firstConflictLink = conflict.editUrl;
+        }
+      });
+      if (conflictingCols.length > 0) {
+        setConflictBanner({
+          heading: "Collection already targeted in an active offer",
+          message: `Collection ${conflictingCols.join(", ")} is already targeted in an active offer with "All eligible product pages". Please choose another collection or deactivate the existing offer.`,
+          url: firstConflictLink,
+        });
+      } else {
+        setConflictBanner(null);
+      }
+    } else {
+      const usedIdMap = new Map((usedMainProducts || []).map((u) => [String(u.numericId), u]));
+      const conflictingProducts = [];
+      let firstConflictLink = null;
+      (eligibleProducts || []).forEach((p) => {
+        const numId = String(p.id).split("/").pop();
+        if (usedIdMap.has(numId)) {
+          const conflict = usedIdMap.get(numId);
+          conflictingProducts.push(`"${p.title}" (in offer: "${conflict.offerTitle}")`);
+          if (!firstConflictLink && conflict.editUrl) firstConflictLink = conflict.editUrl;
+        }
+      });
+      if (conflictingProducts.length > 0) {
+        setConflictBanner({
+          heading: "Item already targeted in an active offer",
+          message: "These selected products already have an active Mix & Match offer:",
+          items: conflictingProducts,
+          url: firstConflictLink,
+        });
+      } else {
+        setConflictBanner(null);
+      }
+    }
+  };
+
   // Handle switching Display Mode with conflict check
   const handleDisplayModeChange = (newMode) => {
     setDisplayMode(newMode);
@@ -513,23 +573,25 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
       const conflictingCols = [];
       let firstConflictLink = null;
 
-      (eligibleProducts || []).forEach((p) => {
-        const numId = String(p.id).split("/").pop();
-        if (usedIdMap.has(numId)) {
-          const conflict = usedIdMap.get(numId);
-          conflictingProducts.push(`"${p.title}" (in offer: "${conflict.offerTitle}")`);
-          if (!firstConflictLink && conflict.editUrl) firstConflictLink = conflict.editUrl;
-        }
-      });
-
-      (eligibleCollections || []).forEach((c) => {
-        const numId = String(c.id).split("/").pop();
-        if (usedColsMap.has(numId)) {
-          const conflict = usedColsMap.get(numId);
-          conflictingCols.push(`"${c.title}" (in offer: "${conflict.offerTitle}")`);
-          if (!firstConflictLink && conflict.editUrl) firstConflictLink = conflict.editUrl;
-        }
-      });
+      if (applyTo === "PRODUCTS") {
+        (eligibleProducts || []).forEach((p) => {
+          const numId = String(p.id).split("/").pop();
+          if (usedIdMap.has(numId)) {
+            const conflict = usedIdMap.get(numId);
+            conflictingProducts.push(`"${p.title}" (in offer: "${conflict.offerTitle}")`);
+            if (!firstConflictLink && conflict.editUrl) firstConflictLink = conflict.editUrl;
+          }
+        });
+      } else {
+        (eligibleCollections || []).forEach((c) => {
+          const numId = String(c.id).split("/").pop();
+          if (usedColsMap.has(numId)) {
+            const conflict = usedColsMap.get(numId);
+            conflictingCols.push(`"${c.title}" (in offer: "${conflict.offerTitle}")`);
+            if (!firstConflictLink && conflict.editUrl) firstConflictLink = conflict.editUrl;
+          }
+        });
+      }
 
       if (conflictingProducts.length > 0 || conflictingCols.length > 0) {
         const allItems = [...conflictingProducts, ...conflictingCols];
@@ -629,8 +691,8 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
       title !== (offer.title || "") ||
       widgetTitle !== (offer.widgetTitle || "") ||
       widgetSubtitle !== (offer.widgetSubtitle || "") ||
-      description !== (offer.description || "") ||
       displayMode !== (offer.displayMode || "SPECIFIC_PRODUCTS") ||
+      applyTo !== (offer.applyTo === "PRODUCTS" || offer.applyTo === "COLLECTIONS" ? offer.applyTo : ((offer.eligibleCollections || []).length > 0 ? "COLLECTIONS" : "PRODUCTS")) ||
       JSON.stringify(eligibleProducts) !== JSON.stringify(offer.eligibleProducts || []) ||
       JSON.stringify(eligibleCollections) !== JSON.stringify(offer.eligibleCollections || []) ||
       JSON.stringify(targetProducts) !== JSON.stringify(offer.targetProducts || []) ||
@@ -651,8 +713,8 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
       title.trim() !== createOfferDefaults.title ||
       widgetTitle.trim() !== "" ||
       widgetSubtitle.trim() !== "" ||
-      description.trim() !== "" ||
       displayMode !== "SPECIFIC_PRODUCTS" ||
+      applyTo !== "COLLECTIONS" ||
       eligibleProducts.length > 0 ||
       eligibleCollections.length > 0 ||
       targetProducts.length > 0 ||
@@ -696,8 +758,12 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
     setTitle(offer.title || "");
     setWidgetTitle(offer.widgetTitle || "");
     setWidgetSubtitle(offer.widgetSubtitle || "");
-    setDescription(offer.description || "");
     setDisplayMode(offer.displayMode || "SPECIFIC_PRODUCTS");
+    setApplyTo(
+      offer.applyTo === "PRODUCTS" || offer.applyTo === "COLLECTIONS"
+        ? offer.applyTo
+        : ((offer.eligibleCollections || []).length > 0 || !isEdit ? "COLLECTIONS" : "PRODUCTS")
+    );
     setEligibleProducts(offer.eligibleProducts || []);
     setEligibleCollections(offer.eligibleCollections || []);
     setTargetProducts(offer.targetProducts || []);
@@ -731,8 +797,12 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
         shopify.toast.show("Please enter an offer title", { isError: true });
         return;
       }
-      if (eligibleProducts.length === 0 && eligibleCollections.length === 0) {
-        shopify.toast.show("Please select at least one Product or Collection", { isError: true });
+      if (applyTo === "COLLECTIONS" && eligibleCollections.length === 0) {
+        shopify.toast.show("Please select at least one collection", { isError: true });
+        return;
+      }
+      if (applyTo === "PRODUCTS" && eligibleProducts.length === 0) {
+        shopify.toast.show("Please select at least one product", { isError: true });
         return;
       }
       if (displayMode === "SPECIFIC_PRODUCTS" && targetProducts.length === 0) {
@@ -775,15 +845,15 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
     formData.append("title", title.trim());
     formData.append("widgetTitle", widgetTitle.trim());
     formData.append("widgetSubtitle", widgetSubtitle.trim());
-    formData.append("description", description.trim());
     formData.append("displayMode", displayMode);
+    formData.append("applyTo", applyTo);
     formData.append("minItems", String(minItems));
     formData.append("maxItems", String(maxItems));
     if (maxQuantityPerProduct) {
       formData.append("maxQuantityPerProduct", String(maxQuantityPerProduct));
     }
-    formData.append("eligibleProducts", JSON.stringify(eligibleProducts));
-    formData.append("eligibleCollections", JSON.stringify(eligibleCollections));
+    formData.append("eligibleProducts", JSON.stringify(applyTo === "PRODUCTS" ? eligibleProducts : []));
+    formData.append("eligibleCollections", JSON.stringify(applyTo === "COLLECTIONS" ? eligibleCollections : []));
     formData.append("targetProducts", JSON.stringify(targetProducts));
     formData.append("tiers", JSON.stringify(tiers));
     formData.append("combinesWithOrder", String(combinesWithOrder));
@@ -1074,31 +1144,83 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
                   details="Subheading displayed below the widget title."
                 ></s-text-field>
               </s-grid-item>
-
-              <s-grid-item gridColumn="span 10">
-                <s-text-field
-                  label="Description (Optional)"
-                  name="description"
-                  placeholder="e.g. Additional instructions or terms for customers..."
-                  value={description}
-                  maxLength={200}
-                  onInput={(e) => setDescription(e.target.value.slice(0, 200))}
-                  multiline="3"
-                  details="Additional instructions or terms displayed in the bundle widget."
-                ></s-text-field>
-              </s-grid-item>
             </s-grid>
           </s-section>
 
           {/* Section 1: 1. Select Eligible Product(s) */}
-          <s-section heading="1. Choose eligible products">
+          <s-section heading="1. Choose eligible items">
             <s-stack gap="base">
               <s-paragraph tone="subdued">
-                Choose the products or collections that customers can pick from to build their box.
+                Choose whether customers build their box from selected collections or individually picked products.
               </s-paragraph>
 
-              <s-stack gap="base">
-                {/* Collections */}
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: "10px",
+                    padding: "12px",
+                    borderRadius: "8px",
+                    border: `1.5px solid ${applyTo === "COLLECTIONS" ? "#111827" : "#e5e7eb"}`,
+                    background: applyTo === "COLLECTIONS" ? "#f9fafb" : "#ffffff",
+                  }}
+                >
+                  <input
+                    id="apply-to-collections"
+                    type="radio"
+                    name="applyToRadio"
+                    checked={applyTo === "COLLECTIONS"}
+                    onChange={() => handleApplyToChange("COLLECTIONS")}
+                    style={{ marginTop: "3px", accentColor: "#111827", cursor: "pointer" }}
+                  />
+                  <div>
+                    <label
+                      htmlFor="apply-to-collections"
+                      style={{ display: "block", fontWeight: 600, fontSize: "14px", color: "#111827", cursor: "pointer" }}
+                    >
+                      Specific collections
+                    </label>
+                    <div style={{ fontSize: "12px", color: "#6b7280", marginTop: "2px" }}>
+                      Recommended for larger catalogs. Customers pick from products inside your selected collections.
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: "10px",
+                    padding: "12px",
+                    borderRadius: "8px",
+                    border: `1.5px solid ${applyTo === "PRODUCTS" ? "#111827" : "#e5e7eb"}`,
+                    background: applyTo === "PRODUCTS" ? "#f9fafb" : "#ffffff",
+                  }}
+                >
+                  <input
+                    id="apply-to-products"
+                    type="radio"
+                    name="applyToRadio"
+                    checked={applyTo === "PRODUCTS"}
+                    onChange={() => handleApplyToChange("PRODUCTS")}
+                    style={{ marginTop: "3px", accentColor: "#111827", cursor: "pointer" }}
+                  />
+                  <div>
+                    <label
+                      htmlFor="apply-to-products"
+                      style={{ display: "block", fontWeight: 600, fontSize: "14px", color: "#111827", cursor: "pointer" }}
+                    >
+                      Specific products
+                    </label>
+                    <div style={{ fontSize: "12px", color: "#6b7280", marginTop: "2px" }}>
+                      Handpick individual products for your bundle box.
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {applyTo === "COLLECTIONS" ? (
                 <s-stack gap="base">
                   <s-stack
                     background="subdued"
@@ -1116,7 +1238,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
                     </s-button>
                   </s-stack>
 
-                  {eligibleCollections.length > 0 && (
+                  {eligibleCollections.length > 0 ? (
                     <s-box>
                       {eligibleCollections.map((col, idx) => (
                         <div key={col.id}>
@@ -1148,10 +1270,13 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
                         </div>
                       ))}
                     </s-box>
+                  ) : (
+                    <s-paragraph tone="subdued">
+                      No collections selected yet. Click &quot;Browse Collections&quot; to pick collections.
+                    </s-paragraph>
                   )}
                 </s-stack>
-
-                {/* Products */}
+              ) : (
                 <s-stack gap="base">
                   <s-stack
                     background="subdued"
@@ -1169,7 +1294,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
                     </s-button>
                   </s-stack>
 
-                  {eligibleProducts.length > 0 && (
+                  {eligibleProducts.length > 0 ? (
                     <s-box>
                       {eligibleProducts.map((p, idx) => (
                         <div key={p.id}>
@@ -1209,15 +1334,13 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
                         </div>
                       ))}
                     </s-box>
+                  ) : (
+                    <s-paragraph tone="subdued">
+                      No products selected yet. Click &quot;Browse Products&quot; to pick items.
+                    </s-paragraph>
                   )}
                 </s-stack>
-
-                {eligibleProducts.length === 0 && eligibleCollections.length === 0 && (
-                  <s-paragraph tone="subdued">
-                    No products or collections selected yet. Click &quot;Browse Collections&quot; or &quot;Browse Products&quot; to pick items.
-                  </s-paragraph>
-                )}
-              </s-stack>
+              )}
             </s-stack>
           </s-section>
 
@@ -1627,20 +1750,21 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
 
           <s-stack gap="tight">
             <s-text weight="bold">Eligible pool</s-text>
-            {eligibleProducts.length > 0 || eligibleCollections.length > 0 ? (
+            {applyTo === "COLLECTIONS" ? (
+              eligibleCollections.length > 0 ? (
+                <s-paragraph tone="subdued">
+                  • {eligibleCollections.length} collection(s): {eligibleCollections.map((c) => c.title).join(", ")}
+                </s-paragraph>
+              ) : (
+                <s-paragraph tone="subdued">• No collections selected</s-paragraph>
+              )
+            ) : eligibleProducts.length > 0 ? (
               <>
-                {eligibleCollections.length > 0 && (
-                  <s-paragraph tone="subdued">
-                    • {eligibleCollections.length} collection(s): {eligibleCollections.map((c) => c.title).join(", ")}
+                {eligibleProducts.slice(0, 3).map((p) => (
+                  <s-paragraph key={p.id} tone="subdued">
+                    • {p.title}
                   </s-paragraph>
-                )}
-                {eligibleProducts.length > 0 && (
-                  eligibleProducts.slice(0, 3).map((p) => (
-                    <s-paragraph key={p.id} tone="subdued">
-                      • {p.title}
-                    </s-paragraph>
-                  ))
-                )}
+                ))}
                 {eligibleProducts.length > 3 && (
                   <s-paragraph tone="subdued">
                     • +{eligibleProducts.length - 3} more product(s)
@@ -1648,7 +1772,7 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
                 )}
               </>
             ) : (
-              <s-paragraph tone="subdued">• No products or collections selected</s-paragraph>
+              <s-paragraph tone="subdued">• No products selected</s-paragraph>
             )}
           </s-stack>
 
@@ -1712,8 +1836,8 @@ export default function MixMatchForm({ mode = "create", ...loaderData }) {
         maxItems={maxItems}
         allowDuplicates={true}
         tiers={tiers}
-        eligibleProducts={eligibleProducts}
-        eligibleCollections={eligibleCollections}
+        eligibleProducts={applyTo === "PRODUCTS" ? eligibleProducts : []}
+        eligibleCollections={applyTo === "COLLECTIONS" ? eligibleCollections : []}
         targetProducts={targetProducts}
         displayMode={displayMode}
         shopDomain={shop}

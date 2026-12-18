@@ -338,7 +338,10 @@ export const action = async ({ request, params }) => {
       if (buyProducts.length > 0) {
         await removeBogoMetafieldFromProducts(admin, buyProducts);
       }
-      await syncAllActiveBogoOffersToShopMetafield(admin);
+      const syncResult = await syncAllActiveBogoOffersToShopMetafield(admin);
+      if (syncResult && syncResult.success === false) {
+        return { error: syncResult.error || "Failed to sync BOGO deactivation to Shopify." };
+      }
       return { success: "deactivated" };
     } catch (err) {
       console.error("[BogoEdit:DeactivateAction] Error:", err);
@@ -357,7 +360,11 @@ export const action = async ({ request, params }) => {
         where: { id: offer.id },
         data: check.updateData,
       });
-      await syncAllActiveBogoOffersToShopMetafield(admin);
+      const syncResult = await syncAllActiveBogoOffersToShopMetafield(admin);
+      if (syncResult && syncResult.success === false) {
+        await prisma.offer.update({ where: { id: offer.id }, data: { status: offer.status, startsAt: offer.startsAt } }).catch(() => { });
+        return { error: syncResult.error || "Failed to sync BOGO activation to Shopify." };
+      }
       return { success: "activated" };
     } catch (err) {
       console.error("[BogoEdit:ActivateAction] Error:", err);
@@ -373,7 +380,10 @@ export const action = async ({ request, params }) => {
       if (buyProducts.length > 0) {
         await removeBogoMetafieldFromProducts(admin, buyProducts);
       }
-      await syncAllActiveBogoOffersToShopMetafield(admin);
+      const syncResult = await syncAllActiveBogoOffersToShopMetafield(admin);
+      if (syncResult && syncResult.success === false) {
+        return { error: syncResult.error || "Offer deleted, but failed to sync BOGO rules to Shopify. Please run Sync Discounts in Settings." };
+      }
       return redirect("/app/offers?deleted=true");
     } catch (err) {
       console.error("[BogoEdit:DeleteAction] Error:", err);
@@ -506,7 +516,10 @@ export const action = async ({ request, params }) => {
     }
 
     // Sync active offers
-    await syncAllActiveBogoOffersToShopMetafield(admin);
+    const syncResult = await syncAllActiveBogoOffersToShopMetafield(admin);
+    if (syncResult && syncResult.success === false) {
+      return { error: syncResult.error || "Failed to sync updated BOGO rules to Shopify. Please try again." };
+    }
 
     return { success: "saved" };
   } catch (err) {

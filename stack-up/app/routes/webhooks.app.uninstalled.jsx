@@ -2,6 +2,7 @@ import { authenticate } from "../shopify.server";
 import { deleteAppDataOnUninstall } from "../utils/shopCleanup.server";
 
 export const action = async ({ request }) => {
+  const triggeredAtHeader = request.headers.get("X-Shopify-Triggered-At");
   const { shop, topic } = await authenticate.webhook(request);
   console.log(`[Uninstall] Webhook received: topic=${topic}, shop=${shop}`);
 
@@ -10,7 +11,9 @@ export const action = async ({ request }) => {
   if (shop) {
     try {
       console.log(`[Uninstall] Starting data cleanup for ${shop}...`);
-      const result = await deleteAppDataOnUninstall(shop);
+      const result = await deleteAppDataOnUninstall(shop, {
+        webhookTriggeredAt: triggeredAtHeader,
+      });
       console.log(`[Uninstall] Cleanup completed for ${shop}:`, result);
     } catch (err) {
       console.error(`[Uninstall] Failed to clean up data for ${shop}:`, err);

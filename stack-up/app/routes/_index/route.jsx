@@ -1,4 +1,4 @@
-import { redirect, Form, useLoaderData } from "react-router";
+import { redirect, Form, useLoaderData, Link } from "react-router";
 import { login } from "../../shopify.server";
 import styles from "./styles.module.css";
 
@@ -18,9 +18,10 @@ export default function App() {
   return (
     <div className={styles.index}>
       <div className={styles.content}>
-        <h1 className={styles.heading}>A short heading about [your app]</h1>
+        <h1 className={styles.heading}>StackUp — Bundles &amp; Volume Discounts</h1>
         <p className={styles.text}>
-          A tagline about [your app] that describes your value proposition.
+          Create high-converting Mix &amp; Match boxes, tiered Cart Goals, BOGO,
+          Volume, Paired Bundles, and Product Discounts powered by Shopify Functions.
         </p>
         {showForm && (
           <Form className={styles.form} method="post" action="/auth/login">
@@ -36,18 +37,26 @@ export default function App() {
         )}
         <ul className={styles.list}>
           <li>
-            <strong>Product feature</strong>. Some detail about your feature and
-            its benefit to your customer.
+            <strong>Mix &amp; Match &amp; Bundles</strong>. Let shoppers build custom
+            boxes or add paired &amp; selected product add-ons right on the product page.
           </li>
           <li>
-            <strong>Product feature</strong>. Some detail about your feature and
-            its benefit to your customer.
+            <strong>Cart Goal &amp; Volume Tiers</strong>. Drive higher average order
+            value with live progress bars, free gifts, free shipping, and quantity tiers.
           </li>
           <li>
-            <strong>Product feature</strong>. Some detail about your feature and
-            its benefit to your customer.
+            <strong>Native Shopify Functions</strong>. Fast, theme-safe checkout
+            discounts with zero script-tag slowdown.
           </li>
         </ul>
+        <p style={{ margin: "1rem 0 0", fontSize: "0.9rem", color: "#64748b" }}>
+          <Link to="/privacy-policy" style={{ color: "#0f172a", marginRight: "1rem" }}>
+            Privacy Policy
+          </Link>
+          <a href="mailto:contact@webtwine.com" style={{ color: "#0f172a" }}>
+            Support: contact@webtwine.com
+          </a>
+        </p>
       </div>
     </div>
   );

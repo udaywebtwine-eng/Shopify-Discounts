@@ -21,6 +21,7 @@ import {
   checkMixMatchCollectionConflicts,
   checkAnchorProductCollectionOverlaps,
   checkCollectionAnchorProductOverlaps,
+  fetchAllCollectionProductIds,
 } from "../utils/productConflicts.server";
 import MixMatchForm from "./components/offers-form/MixMatchForm";
 
@@ -113,6 +114,7 @@ export const action = async ({ request }) => {
   const widgetSubtitle = (formData.get("widgetSubtitle") || "").trim();
   const description = (formData.get("description") || "").trim();
   const displayMode = (formData.get("displayMode") || "SPECIFIC_PRODUCTS").trim();
+  const rawApplyTo = (formData.get("applyTo") || "").trim().toUpperCase();
 
   const minItems = parseInt(formData.get("minItems") || "3", 10);
   const maxItems = parseInt(formData.get("maxItems") || "6", 10);
@@ -156,6 +158,17 @@ export const action = async ({ request }) => {
     eligibleCollections = [];
   }
 
+  const applyTo =
+    rawApplyTo === "PRODUCTS" || rawApplyTo === "COLLECTIONS"
+      ? rawApplyTo
+      : (eligibleCollections.length > 0 ? "COLLECTIONS" : "PRODUCTS");
+
+  if (applyTo === "COLLECTIONS") {
+    eligibleProducts = [];
+  } else {
+    eligibleCollections = [];
+  }
+
   let targetProducts = [];
   try {
     targetProducts = JSON.parse(targetProductsRaw);
@@ -163,8 +176,11 @@ export const action = async ({ request }) => {
     targetProducts = [];
   }
 
-  if (eligibleProducts.length === 0 && eligibleCollections.length === 0) {
-    return { error: "Please add at least one product or collection to the eligible product pool." };
+  if (applyTo === "COLLECTIONS" && eligibleCollections.length === 0) {
+    return { error: "Please select at least one collection." };
+  }
+  if (applyTo === "PRODUCTS" && eligibleProducts.length === 0) {
+    return { error: "Please select at least one product." };
   }
 
   if (displayMode === "SPECIFIC_PRODUCTS" && targetProducts.length === 0) {
@@ -334,38 +350,11 @@ export const action = async ({ request }) => {
     price: p.price || "",
   }));
 
-  // Resolve collection products to store in configuration for instant conflict detection
+  // Resolve collection products (paginated) to store in DB configuration for instant conflict detection
   let collectionProductIds = [];
   if (displayMode === "ALL_ELIGIBLE" && eligibleCollections.length > 0) {
-    for (const col of eligibleCollections) {
-      const colId = typeof col === "object" && col !== null ? col.id : String(col);
-      if (!colId) continue;
-      const fullGid = String(colId).startsWith("gid://") ? colId : `gid://shopify/Collection/${colId}`;
-      try {
-        const colRes = await admin.graphql(
-          `#graphql
-          query GetCollectionProductIdsOnCreate($id: ID!) {
-            collection(id: $id) {
-              products(first: 250) {
-                nodes {
-                  id
-                }
-              }
-            }
-          }`,
-          { variables: { id: fullGid } }
-        );
-        const colJson = await colRes.json();
-        const nodes = colJson.data?.collection?.products?.nodes || [];
-        nodes.forEach((n) => {
-          if (n?.id) {
-            collectionProductIds.push(String(n.id).split("/").pop());
-          }
-        });
-      } catch (colErr) {
-        console.warn("[MixMatchCreate:Action] Error fetching collection products on save:", colErr);
-      }
-    }
+    const colItems = await fetchAllCollectionProductIds(admin, eligibleCollections);
+    collectionProductIds = Array.from(new Set(colItems.map((item) => item.numericId).filter(Boolean)));
   }
 
   const offerConfiguration = {
@@ -374,6 +363,7 @@ export const action = async ({ request }) => {
     allowDuplicates,
     maxQuantityPerProduct,
     displayMode,
+    applyTo,
     eligibleProducts: sanitizedEligibleProducts,
     eligibleCollections,
     collectionProductIds: Array.from(new Set(collectionProductIds)),
@@ -410,7 +400,7 @@ export const action = async ({ request }) => {
     const syncRes = await syncAllActiveMixMatchOffersToShopMetafield(admin);
     if (!syncRes.success) {
       console.warn("[MixMatchCreate:Action] Shopify sync failed:", syncRes.error);
-      return { error: `Offer created in database, but Shopify metafield sync failed: ${syncRes.error}. Please re-save to sync.` };
+      return { error: syncRes.error || "Offer was saved, but couldn't sync to your store. Please try saving again." };
     }
 
     return redirect("/app/offers?created=true");

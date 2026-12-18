@@ -268,7 +268,10 @@ export const action = async ({ request, params }) => {
       if (prods.length > 0) {
         await removeVolumeMetafieldFromProducts(admin, prods.map((p) => p.id));
       }
-      await syncAllActiveVolumeOffersToShopMetafield(admin);
+      const syncResult = await syncAllActiveVolumeOffersToShopMetafield(admin);
+      if (syncResult && syncResult.success === false) {
+        return { error: syncResult.error || "Failed to sync Volume deactivation to Shopify." };
+      }
 
       return { success: "deactivated" };
     } catch (err) {
@@ -287,7 +290,11 @@ export const action = async ({ request, params }) => {
         where: offerWhere,
         data: check.updateData,
       });
-      await syncAllActiveVolumeOffersToShopMetafield(admin);
+      const syncResult = await syncAllActiveVolumeOffersToShopMetafield(admin);
+      if (syncResult && syncResult.success === false) {
+        await prisma.offer.updateMany({ where: offerWhere, data: { status: existingOffer.status, startsAt: existingOffer.startsAt } }).catch(() => { });
+        return { error: syncResult.error || "Failed to sync Volume activation to Shopify." };
+      }
 
       return { success: "activated" };
     } catch (err) {
@@ -304,7 +311,10 @@ export const action = async ({ request, params }) => {
       }
 
       await prisma.offer.deleteMany({ where: offerWhere });
-      await syncAllActiveVolumeOffersToShopMetafield(admin);
+      const syncResult = await syncAllActiveVolumeOffersToShopMetafield(admin);
+      if (syncResult && syncResult.success === false) {
+        return { error: syncResult.error || "Offer deleted, but failed to sync Volume rules to Shopify. Please run Sync Discounts in Settings." };
+      }
 
       return redirect("/app/offers?deleted=true");
     } catch (err) {
@@ -469,7 +479,10 @@ export const action = async ({ request, params }) => {
       }
     }
 
-    await syncAllActiveVolumeOffersToShopMetafield(admin);
+    const syncResult = await syncAllActiveVolumeOffersToShopMetafield(admin);
+    if (syncResult && syncResult.success === false) {
+      return { error: syncResult.error || "Failed to sync updated Volume rules to Shopify. Please try again." };
+    }
 
     return { success: "saved" };
   } catch (err) {

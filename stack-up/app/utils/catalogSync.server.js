@@ -286,7 +286,10 @@ async function syncAffectedTypes(admin, shop, affectedTypes) {
     const fn = runners[type];
     if (fn) {
       try {
-        await fn();
+        const result = await fn();
+        if (result && result.success === false) {
+          console.error(`[CatalogSync] Failed to re-sync ${type} metafields for ${shop}:`, result.error);
+        }
       } catch (err) {
         console.warn(`[CatalogSync] Failed to re-sync ${type} metafields for ${shop}:`, err?.message || err);
       }
@@ -493,4 +496,32 @@ export function enqueueProductDelete(shop, productId) {
   queue.updatedProducts.delete(prodNumId);
   scheduleFlush(shop);
 }
+
+let shutdownHookRegistered = false;
+function ensureShutdownFlushRegistered() {
+  if (shutdownHookRegistered || typeof process === "undefined" || typeof process.on !== "function") return;
+  shutdownHookRegistered = true;
+
+  const flushAllPendingOnShutdown = async () => {
+    const shops = Array.from(shopQueues.keys());
+    await Promise.allSettled(
+      shops.map((shop) => {
+        const q = shopQueues.get(shop);
+        if (q?.timer) {
+          clearTimeout(q.timer);
+          q.timer = null;
+        }
+        return flushShopQueue(shop);
+      })
+    );
+  };
+
+  process.once("SIGTERM", () => {
+    flushAllPendingOnShutdown().catch(() => {});
+  });
+  process.once("SIGINT", () => {
+    flushAllPendingOnShutdown().catch(() => {});
+  });
+}
+ensureShutdownFlushRegistered();
 

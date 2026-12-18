@@ -44,6 +44,19 @@ assign m = true
 break
 endif
 endfor
+if m == false and mm.cols != blank
+for col_handle in mm.cols
+for pc in product.collections
+if pc.handle == col_handle
+assign m = true
+break
+endif
+endfor
+if m == true
+break
+endif
+endfor
+endif
 if m == false
 assign is_active = false
 endif

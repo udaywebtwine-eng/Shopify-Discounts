@@ -1,6 +1,17 @@
 import prisma from "../db.server.js";
 import { computeOfferStatus } from "./timezone.js";
 
+async function parseGraphqlResponse(res, context) {
+  if (!res.ok) {
+    throw new Error(`${context}: Shopify API returned HTTP ${res.status}.`);
+  }
+  const json = await res.json();
+  if (Array.isArray(json.errors) && json.errors.length > 0) {
+    throw new Error(`${context}: ${json.errors.map((e) => e.message).join(", ")}`);
+  }
+  return json;
+}
+
 /**
  * ============================================================================
  * STACKUP SELECTED PRODUCTS / ADD-ONS - PRODUCT-LEVEL METAFELD ENGINE (SHARDED)
@@ -105,32 +116,28 @@ export async function removeSelectedMetafieldFromProducts(admin, productIds = []
       key: "selected_offers",
     }));
 
-    try {
-      const res = await admin.graphql(
-        `#graphql
-        mutation DeleteProductSelectedOffers($metafields: [MetafieldIdentifierInput!]!) {
-          metafieldsDelete(metafields: $metafields) {
-            deletedMetafields {
-              ownerId
-              namespace
-              key
-            }
-            userErrors {
-              field
-              message
-            }
+    const res = await admin.graphql(
+      `#graphql
+      mutation DeleteProductSelectedOffers($metafields: [MetafieldIdentifierInput!]!) {
+        metafieldsDelete(metafields: $metafields) {
+          deletedMetafields {
+            ownerId
+            namespace
+            key
           }
-        }`,
-        { variables: { metafields: deleteInputs } }
-      );
+          userErrors {
+            field
+            message
+          }
+        }
+      }`,
+      { variables: { metafields: deleteInputs } }
+    );
 
-      const json = await res.json();
-      const userErrors = json.data?.metafieldsDelete?.userErrors || [];
-      if (userErrors.length > 0) {
-        console.warn("[SelectedOffersMetafield] Warning deleting product selected offers:", userErrors);
-      }
-    } catch (err) {
-      console.warn("[SelectedOffersMetafield] Error deleting product selected offers:", err);
+    const json = await parseGraphqlResponse(res, "Failed to delete Selected Offers product metafields");
+    const userErrors = json.data?.metafieldsDelete?.userErrors || [];
+    if (userErrors.length > 0) {
+      throw new Error(`Failed to delete Selected Offers product metafields: ${userErrors.map((e) => e.message).join(", ")}`);
     }
   }
 }
@@ -156,14 +163,15 @@ export async function syncAllActiveSelectedOffersToShopMetafield(admin, shopDoma
         }
       }`
     );
-    const shopJson = await shopRes.json();
+    const shopJson = await parseGraphqlResponse(shopRes, "Failed to load shop info for Selected Offers sync");
     const shopId = shopJson.data?.shop?.id;
-    if (!shopId) return;
+    if (!shopId) {
+      throw new Error("Could not retrieve Shop ID for Selected Offers sync.");
+    }
 
     const canonicalShop = (shopDomain || shopJson.data?.shop?.myshopifyDomain || "").trim();
     if (!canonicalShop) {
-      console.warn("[SelectedSync] No shop domain available, aborting metafield sync.");
-      return;
+      throw new Error("Could not determine shop domain for Selected Offers sync.");
     }
     const cleanShop = canonicalShop.replace(".myshopify.com", "");
     const shopFilter = {
@@ -377,15 +385,15 @@ export async function syncAllActiveSelectedOffersToShopMetafield(admin, shopDoma
       const res = await admin.graphql(mutation, {
         variables: { metafields: chunk },
       });
-      const json = await res.json();
+      const json = await parseGraphqlResponse(res, "Failed to save Selected Offers product metafields");
       const userErrors = json.data?.metafieldsSet?.userErrors || [];
       if (userErrors.length > 0) {
-        console.warn("[SelectedOffersMetafield] UserErrors saving product selected offers:", userErrors);
+        throw new Error(`Failed to save Selected Offers product metafields: ${userErrors.map((e) => e.message).join(", ")}`);
       }
     }
 
     // 7. Ensure the old Shop Metafield stays completely empty `{}` (only 2 bytes)
-    await admin.graphql(
+    const emptyRes = await admin.graphql(
       `#graphql
       mutation EmptyShopSelectedMetafield($metafields: [MetafieldsSetInput!]!) {
         metafieldsSet(metafields: $metafields) {
@@ -412,8 +420,15 @@ export async function syncAllActiveSelectedOffersToShopMetafield(admin, shopDoma
         },
       }
     );
+    const emptyJson = await parseGraphqlResponse(emptyRes, "Failed to clear legacy Selected Offers shop metafield");
+    const emptyErrors = emptyJson.data?.metafieldsSet?.userErrors || [];
+    if (emptyErrors.length > 0) {
+      throw new Error(`Failed to clear legacy Selected Offers shop metafield: ${emptyErrors.map((e) => e.message).join(", ")}`);
+    }
 
+    return { success: true };
   } catch (err) {
     console.error("[SelectedOffersMetafield] Error syncing selected offers to product metafields:", err);
+    return { success: false, error: err.message };
   }
 }

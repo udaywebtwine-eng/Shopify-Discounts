@@ -36,6 +36,26 @@ const FALLBACK_USD_RATES = {
   KRW: 1390,
   SAR: 3.75,
   QAR: 3.64,
+  HKD: 7.78,
+  TWD: 32.5,
+  PLN: 4.05,
+  CZK: 23.8,
+  HUF: 385,
+  TRY: 35.0,
+  ILS: 3.65,
+  PKR: 278,
+  BDT: 120,
+  LKR: 295,
+  VND: 25400,
+  NGN: 1650,
+  KES: 129,
+  CLP: 980,
+  COP: 4350,
+  PEN: 3.75,
+  EGP: 50.5,
+  MAD: 10.0,
+  RON: 4.65,
+  UAH: 41.5,
 };
 
 let fxCache = { rates: null, fetchedAt: 0 };
@@ -112,7 +132,9 @@ export async function getUsdToCurrencyRate(currencyCode) {
     }
   }
 
-  return fxCache.rates?.[code] || FALLBACK_USD_RATES[code] || 1;
+  const rate = fxCache.rates?.[code] ?? FALLBACK_USD_RATES[code] ?? null;
+  const numericRate = Number(rate);
+  return Number.isFinite(numericRate) && numericRate > 0 ? numericRate : null;
 }
 
 export function formatCurrencyAmount(amount, currencyCode = "USD") {
@@ -132,7 +154,7 @@ export function formatCurrencyAmount(amount, currencyCode = "USD") {
 
 /**
  * Converts a shop-currency amount to USD for threshold comparison.
- * Cached for 12 hours with safe fallback rates so webhooks never fail.
+ * Throws if no valid FX rate is available so billing never falls back to 1:1.
  */
 export async function convertShopMoneyToUsd(amount, currencyCode) {
   const numericAmount = Number(amount) || 0;
@@ -143,7 +165,7 @@ export async function convertShopMoneyToUsd(amount, currencyCode) {
 
   const ratePerUsd = await getUsdToCurrencyRate(code);
   if (!ratePerUsd || ratePerUsd <= 0) {
-    return round2(numericAmount);
+    throw new Error(`FX rate unavailable for currency ${code}`);
   }
 
   return round2(numericAmount / ratePerUsd);
@@ -155,12 +177,15 @@ export async function convertShopMoneyToUsd(amount, currencyCode) {
  */
 export async function buildBillingDisplay(admin, billing) {
   const { currencyCode: shopCurrency } = await getShopCurrencyCode(admin);
-  const rate = await getUsdToCurrencyRate(shopCurrency);
+  const rawRate = await getUsdToCurrencyRate(shopCurrency);
+  const hasRate = Number.isFinite(rawRate) && rawRate > 0;
+  const displayCurrency = hasRate ? shopCurrency : "USD";
+  const rate = hasRate ? rawRate : 1;
   const revUsd = Number(billing?.cycleRevenueUsd || 0);
   const chargedUsd = Number(billing?.cycleChargedUsd || 0);
 
   let cycleRevenueShop = round2(revUsd * rate);
-  if (billing?.shop && revUsd > 0) {
+  if (hasRate && billing?.shop && revUsd > 0) {
     try {
       const paidOrders = await db.attributedBillingOrder.findMany({
         where: {
@@ -188,21 +213,21 @@ export async function buildBillingDisplay(admin, billing) {
   const tiers = BILLING_TIERS.map((t) => ({
     ...t,
     feeShop: round2(t.feeUsd * rate),
-    feeFormatted: t.feeUsd === 0 ? "Free" : formatCurrencyAmount(t.feeUsd * rate, shopCurrency),
-    minShopFormatted: formatCurrencyAmount(t.minUsd * rate, shopCurrency),
+    feeFormatted: t.feeUsd === 0 ? "Free" : formatCurrencyAmount(t.feeUsd * rate, displayCurrency),
+    minShopFormatted: formatCurrencyAmount(t.minUsd * rate, displayCurrency),
     maxShopFormatted: Number.isFinite(t.maxUsd)
-      ? formatCurrencyAmount(t.maxUsd * rate, shopCurrency)
+      ? formatCurrencyAmount(t.maxUsd * rate, displayCurrency)
       : null,
   }));
 
   return {
-    shopCurrency,
+    shopCurrency: displayCurrency,
     rate,
-    cycleRevenueFormatted: formatCurrencyAmount(cycleRevenueShop, shopCurrency),
-    freeLimitFormatted: formatCurrencyAmount(freeLimitShop, shopCurrency),
-    cycleChargedFormatted: formatCurrencyAmount(cycleChargedShop, shopCurrency),
-    maxCapFormatted: formatCurrencyAmount(maxCapShop, shopCurrency),
-    starterFeeFormatted: formatCurrencyAmount(9.99 * rate, shopCurrency),
+    cycleRevenueFormatted: formatCurrencyAmount(cycleRevenueShop, displayCurrency),
+    freeLimitFormatted: formatCurrencyAmount(freeLimitShop, displayCurrency),
+    cycleChargedFormatted: formatCurrencyAmount(cycleChargedShop, displayCurrency),
+    maxCapFormatted: formatCurrencyAmount(maxCapShop, displayCurrency),
+    starterFeeFormatted: formatCurrencyAmount(9.99 * rate, displayCurrency),
     growthFeeFormatted: formatCurrencyAmount(19.99 * rate, shopCurrency),
     proFeeFormatted: formatCurrencyAmount(29.99 * rate, shopCurrency),
     tiers,
@@ -539,10 +564,23 @@ export async function cancelUsageSubscription(admin, shop) {
       }`,
       { variables: { id: billing.subscriptionId } }
     );
+    if (!res.ok) {
+      console.error(`[Billing] appSubscriptionCancel HTTP ${res.status} for ${shop}`);
+      throw new Error("Could not cancel your plan in Shopify right now. Please try again in a moment.");
+    }
     const json = await res.json();
-    const errs = json?.data?.appSubscriptionCancel?.userErrors || [];
+    if (Array.isArray(json?.errors) && json.errors.length > 0) {
+      console.error(`[Billing] appSubscriptionCancel GraphQL errors for ${shop}:`, json.errors);
+      throw new Error("Could not cancel your plan in Shopify right now. Please try again in a moment.");
+    }
+    const cancelResult = json?.data?.appSubscriptionCancel;
+    const errs = cancelResult?.userErrors || [];
     if (errs.length > 0) {
       throw new Error(errs.map((e) => e.message).join("; "));
+    }
+    if (!cancelResult?.appSubscription?.id) {
+      console.error(`[Billing] appSubscriptionCancel missing appSubscription.id for ${shop}:`, json);
+      throw new Error("Could not cancel your plan in Shopify right now. Please try again in a moment.");
     }
   }
 
@@ -694,7 +732,13 @@ export async function ensureUsageChargesUpToDate(admin, shop) {
       }
     );
 
+    if (!res.ok) {
+      throw new Error(`Shopify GraphQL request failed with HTTP ${res.status}`);
+    }
     const json = await res.json();
+    if (Array.isArray(json?.errors) && json.errors.length > 0) {
+      throw new Error(json.errors.map((e) => e?.message || String(e)).join("; "));
+    }
     const result = json?.data?.appUsageRecordCreate;
     const errs = result?.userErrors || [];
     if (errs.length > 0) {
@@ -707,11 +751,23 @@ export async function ensureUsageChargesUpToDate(admin, shop) {
       return billing;
     }
 
+    const usageRecordId = result?.appUsageRecord?.id;
+    if (!usageRecordId) {
+      await db.billingUsageCharge.update({
+        where: { id: chargeRow.id },
+        data: {
+          status: "FAILED",
+          errorMessage: "Shopify did not return an appUsageRecord ID.",
+        },
+      });
+      return billing;
+    }
+
     await db.billingUsageCharge.update({
       where: { id: chargeRow.id },
       data: {
         status: "SUCCEEDED",
-        shopifyUsageRecordId: result?.appUsageRecord?.id || null,
+        shopifyUsageRecordId: usageRecordId,
         errorMessage: null,
       },
     });

@@ -1,5 +1,16 @@
 import db from "../db.server.js";
 
+async function parseGraphqlResponse(res, context) {
+  if (!res.ok) {
+    throw new Error(`${context}: Shopify API returned HTTP ${res.status}.`);
+  }
+  const json = await res.json();
+  if (Array.isArray(json.errors) && json.errors.length > 0) {
+    throw new Error(`${context}: ${json.errors.map((e) => e.message).join(", ")}`);
+  }
+  return json;
+}
+
 const STACKUP_SHOP_METAFIELD_KEYS = [
   "paired_offers",
   "selected_offers",
@@ -40,40 +51,66 @@ function getShopVariants(shop) {
  * references on `ShopBilling` while retaining the 30-day cycle ledger until
  * `shop/redact` (48h) so quick reinstalls cannot bypass revenue thresholds.
  */
-export async function deleteAppDataOnUninstall(shop) {
+export async function deleteAppDataOnUninstall(shop, options = {}) {
   const shopNames = getShopVariants(shop);
   if (shopNames.length === 0) {
     return { deleted: false };
   }
 
-  const where = { shop: { in: shopNames } };
-  const [orderUsages, analytics, offers, sessions, billingUpdate] = await db.$transaction([
-    db.orderUsage.deleteMany({ where }),
-    db.offerAnalyticsDaily.deleteMany({ where }),
-    db.offer.deleteMany({ where }),
-    db.session.deleteMany({ where }),
-    db.shopBilling.updateMany({
-      where,
-      data: {
-        installed: false,
-        subscriptionId: null,
-        usageLineItemId: null,
-        status: "UNINSTALLED",
-        lastUninstalledAt: new Date(),
-      },
-    }),
-  ]);
+  const rawTriggeredAt = options?.webhookTriggeredAt;
+  const parsedTriggeredAt = rawTriggeredAt ? new Date(rawTriggeredAt) : null;
+  const webhookTime =
+    parsedTriggeredAt && !Number.isNaN(parsedTriggeredAt.getTime()) ? parsedTriggeredAt : null;
 
-  return {
-    deleted: true,
-    counts: {
-      orderUsages: orderUsages.count,
-      analytics: analytics.count,
-      offers: offers.count,
-      sessions: sessions.count,
-      billingMarkedUninstalled: billingUpdate.count,
-    },
-  };
+  const where = { shop: { in: shopNames } };
+  return db.$transaction(async (tx) => {
+    const billing = await tx.shopBilling.findFirst({
+      where,
+      select: { installed: true, lastInstalledAt: true },
+    });
+
+    if (
+      billing &&
+      billing.installed &&
+      billing.lastInstalledAt &&
+      webhookTime &&
+      billing.lastInstalledAt > webhookTime
+    ) {
+      return {
+        deleted: false,
+        skipped: true,
+        reason: "Shop reinstalled after uninstall webhook was triggered",
+      };
+    }
+
+    const [orderUsages, analytics, offers, sessions, billingUpdate] = await Promise.all([
+      tx.orderUsage.deleteMany({ where }),
+      tx.offerAnalyticsDaily.deleteMany({ where }),
+      tx.offer.deleteMany({ where }),
+      tx.session.deleteMany({ where }),
+      tx.shopBilling.updateMany({
+        where,
+        data: {
+          installed: false,
+          subscriptionId: null,
+          usageLineItemId: null,
+          status: "UNINSTALLED",
+          lastUninstalledAt: webhookTime || new Date(),
+        },
+      }),
+    ]);
+
+    return {
+      deleted: true,
+      counts: {
+        orderUsages: orderUsages.count,
+        analytics: analytics.count,
+        offers: offers.count,
+        sessions: sessions.count,
+        billingMarkedUninstalled: billingUpdate.count,
+      },
+    };
+  });
 }
 
 /**
@@ -150,7 +187,7 @@ export async function clearStaleShopMetafieldsOnFreshInstall(admin, shop) {
       }
     }`
   );
-  const shopJson = await shopRes.json();
+  const shopJson = await parseGraphqlResponse(shopRes, "Failed to load shop ID for cleanup");
   const shopId = shopJson?.data?.shop?.id;
   if (!shopId) return;
 
@@ -175,26 +212,18 @@ export async function clearStaleShopMetafieldsOnFreshInstall(admin, shop) {
     }`,
     { variables: { metafields: shopMetafields } }
   );
-  const shopDelJson = await shopDelRes.json();
+  const shopDelJson = await parseGraphqlResponse(shopDelRes, "Failed to clear stale shop metafields");
   const shopErrors = shopDelJson?.data?.metafieldsDelete?.userErrors || [];
   if (shopErrors.length > 0) {
     console.warn("[StackUp] Shop metafieldsDelete userErrors:", JSON.stringify(shopErrors));
-  }
-
-  // Only scan products for leftover shards if the shop actually had stale stack_up.* shop metafields
-  const deletedShopKeys = (shopDelJson?.data?.metafieldsDelete?.deletedMetafields || []).filter(Boolean);
-  if (deletedShopKeys.length === 0) {
-    return;
   }
 
   // Also clear any leftover product-level stack_up.* shards from a prior install
   const toDelete = [];
   let hasNextPage = true;
   let cursor = null;
-  let page = 0;
 
-  while (hasNextPage && page < 10) {
-    page += 1;
+  while (hasNextPage) {
     const prodRes = await admin.graphql(
       `#graphql
       query ScanStaleProductShards($cursor: String) {
@@ -216,7 +245,7 @@ export async function clearStaleShopMetafieldsOnFreshInstall(admin, shop) {
       }`,
       { variables: { cursor } }
     );
-    const prodJson = await prodRes.json();
+    const prodJson = await parseGraphqlResponse(prodRes, "Failed to scan stale product metafields");
     const conn = prodJson?.data?.products;
     for (const node of conn?.nodes || []) {
       for (const key of STACKUP_PRODUCT_METAFIELD_KEYS) {
@@ -243,7 +272,7 @@ export async function clearStaleShopMetafieldsOnFreshInstall(admin, shop) {
       }`,
       { variables: { metafields: batch } }
     );
-    const delJson = await delRes.json();
+    const delJson = await parseGraphqlResponse(delRes, "Failed to delete stale product metafields");
     const delErrors = delJson?.data?.metafieldsDelete?.userErrors || [];
     if (delErrors.length > 0) {
       console.warn("[StackUp] Product shard delete userErrors:", JSON.stringify(delErrors));

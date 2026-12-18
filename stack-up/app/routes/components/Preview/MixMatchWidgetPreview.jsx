@@ -338,7 +338,7 @@ export default function MixMatchWidgetPreview({
               {(showTitle || showDivider) && (
                 <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: showSubheading ? "4px" : "0" }}>
                   {showTitle && (
-                    <h3 style={{ margin: 0, fontSize: `${headingSize}px`, fontWeight: headingWeight, color: headingColor, lineHeight: "1.3", minWidth: 0, overflowWrap: "anywhere", wordBreak: "break-word" }}>
+                    <h3 style={{ margin: 0, fontSize: `${asSection ? headingSize : Math.min(Number(headingSize) || 17, 14)}px`, fontWeight: headingWeight, color: headingColor, lineHeight: "1.3", minWidth: 0, overflowWrap: "anywhere", wordBreak: "break-word" }}>
                       {(() => {
                         const globalHeading = widgetSettings?.content?.heading || "{widgettitle}";
                         const offerHeading = widgetTitle?.trim() || title?.trim() || "Build Your Custom Box";
@@ -354,7 +354,7 @@ export default function MixMatchWidgetPreview({
                 </div>
               )}
               {showSubheading && (
-                <p style={{ margin: 0, fontSize: "13px", color: mutedText, lineHeight: "1.4", minWidth: 0, overflowWrap: "anywhere", wordBreak: "break-word" }}>
+                <p style={{ margin: 0, fontSize: asSection ? "13px" : "11.5px", color: mutedText, lineHeight: "1.4", minWidth: 0, overflowWrap: "anywhere", wordBreak: "break-word" }}>
                   {widgetSubtitle?.trim() || "Select your favorite items to fill your box and unlock bundle savings."}
                 </p>
               )}
@@ -364,9 +364,9 @@ export default function MixMatchWidgetPreview({
                 display: "inline-block",
                 background: badgeBg,
                 color: badgeTextColor,
-                fontSize: "12px",
+                fontSize: asSection ? "12px" : "11px",
                 fontWeight: "600",
-                padding: "4px 10px",
+                padding: asSection ? "4px 10px" : "3px 8px",
                 borderRadius: "12px",
                 whiteSpace: "nowrap",
                 flexShrink: 0,

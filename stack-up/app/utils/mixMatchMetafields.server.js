@@ -1,6 +1,7 @@
 import prisma from "../db.server.js";
 import { computeOfferStatus } from "./timezone.js";
 import { DEFAULT_MIX_MATCH_WIDGET_SETTINGS } from "./mixMatchConstants.js";
+import { updateMixMatchMasterFunctionConfig } from "./masterDiscount.server.js";
 
 export { DEFAULT_MIX_MATCH_WIDGET_SETTINGS };
 
@@ -259,6 +260,7 @@ export async function syncAllActiveMixMatchOffersToShopMetafield(admin, shopDoma
     const productMetafieldMap = new Map();
     const activeProductGids = new Set();
     const shopOffersMap = {};
+    const allActiveCollectionGids = new Set();
 
     // 3. For each active offer, prepare compact sharded product metafield
     for (const { offer, cfg } of activeOffers) {
@@ -269,14 +271,44 @@ export async function syncAllActiveMixMatchOffersToShopMetafield(admin, shopDoma
       const displayMode = cfg.displayMode || "SPECIFIC_PRODUCTS";
       const normalizedTiers = normalizeMixMatchTiers(cfg.tiers || []);
 
-      // Resolve collection products if any collections selected (with pagination)
+      const hasCols = Array.isArray(cfg.eligibleCollections) && cfg.eligibleCollections.length > 0;
+      const hasProds = Array.isArray(cfg.eligibleProducts) && cfg.eligibleProducts.length > 0;
+      const applyTo =
+        cfg.applyTo === "PRODUCTS" || cfg.applyTo === "COLLECTIONS"
+          ? cfg.applyTo
+          : (hasCols && !hasProds ? "COLLECTIONS" : hasCols ? "COLLECTIONS" : "PRODUCTS");
+
+      // Anchor/target products where widget should be displayed
+      const targetProductIds = (cfg.targetProducts || []).map((p) => toNumericId(typeof p === "object" ? p.id : p)).filter(Boolean);
+
       let collectionProductIds = [];
       let collectionHandles = [];
-      if (Array.isArray(cfg.eligibleCollections) && cfg.eligibleCollections.length > 0) {
+      const collectionNumericIds = [];
+      const explicitProductIds = [];
+      const explicitProductHandles = [];
+
+      if (applyTo === "COLLECTIONS" && hasCols) {
         for (const col of cfg.eligibleCollections) {
           const colId = typeof col === "object" ? col.id : String(col);
           if (!colId) continue;
-          const fullGid = colId.startsWith("gid://") ? colId : `gid://shopify/Collection/${colId}`;
+          const numColId = toNumericId(colId);
+          const fullGid = colId.startsWith("gid://") ? colId : `gid://shopify/Collection/${numColId}`;
+          if (numColId && !collectionNumericIds.includes(numColId)) {
+            collectionNumericIds.push(numColId);
+          }
+          allActiveCollectionGids.add(fullGid);
+
+          const cachedHandle = typeof col === "object" ? col.handle : null;
+          if (cachedHandle && !collectionHandles.includes(cachedHandle)) {
+            collectionHandles.push(cachedHandle);
+          }
+
+          // Only expand collection products when ALL_ELIGIBLE needs product-page metafields
+          // or when cached handle is missing (need handle for Liquid collections[handle]).
+          const needsProductList = displayMode === "ALL_ELIGIBLE";
+          if (!needsProductList && cachedHandle) {
+            continue;
+          }
 
           let hasNextPage = true;
           let endCursor = null;
@@ -289,6 +321,7 @@ export async function syncAllActiveMixMatchOffersToShopMetafield(admin, shopDoma
                   collection(id: $id) {
                     id
                     handle
+                    ${needsProductList ? `
                     products(first: 250, after: $cursor) {
                       pageInfo {
                         hasNextPage
@@ -296,90 +329,83 @@ export async function syncAllActiveMixMatchOffersToShopMetafield(admin, shopDoma
                       }
                       nodes {
                         id
-                        handle
                       }
-                    }
+                    }` : ""}
                   }
                 }`,
                 { variables: { id: fullGid, cursor: endCursor } }
               );
               const colJson = await colRes.json();
               const colNode = colJson.data?.collection;
-              const h = colNode?.handle || (typeof col === "object" ? col.handle : null);
+              const h = colNode?.handle || cachedHandle;
               if (h && !collectionHandles.includes(h)) collectionHandles.push(h);
 
-              const nodes = colNode?.products?.nodes || [];
-              nodes.forEach((n) => {
-                if (n?.id) {
-                  const numId = toNumericId(n.id);
-                  collectionProductIds.push(numId);
-                  allCandidateProductIds.add(numId);
-                }
-              });
-
-              hasNextPage = Boolean(colNode?.products?.pageInfo?.hasNextPage);
-              endCursor = colNode?.products?.pageInfo?.endCursor || null;
-            } catch (colErr) {
-              console.warn("[MixMatchSync] Error fetching collection products:", colErr);
-              if (typeof col === "object" && col.handle && !collectionHandles.includes(col.handle)) {
-                collectionHandles.push(col.handle);
+              if (needsProductList) {
+                const nodes = colNode?.products?.nodes || [];
+                nodes.forEach((n) => {
+                  if (n?.id) {
+                    const numId = toNumericId(n.id);
+                    collectionProductIds.push(numId);
+                    allCandidateProductIds.add(numId);
+                  }
+                });
+                hasNextPage = Boolean(colNode?.products?.pageInfo?.hasNextPage);
+                endCursor = colNode?.products?.pageInfo?.endCursor || null;
+              } else {
+                hasNextPage = false;
               }
+            } catch (colErr) {
+              console.warn("[MixMatchSync] Error fetching collection info:", colErr);
               hasNextPage = false;
             }
           }
         }
-      }
-
-      // Collect all eligible product numeric IDs and handles
-      const explicitProductIds = [];
-      const explicitProductHandles = [];
-      (cfg.eligibleProducts || []).forEach((p) => {
-        if (!p) return;
-        const numId = toNumericId(typeof p === "object" ? p.id : p);
-        if (numId) explicitProductIds.push(numId);
-        if (typeof p === "object" && p.handle) {
-          explicitProductHandles.push(p.handle);
-        }
-      });
-
-      // If any explicit products are missing handles, fetch them via GraphQL
-      const missingHandleIds = explicitProductIds.filter((id) => {
-        const found = (cfg.eligibleProducts || []).find((p) => toNumericId(typeof p === "object" ? p.id : p) === id);
-        return !found || typeof found !== "object" || !found.handle;
-      });
-      if (missingHandleIds.length > 0) {
-        try {
-          const gids = missingHandleIds.map((id) => `gid://shopify/Product/${id}`);
-          const hRes = await admin.graphql(
-            `#graphql
-            query GetMissingHandles($ids: [ID!]!) {
-              nodes(ids: $ids) {
-                ... on Product {
-                  id
-                  handle
-                }
-              }
-            }`,
-            { variables: { ids: gids } }
-          );
-          const hJson = await hRes.json();
-          const pNodes = hJson.data?.nodes || [];
-          for (const node of pNodes) {
-            if (node?.handle) {
-              explicitProductHandles.push(node.handle);
-            }
+      } else if (applyTo === "PRODUCTS" && hasProds) {
+        (cfg.eligibleProducts || []).forEach((p) => {
+          if (!p) return;
+          const numId = toNumericId(typeof p === "object" ? p.id : p);
+          if (numId && !explicitProductIds.includes(numId)) explicitProductIds.push(numId);
+          if (typeof p === "object" && p.handle && !explicitProductHandles.includes(p.handle)) {
+            explicitProductHandles.push(p.handle);
           }
-        } catch (hErr) {
-          console.warn("[MixMatchMetafields] Error fetching missing handles:", hErr);
+        });
+
+        // If any explicit products are missing handles, fetch them via GraphQL
+        const missingHandleIds = explicitProductIds.filter((id) => {
+          const found = (cfg.eligibleProducts || []).find((p) => toNumericId(typeof p === "object" ? p.id : p) === id);
+          return !found || typeof found !== "object" || !found.handle;
+        });
+        if (missingHandleIds.length > 0) {
+          try {
+            const gids = missingHandleIds.map((id) => `gid://shopify/Product/${id}`);
+            const hRes = await admin.graphql(
+              `#graphql
+              query GetMissingHandles($ids: [ID!]!) {
+                nodes(ids: $ids) {
+                  ... on Product {
+                    id
+                    handle
+                  }
+                }
+              }`,
+              { variables: { ids: gids } }
+            );
+            const hJson = await hRes.json();
+            const pNodes = hJson.data?.nodes || [];
+            for (const node of pNodes) {
+              if (node?.handle && !explicitProductHandles.includes(node.handle)) {
+                explicitProductHandles.push(node.handle);
+              }
+            }
+          } catch (hErr) {
+            console.warn("[MixMatchMetafields] Error fetching missing handles:", hErr);
+          }
         }
       }
 
-      const combinedPool = Array.from(new Set([...explicitProductIds, ...collectionProductIds]));
+      const combinedPool = applyTo === "PRODUCTS" ? explicitProductIds : [];
 
-      // Anchor/target products where widget should be displayed
-      const targetProductIds = (cfg.targetProducts || []).map((p) => toNumericId(typeof p === "object" ? p.id : p)).filter(Boolean);
-
-      // Compact payload (~250-350 bytes)
+      // Compact payload (~400-700 bytes in Collections mode; no collection product IDs stored)
       const bundleId = `mix_match_${offer.numericId || offer.id}`;
       const payload = {
         id: String(offer.numericId || offer.id),
@@ -392,20 +418,28 @@ export async function syncAllActiveMixMatchOffersToShopMetafield(admin, shopDoma
         dup: allowDuplicates,
         maxPerProd: maxQuantityPerProduct,
         mode: displayMode,
+        applyTo,
         tiers: normalizedTiers,
         pool: combinedPool,
+        colIds: collectionNumericIds,
         cols: Array.from(new Set(collectionHandles.filter(Boolean))),
         prods: Array.from(new Set(explicitProductHandles.filter(Boolean))),
         targets: targetProductIds,
       };
 
       const payloadJson = JSON.stringify(payload);
+      if (Buffer.byteLength(payloadJson, "utf8") > 10000) {
+        return {
+          success: false,
+          error: `Offer "${offer.title}" has too many individually selected products for Shopify to apply at checkout. Please choose "Specific collections" or select fewer products.`,
+        };
+      }
 
       // Determine all products that should receive this metafield:
       // - SPECIFIC_PRODUCTS mode: ONLY the anchor/target products!
-      // - ALL_ELIGIBLE mode: all eligible products in the pool!
+      // - ALL_ELIGIBLE mode: all eligible products (explicit products or expanded collection products)
       const productsToReceiveMetafield = displayMode === "ALL_ELIGIBLE"
-        ? combinedPool
+        ? (applyTo === "COLLECTIONS" ? collectionProductIds : explicitProductIds)
         : targetProductIds;
 
       for (const numId of productsToReceiveMetafield) {
@@ -426,8 +460,10 @@ export async function syncAllActiveMixMatchOffersToShopMetafield(admin, shopDoma
         dup: allowDuplicates,
         maxPerProd: maxQuantityPerProduct,
         mode: displayMode,
+        applyTo,
         tiers: normalizedTiers,
         pool: combinedPool,
+        colIds: collectionNumericIds,
       };
     }
 
@@ -478,8 +514,12 @@ export async function syncAllActiveMixMatchOffersToShopMetafield(admin, shopDoma
 
     // 6. Write compact shop-level dictionary of active offers
     const shopOffersJson = JSON.stringify(shopOffersMap);
-    if (shopOffersJson.length > 50000) {
-      console.warn(`[MixMatchMetafields] Warning: shop mix_match_offers size is ${shopOffersJson.length} bytes (approaching 64KB limit).`);
+    const shopOffersBytes = Buffer.byteLength(shopOffersJson, "utf8");
+    if (shopOffersBytes > 10000) {
+      return {
+        success: false,
+        error: `Your active Mix & Match offers together have too many individually selected products for Shopify to apply at checkout. Please switch large offers to "Specific collections" or reduce the number of selected products.`,
+      };
     }
 
     const setShopRes = await admin.graphql(
@@ -516,14 +556,28 @@ export async function syncAllActiveMixMatchOffersToShopMetafield(admin, shopDoma
       syncErrors.push(...shopUserErrors.map((u) => u.message));
     }
 
+    // 7. Sync active Collection IDs onto the Mix & Match Master Discount Node so `inCollections($collectionIds)` works natively
+    const masterCfgRes = await updateMixMatchMasterFunctionConfig(admin, Array.from(allActiveCollectionGids));
+    if (!masterCfgRes.success && masterCfgRes.error) {
+      console.warn("[MixMatchMetafields] Failed updating master discount collectionIds:", masterCfgRes.error);
+      return { success: false, error: masterCfgRes.error };
+    }
+
     if (syncErrors.length > 0) {
-      return { success: false, error: syncErrors.join("; ") };
+      console.warn("[MixMatchMetafields] Sync errors:", syncErrors);
+      return {
+        success: false,
+        error: "Could not finish syncing this offer to your store. Please try saving again, or go to Settings and click Sync discounts.",
+      };
     }
 
     return { success: true };
   } catch (err) {
     console.error("[MixMatchMetafields] Error syncing mix-match offers:", err);
-    return { success: false, error: err instanceof Error ? err.message : "Sync failed" };
+    return {
+      success: false,
+      error: "Could not sync this offer to your store right now. Please try saving again.",
+    };
   }
 }
 

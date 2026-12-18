@@ -167,7 +167,10 @@ export const action = async ({ request, params }) => {
         where: { id: existingOffer.id },
         data: { status: "EXPIRED" },
       });
-      await syncAllActiveCartGoalOffersToShopMetafield(admin);
+      const syncRes = await syncAllActiveCartGoalOffersToShopMetafield(admin, shop);
+      if (!syncRes.success) {
+        return { error: syncRes.error || "Offer was deactivated, but couldn't sync to your store. Please try again." };
+      }
       return { success: "deactivated" };
     } catch (err) {
       console.error("[CartGoalEdit:DeactivateAction] Error:", err);
@@ -186,7 +189,10 @@ export const action = async ({ request, params }) => {
         where: { id: existingOffer.id },
         data: check.updateData,
       });
-      await syncAllActiveCartGoalOffersToShopMetafield(admin);
+      const syncRes = await syncAllActiveCartGoalOffersToShopMetafield(admin, shop);
+      if (!syncRes.success) {
+        return { error: syncRes.error || "Offer was activated, but couldn't sync to your store. Please try again." };
+      }
       return { success: "activated" };
     } catch (err) {
       console.error("[CartGoalEdit:ActivateAction] Error:", err);
@@ -198,7 +204,10 @@ export const action = async ({ request, params }) => {
   if (intent === "delete") {
     try {
       await prisma.offer.delete({ where: { id: existingOffer.id } });
-      await syncAllActiveCartGoalOffersToShopMetafield(admin);
+      const syncRes = await syncAllActiveCartGoalOffersToShopMetafield(admin, shop);
+      if (!syncRes.success) {
+        return { error: syncRes.error || "Offer was deleted, but your store could not be updated. Please click Sync discounts in Settings." };
+      }
       return redirect("/app/offers?deleted=true");
     } catch (err) {
       console.error("[CartGoalEdit:DeleteAction] Error:", err);
@@ -209,7 +218,7 @@ export const action = async ({ request, params }) => {
   // Handle Update
   const title = (formData.get("title") || "").trim();
   const widgetTitle = (formData.get("widgetTitle") || "").trim();
-  const applyTo = formData.get("applyTo") || "ALL";
+  const applyTo = String(formData.get("applyTo") || "ALL").toUpperCase();
 
   const collectionsRaw = formData.get("collections") || "[]";
   const productsRaw = formData.get("products") || "[]";
@@ -218,6 +227,13 @@ export const action = async ({ request, params }) => {
   let products = [];
   try { collections = JSON.parse(collectionsRaw); } catch { /* Ignore malformed JSON and use defaults. */ }
   try { products = JSON.parse(productsRaw); } catch { /* Ignore malformed JSON and use defaults. */ }
+
+  if (applyTo !== "COLLECTIONS") {
+    collections = [];
+  }
+  if (applyTo !== "PRODUCTS") {
+    products = [];
+  }
 
   const tiersJsonRaw = formData.get("tiers") || "[]";
   let tiers = [];
@@ -229,6 +245,12 @@ export const action = async ({ request, params }) => {
 
   if (!title) {
     return { error: "Please enter an offer title." };
+  }
+  if (applyTo === "COLLECTIONS" && (!Array.isArray(collections) || collections.length === 0)) {
+    return { error: "Please select at least one collection." };
+  }
+  if (applyTo === "PRODUCTS" && (!Array.isArray(products) || products.length === 0)) {
+    return { error: "Please select at least one product." };
   }
 
   if (!Array.isArray(tiers) || tiers.length === 0) {
@@ -299,13 +321,16 @@ export const action = async ({ request, params }) => {
       },
     });
 
-    // Synchronize active Cart Goal offers to shop metafield
-    await syncAllActiveCartGoalOffersToShopMetafield(admin);
-
-    // Ensure Master Automatic Discount exists in Shopify Admin
+    // Ensure Master Automatic Discount exists in Shopify Admin before syncing collectionIds
     await ensureMasterDiscounts(admin).catch((e) => {
       console.warn("[CartGoalEdit:Action] ensureMasterDiscounts non-blocking error:", e.message);
     });
+
+    // Synchronize active Cart Goal offers to shop metafield & master discount config
+    const syncRes = await syncAllActiveCartGoalOffersToShopMetafield(admin, shop);
+    if (!syncRes.success) {
+      return { error: syncRes.error || "Changes were saved, but couldn't sync to your store. Please try saving again." };
+    }
 
     return { success: "saved" };
   } catch (err) {

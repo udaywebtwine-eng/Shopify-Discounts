@@ -17,6 +17,10 @@ description = "t:description"
   input_query = "src/cart_delivery_options_discounts_generate_run.graphql"
   export = "cart-delivery-options-discounts-generate-run"
 
+  [extensions.input.variables]
+  namespace = "$app:discount"
+  key = "function_configuration"
+
   [extensions.build]
   command = ""
   path = "dist/function.wasm"

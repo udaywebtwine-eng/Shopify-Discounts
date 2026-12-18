@@ -1,5 +1,6 @@
 import prisma from "../db.server.js";
 import { computeOfferStatus } from "./timezone.js";
+import { updateCartGoalMasterFunctionConfig } from "./masterDiscount.server.js";
 
 /**
  * ============================================================================
@@ -192,6 +193,7 @@ export async function syncAllActiveCartGoalOffersToShopMetafield(admin, shopDoma
 
     // 3. Filter active offers based on timezone & schedule
     const activeOffersPayload = [];
+    const allActiveCollectionGids = new Set();
 
     for (const offer of allOffers) {
       if (offer.status === "DEACTIVATED" || offer.status === "EXPIRED") continue;
@@ -203,121 +205,76 @@ export async function syncAllActiveCartGoalOffersToShopMetafield(admin, shopDoma
 
       const cfg = getCartGoalConfiguration(offer);
       const normalizedTiers = normalizeCartGoalTiers(cfg.tiers || [], shopCurrency);
+      const applyTo = String(cfg.applyTo || "ALL").toUpperCase();
 
-      let collectionProductIds = [];
-      if (cfg.applyTo === "COLLECTIONS" && Array.isArray(cfg.collections) && cfg.collections.length > 0) {
-        try {
-          for (const col of cfg.collections) {
-            const colId = typeof col === "object" ? (col.id || "") : String(col);
-            if (!colId) continue;
-            const fullColGid = colId.startsWith("gid://") ? colId : `gid://shopify/Collection/${colId}`;
-            let hasNextPage = true;
-            let cursor = null;
-            let pageCount = 0;
+      let compactCollections = [];
+      if (applyTo === "COLLECTIONS" && Array.isArray(cfg.collections) && cfg.collections.length > 0) {
+        compactCollections = cfg.collections
+          .map((col) => {
+            const rawId = typeof col === "object" ? (col.id || "") : String(col);
+            if (!rawId) return null;
+            const numId = String(rawId).split("/").pop();
+            const fullColGid = String(rawId).startsWith("gid://") ? rawId : `gid://shopify/Collection/${numId}`;
+            allActiveCollectionGids.add(fullColGid);
+            return {
+              id: fullColGid,
+              title: (typeof col === "object" ? col.title : "") || "Collection",
+              handle: (typeof col === "object" ? col.handle : "") || "",
+            };
+          })
+          .filter(Boolean);
+      }
 
-            while (hasNextPage && pageCount < 8) {
-              pageCount += 1;
-              const colRes = await admin.graphql(
+      let compactProducts = [];
+      if (applyTo === "PRODUCTS" && Array.isArray(cfg.products) && cfg.products.length > 0) {
+        const rawProducts = cfg.products
+          .map((p) => {
+            const pId = typeof p === "object" ? p.id : String(p);
+            if (!pId) return null;
+            const fullGid = String(pId).startsWith("gid://") ? pId : `gid://shopify/Product/${String(pId).split("/").pop()}`;
+            return {
+              id: fullGid,
+              handle: (typeof p === "object" ? p.handle : "") || "",
+            };
+          })
+          .filter(Boolean);
+
+        // Fetch any missing handles (in batches of 250) so storefront cart-goal.js can load live /products/{handle}.js
+        const missingHandleGids = rawProducts.filter((p) => !p.handle).map((p) => p.id);
+        const handleMap = new Map();
+        if (missingHandleGids.length > 0) {
+          try {
+            for (let i = 0; i < missingHandleGids.length; i += 250) {
+              const chunk = missingHandleGids.slice(i, i + 250);
+              const prodRes = await admin.graphql(
                 `#graphql
-                query GetCollectionProductIds($id: ID!, $cursor: String) {
-                  collection(id: $id) {
-                    id
-                    products(first: 250, after: $cursor) {
-                      pageInfo {
-                        hasNextPage
-                        endCursor
-                      }
-                      nodes {
-                        id
-                      }
+                query GetCartGoalProductHandles($ids: [ID!]!) {
+                  nodes(ids: $ids) {
+                    ... on Product {
+                      id
+                      handle
                     }
                   }
                 }`,
-                { variables: { id: fullColGid, cursor } }
+                { variables: { ids: chunk } }
               );
-              const colJson = await colRes.json();
-              const prodConn = colJson.data?.collection?.products;
-              const nodes = prodConn?.nodes || [];
-              for (const node of nodes) {
-                const numId = String(node.id).split("/").pop();
-                if (numId && !collectionProductIds.includes(numId)) {
-                  collectionProductIds.push(numId);
+              const prodJson = await prodRes.json();
+              (prodJson.data?.nodes || []).forEach((n) => {
+                if (n?.id && n?.handle) {
+                  handleMap.set(n.id, n.handle);
+                  handleMap.set(String(n.id).split("/").pop(), n.handle);
                 }
-              }
-              hasNextPage = Boolean(prodConn?.pageInfo?.hasNextPage);
-              cursor = prodConn?.pageInfo?.endCursor || null;
+              });
             }
+          } catch (prodErr) {
+            console.warn("[CartGoalMetafields] Could not fetch missing product handles:", prodErr);
           }
-        } catch (colErr) {
-          console.warn("[CartGoalMetafields] Could not fetch collection product IDs:", colErr);
         }
-      }
 
-      let enrichedProducts = Array.isArray(cfg.products) ? cfg.products : [];
-      if (cfg.applyTo === "PRODUCTS" && enrichedProducts.length > 0) {
-        try {
-          const productIds = enrichedProducts.map((p) => (typeof p === "object" ? p.id : String(p))).filter(Boolean);
-          const fullGids = productIds.map((id) => (id.startsWith("gid://") ? id : `gid://shopify/Product/${id}`));
-
-          if (fullGids.length > 0) {
-            const prodRes = await admin.graphql(
-              `#graphql
-              query GetCartGoalProductsInfo($ids: [ID!]!) {
-                nodes(ids: $ids) {
-                  ... on Product {
-                    id
-                    title
-                    handle
-                    featuredImage {
-                      url
-                    }
-                    variants(first: 50) {
-                      nodes {
-                        id
-                        title
-                        price
-                      }
-                    }
-                  }
-                }
-              }`,
-              { variables: { ids: fullGids } }
-            );
-            const prodJson = await prodRes.json();
-            const nodes = prodJson.data?.nodes || [];
-            const prodMap = {};
-            nodes.forEach((n) => {
-              if (n && n.id) {
-                prodMap[n.id] = n;
-                const num = n.id.split("/").pop();
-                if (num) prodMap[num] = n;
-              }
-            });
-
-            enrichedProducts = enrichedProducts.map((p) => {
-              const pId = typeof p === "object" ? p.id : String(p);
-              const num = pId.split("/").pop();
-              const details = prodMap[pId] || prodMap[num];
-              if (!details) return typeof p === "object" ? p : { id: pId };
-
-              const variants = (details.variants?.nodes || []).map((v) => ({
-                id: v.id,
-                title: v.title,
-                price: parseFloat(v.price) || 0,
-              }));
-
-              return {
-                id: details.id,
-                title: details.title || (typeof p === "object" ? p.title : "") || "Product",
-                handle: details.handle || (typeof p === "object" ? p.handle : "") || "",
-                image: details.featuredImage?.url || (typeof p === "object" ? p.image : "") || "",
-                variants: variants.length > 0 ? variants : (p.variants || []),
-              };
-            });
-          }
-        } catch (prodErr) {
-          console.warn("[CartGoalMetafields] Could not enrich product info:", prodErr);
-        }
+        compactProducts = rawProducts.map((p) => ({
+          id: p.id,
+          handle: p.handle || handleMap.get(p.id) || handleMap.get(String(p.id).split("/").pop()) || "",
+        }));
       }
 
       activeOffersPayload.push({
@@ -325,13 +282,22 @@ export async function syncAllActiveCartGoalOffersToShopMetafield(admin, shopDoma
         title: String(offer.title || "Cart Goal"),
         widgetTitle: String(cfg.widgetTitle || "").replace(/\{widgettitle\}/gi, offer.title || "Spend More, Save More"),
         status: "ACTIVE",
-        applyTo: String(cfg.applyTo || "ALL"),
-        collections: Array.isArray(cfg.collections) ? cfg.collections : [],
-        collectionProductIds,
-        products: enrichedProducts,
+        applyTo,
+        collections: compactCollections,
+        collectionProductIds: [],
+        products: compactProducts,
         excludedProductIds: Array.isArray(cfg.excludedProductIds) ? cfg.excludedProductIds : [],
         tiers: normalizedTiers,
       });
+    }
+
+    const offersJson = JSON.stringify(activeOffersPayload);
+    if (Buffer.byteLength(offersJson, "utf8") > 10000) {
+      return {
+        success: false,
+        activeOffersCount: 0,
+        error: "Too many individual products are selected for Shopify to apply this Cart Goal at checkout. Please switch to \"Specific collections\" or select fewer products.",
+      };
     }
 
     // 4. Save to Shop Metafields:
@@ -360,7 +326,7 @@ export async function syncAllActiveCartGoalOffersToShopMetafield(admin, shopDoma
         namespace: "stack_up",
         key: "cart_goal_offers",
         type: "json",
-        value: JSON.stringify(activeOffersPayload),
+        value: offersJson,
       },
     ];
 
@@ -379,17 +345,52 @@ export async function syncAllActiveCartGoalOffersToShopMetafield(admin, shopDoma
     };
 
     const setRes = await admin.graphql(metafieldsMutation, { variables });
+    if (!setRes.ok) {
+      console.error(`[CartGoalMetafields] HTTP ${setRes.status} saving shop metafield`);
+      return {
+        success: false,
+        activeOffersCount: 0,
+        error: "Could not sync this Cart Goal offer to your store right now. Please try saving again.",
+      };
+    }
     const setJson = await setRes.json();
+    if (Array.isArray(setJson?.errors) && setJson.errors.length > 0) {
+      console.error("[CartGoalMetafields] GraphQL errors saving shop metafield:", setJson.errors);
+      return {
+        success: false,
+        activeOffersCount: 0,
+        error: "Could not sync this Cart Goal offer to your store right now. Please try saving again.",
+      };
+    }
     const userErrors = setJson.data?.metafieldsSet?.userErrors || [];
 
     if (userErrors.length > 0) {
       console.error("[CartGoalMetafields] Error saving shop metafield:", userErrors);
-      throw new Error(userErrors.map((e) => e.message).join(", "));
+      return {
+        success: false,
+        activeOffersCount: 0,
+        error: "Could not sync this Cart Goal offer to your store. Please try saving again, or click Sync discounts in Settings.",
+      };
+    }
+
+    // 5. Sync active Collection IDs onto the Cart Goal Master Discount Node so `inCollections($collectionIds)` works natively
+    const masterCfgRes = await updateCartGoalMasterFunctionConfig(admin, Array.from(allActiveCollectionGids));
+    if (!masterCfgRes.success && masterCfgRes.error) {
+      console.warn("[CartGoalMetafields] Failed updating master discount collectionIds:", masterCfgRes.error);
+      return {
+        success: false,
+        activeOffersCount: 0,
+        error: masterCfgRes.error,
+      };
     }
 
     return { success: true, activeOffersCount: activeOffersPayload.length };
   } catch (err) {
     console.error("[CartGoalMetafields] Synchronization error:", err);
-    return { success: false, activeOffersCount: 0, error: err.message };
+    return {
+      success: false,
+      activeOffersCount: 0,
+      error: "Could not sync this Cart Goal offer to your store right now. Please try saving again.",
+    };
   }
 }

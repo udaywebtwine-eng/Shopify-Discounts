@@ -259,7 +259,13 @@ export const action = async ({ request }) => {
     });
 
     // Sync to Shop Metafield for instant storefront rendering & checkout evaluation
-    await syncAllActiveOffersToShopMetafield(admin);
+    const syncResult = await syncAllActiveOffersToShopMetafield(admin);
+    if (syncResult && syncResult.success === false) {
+      await prisma.offer.deleteMany({ where: { shop: session.shop, numericId } }).catch(() => { });
+      return {
+        error: syncResult.error || "Failed to sync Paired Products rules to Shopify. Please try again.",
+      };
+    }
 
     return redirect("/app/offers?created=true");
   } catch (err) {

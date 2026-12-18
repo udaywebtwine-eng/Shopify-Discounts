@@ -1838,13 +1838,12 @@ html:has([data-stackup-embed-active]) .stackup-addons-widget,
   }
 
   .stackup-cart-goal-product-item {
-    flex-wrap: wrap;
     gap: 8px 10px;
   }
 
-  .stackup-cart-goal-product-actions {
-    width: 100%;
-    justify-content: flex-end;
+  .stackup-cart-goal-product-subrow {
+    flex-wrap: wrap;
+    gap: 4px 6px;
   }
 }
 

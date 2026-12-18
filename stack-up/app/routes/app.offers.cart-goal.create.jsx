@@ -103,32 +103,12 @@ export const action = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
   const shop = session?.shop || "";
   const cleanShop = shop.replace(".myshopify.com", "");
-
-  // Server-side validation: Prevent creating another Cart Goal if one already exists
-  const existingActiveOffer = await prisma.offer.findFirst({
-    where: {
-      type: "CART_GOAL",
-      status: { not: "DEACTIVATED" },
-      OR: [
-        { shop },
-        { shop: cleanShop },
-        { shop: `${cleanShop}.myshopify.com` },
-      ],
-    },
-    select: { id: true, title: true },
-  });
-  if (existingActiveOffer) {
-    return {
-      error: `A Cart Goal campaign ("${existingActiveOffer.title}") already exists for this store. Only 1 Cart Goal campaign is allowed. Please edit or delete the existing campaign.`
-    };
-  }
-
   const formData = await request.formData();
 
   const title = (formData.get("title") || "").trim();
   const widgetTitle = (formData.get("widgetTitle") || "").trim();
   const status = formData.get("status") || "ACTIVE";
-  const applyTo = formData.get("applyTo") || "ALL";
+  const applyTo = String(formData.get("applyTo") || "ALL").toUpperCase();
 
   const collectionsRaw = formData.get("collections") || "[]";
   const productsRaw = formData.get("products") || "[]";
@@ -137,6 +117,13 @@ export const action = async ({ request }) => {
   let products = [];
   try { collections = JSON.parse(collectionsRaw); } catch { /* Ignore malformed JSON and use defaults. */ }
   try { products = JSON.parse(productsRaw); } catch { /* Ignore malformed JSON and use defaults. */ }
+
+  if (applyTo !== "COLLECTIONS") {
+    collections = [];
+  }
+  if (applyTo !== "PRODUCTS") {
+    products = [];
+  }
 
   const tiersJsonRaw = formData.get("tiers") || "[]";
   let tiers = [];
@@ -148,6 +135,12 @@ export const action = async ({ request }) => {
 
   if (!title) {
     return { error: "Please enter an offer title." };
+  }
+  if (applyTo === "COLLECTIONS" && (!Array.isArray(collections) || collections.length === 0)) {
+    return { error: "Please select at least one collection." };
+  }
+  if (applyTo === "PRODUCTS" && (!Array.isArray(products) || products.length === 0)) {
+    return { error: "Please select at least one product." };
   }
 
   if (!Array.isArray(tiers) || tiers.length === 0) {
@@ -210,30 +203,60 @@ export const action = async ({ request }) => {
     const numericId = Date.now().toString();
     const discountNodeId = `gid://shopify/DiscountAutomaticNode/${numericId}`;
 
-    await prisma.offer.create({
-      data: {
-        shop,
-        discountId: discountNodeId,
-        numericId,
-        title,
-        type: "CART_GOAL",
-        status,
-        combinesWithOrder: true,
-        combinesWithProduct: true,
-        combinesWithShipping: true,
-        startsAt: effectiveStartsAt,
-        endsAt: effectiveEndsAt,
-        configuration: JSON.stringify(configuration),
-      },
+    const duplicateConflict = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`cart_goal:${cleanShop}`}))`;
+
+      const existingActiveOffer = await tx.offer.findFirst({
+        where: {
+          type: "CART_GOAL",
+          status: { not: "DEACTIVATED" },
+          OR: [
+            { shop },
+            { shop: cleanShop },
+            { shop: `${cleanShop}.myshopify.com` },
+          ],
+        },
+        select: { id: true, title: true },
+      });
+      if (existingActiveOffer) {
+        return existingActiveOffer;
+      }
+
+      await tx.offer.create({
+        data: {
+          shop,
+          discountId: discountNodeId,
+          numericId,
+          title,
+          type: "CART_GOAL",
+          status,
+          combinesWithOrder: true,
+          combinesWithProduct: true,
+          combinesWithShipping: true,
+          startsAt: effectiveStartsAt,
+          endsAt: effectiveEndsAt,
+          configuration: JSON.stringify(configuration),
+        },
+      });
+      return null;
     });
 
-    // Synchronize active Cart Goal offers to shop metafield
-    await syncAllActiveCartGoalOffersToShopMetafield(admin);
+    if (duplicateConflict) {
+      return {
+        error: `A Cart Goal campaign ("${duplicateConflict.title}") already exists for this store. Only 1 Cart Goal campaign is allowed. Please edit or delete the existing campaign.`,
+      };
+    }
 
-    // Ensure Master Automatic Discount exists in Shopify Admin
+    // Ensure Master Automatic Discount exists in Shopify Admin before syncing collectionIds
     await ensureMasterDiscounts(admin).catch((e) => {
       console.warn("[CartGoalCreate:Action] ensureMasterDiscounts non-blocking error:", e.message);
     });
+
+    // Synchronize active Cart Goal offers to shop metafield & master discount config
+    const syncRes = await syncAllActiveCartGoalOffersToShopMetafield(admin, shop);
+    if (!syncRes.success) {
+      return { error: syncRes.error || "Offer was saved, but couldn't sync to your store. Please try saving again." };
+    }
 
     return redirect("/app/offers");
   } catch (err) {

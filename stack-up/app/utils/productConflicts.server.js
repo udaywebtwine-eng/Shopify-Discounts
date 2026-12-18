@@ -26,6 +26,84 @@ export function normalizeCollectionId(id) {
 }
 
 /**
+ * Fetches ALL product IDs (with titles) across one or more Shopify collections using cursor pagination.
+ * Prevents silent truncation at 100 or 250 products on large catalogs.
+ */
+export async function fetchAllCollectionProductIds(admin, collections = []) {
+  if (!admin || !Array.isArray(collections) || collections.length === 0) {
+    return [];
+  }
+
+  const results = [];
+  const seenKey = new Set();
+
+  for (const col of collections) {
+    const rawId = typeof col === "object" && col !== null ? col.id : String(col);
+    if (!rawId) continue;
+    const fallbackTitle = typeof col === "object" && col !== null ? (col.title || "Collection") : "Collection";
+    const fullGid = String(rawId).startsWith("gid://")
+      ? rawId
+      : `gid://shopify/Collection/${normalizeCollectionId(rawId)}`;
+
+    let hasNextPage = true;
+    let cursor = null;
+
+    while (hasNextPage) {
+      try {
+        const res = await admin.graphql(
+          `#graphql
+          query FetchPaginatedCollectionProducts($id: ID!, $cursor: String) {
+            collection(id: $id) {
+              id
+              title
+              products(first: 250, after: $cursor) {
+                pageInfo {
+                  hasNextPage
+                  endCursor
+                }
+                nodes {
+                  id
+                  title
+                }
+              }
+            }
+          }`,
+          { variables: { id: fullGid, cursor } }
+        );
+        const json = await res.json();
+        const colNode = json.data?.collection;
+        const collectionTitle = colNode?.title || fallbackTitle;
+        const prodConn = colNode?.products;
+        const nodes = prodConn?.nodes || [];
+
+        for (const p of nodes) {
+          if (!p?.id) continue;
+          const numId = normalizeProductId(p.id);
+          const key = `${fullGid}:${numId}`;
+          if (numId && !seenKey.has(key)) {
+            seenKey.add(key);
+            results.push({
+              numericId: numId,
+              title: p.title || "Product",
+              collectionTitle,
+            });
+          }
+        }
+
+        hasNextPage = prodConn?.pageInfo?.hasNextPage === true;
+        cursor = prodConn?.pageInfo?.endCursor || null;
+        if (!cursor) break;
+      } catch (err) {
+        console.warn("[ProductConflicts] Error fetching paginated collection products:", err);
+        break;
+      }
+    }
+  }
+
+  return results;
+}
+
+/**
  * Returns a map of all products that are currently used as Main/Target products
  * in ACTIVE or SCHEDULED offers for the given shop.
  *
@@ -330,41 +408,12 @@ export async function getActiveMainProductsMap({
               cfg.eligibleCollections.length > 0 &&
               admin
             ) {
-              const resolvedColProductIds = [];
-              for (const col of cfg.eligibleCollections) {
-                const colId = typeof col === "object" && col !== null ? col.id : String(col);
-                if (!colId) continue;
-                const fullGid = String(colId).startsWith("gid://") ? colId : `gid://shopify/Collection/${colId}`;
-                try {
-                  const colRes = await admin.graphql(
-                    `#graphql
-                    query GetCollectionProductIdsForConflict($id: ID!) {
-                      collection(id: $id) {
-                        products(first: 250) {
-                          nodes {
-                            id
-                          }
-                        }
-                      }
-                    }`,
-                    { variables: { id: fullGid } }
-                  );
-                  const colJson = await colRes.json();
-                  const nodes = colJson.data?.collection?.products?.nodes || [];
-                  nodes.forEach((n) => {
-                    if (n?.id) {
-                      const num = String(n.id).split("/").pop();
-                      resolvedColProductIds.push(num);
-                      targets.push(num);
-                    }
-                  });
-                } catch (colErr) {
-                  console.warn("[ProductConflicts] Error resolving collection products:", colErr);
-                }
-              }
+              const colItems = await fetchAllCollectionProductIds(admin, cfg.eligibleCollections);
+              const resolvedColProductIds = Array.from(new Set(colItems.map((item) => item.numericId).filter(Boolean)));
+              targets.push(...resolvedColProductIds);
 
               if (resolvedColProductIds.length > 0) {
-                cfg.collectionProductIds = Array.from(new Set(resolvedColProductIds));
+                cfg.collectionProductIds = resolvedColProductIds;
                 prisma.offer.update({
                   where: { id: offer.id },
                   data: { configuration: JSON.stringify(cfg) },
@@ -687,47 +736,21 @@ export async function checkCollectionAnchorProductOverlaps({
   }
 
   const conflicts = [];
+  const seenCollections = new Set();
 
-  for (const col of eligibleCollections) {
-    const rawId = typeof col === "object" && col !== null ? col.id : col;
-    const title = typeof col === "object" && col !== null ? (col.title || "Collection") : "Collection";
-    const gid = rawId && String(rawId).startsWith("gid://") ? rawId : `gid://shopify/Collection/${rawId}`;
-
-    try {
-      const res = await admin.graphql(
-        `#graphql
-        query CheckCollectionAnchorProducts($id: ID!) {
-          collection(id: $id) {
-            id
-            title
-            products(first: 100) {
-              nodes {
-                id
-                title
-              }
-            }
-          }
-        }`,
-        { variables: { id: gid } }
-      );
-      const json = await res.json();
-      const pNodes = json.data?.collection?.products?.nodes || [];
-      for (const p of pNodes) {
-        const normPId = normalizeProductId(p.id);
-        if (normPId && activeAnchorProductsMap.has(normPId)) {
-          const match = activeAnchorProductsMap.get(normPId);
-          conflicts.push({
-            productTitle: p.title,
-            collectionTitle: json.data?.collection?.title || title,
-            offerTitle: match.offerTitle,
-            offerNumericId: match.numericId,
-            editUrl: `/app/offers/mix-match/edit/${match.numericId}`,
-          });
-          break; // 1 conflict per collection is enough
-        }
-      }
-    } catch (err) {
-      console.warn("[ProductConflicts] Error checking collection products:", err);
+  const items = await fetchAllCollectionProductIds(admin, eligibleCollections);
+  for (const item of items) {
+    if (seenCollections.has(item.collectionTitle)) continue;
+    if (activeAnchorProductsMap.has(item.numericId)) {
+      const match = activeAnchorProductsMap.get(item.numericId);
+      seenCollections.add(item.collectionTitle);
+      conflicts.push({
+        productTitle: item.title,
+        collectionTitle: item.collectionTitle,
+        offerTitle: match.offerTitle,
+        offerNumericId: match.numericId,
+        editUrl: `/app/offers/mix-match/edit/${match.numericId}`,
+      });
     }
   }
 
@@ -1115,20 +1138,29 @@ export async function validateAndPrepareOfferActivation({ shop, admin = null, of
           conflictUrl: first.editUrl || null,
         };
       }
-      const overlapCheck = await checkCollectionAnchorProductOverlaps({
-        collections: eligCols,
-        shop,
-        admin,
-        excludeNumericId,
-      });
-      if (overlapCheck.hasConflict) {
-        const first = overlapCheck.overlaps[0];
-        return {
-          ok: false,
-          error: `Cannot activate: Collection "${first.collectionTitle}" contains "${first.productTitle}", which is already active in "${first.offerTitle}".`,
-          conflictItems: overlapCheck.overlaps.map((o) => `"${o.productTitle}" in "${o.collectionTitle}" (offer: "${o.offerTitle}")`),
-          conflictUrl: first.editUrl || null,
-        };
+      if (eligCols.length > 0) {
+        const activeMainMap = await getActiveMainProductsMap({
+          shop,
+          admin,
+          offerType: "MIX_MATCH",
+          excludeNumericId,
+        });
+        if (activeMainMap.size > 0) {
+          const overlapCheck = await checkCollectionAnchorProductOverlaps({
+            admin,
+            eligibleCollections: eligCols,
+            activeAnchorProductsMap: activeMainMap,
+          });
+          if (overlapCheck.hasConflict) {
+            const first = overlapCheck.conflicts[0];
+            return {
+              ok: false,
+              error: `Cannot activate: Collection "${first.collectionTitle}" contains "${first.productTitle}", which is already active in "${first.offerTitle}".`,
+              conflictItems: overlapCheck.conflicts.map((o) => `"${o.productTitle}" in "${o.collectionTitle}" (offer: "${o.offerTitle}")`),
+              conflictUrl: first.editUrl || null,
+            };
+          }
+        }
       }
     } else {
       const tProds = offer.targetProducts
@@ -1150,18 +1182,24 @@ export async function validateAndPrepareOfferActivation({ shop, admin = null, of
           conflictUrl: first.editUrl || null,
         };
       }
-      const colOverlap = await checkAnchorProductCollectionOverlaps({
-        products: Array.isArray(tProds) ? tProds : [],
+      const activeColsMap = await getActiveMixMatchCollectionsMap({
         shop,
-        admin,
         excludeNumericId,
       });
-      if (colOverlap.hasConflict) {
-        const first = colOverlap.overlaps[0];
-        return {
-          ok: false,
-          error: `Cannot activate: "${first.productTitle}" belongs to collection "${first.collectionTitle}", which is already active in "${first.offerTitle}".`,
-        };
+      if (activeColsMap.size > 0) {
+        const colOverlap = await checkAnchorProductCollectionOverlaps({
+          admin,
+          targetProducts: Array.isArray(tProds) ? tProds : [],
+          activeCollectionsMap: activeColsMap,
+        });
+        if (colOverlap.hasConflict) {
+          const first = colOverlap.conflicts[0];
+          return {
+            ok: false,
+            error: `Cannot activate: "${first.productTitle}" belongs to collection "${first.collectionTitle}", which is already active in "${first.offerTitle}".`,
+            conflictUrl: first.editUrl || null,
+          };
+        }
       }
     }
   } else if (offerType === "CART_GOAL") {

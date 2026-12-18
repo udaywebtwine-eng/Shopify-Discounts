@@ -32,6 +32,7 @@ describe("Mix & Match / Build a Box Discount Function Tests", () => {
           id: l.variantId || `gid://shopify/ProductVariant/${l.productId || 100 + idx}`,
           product: {
             id: `gid://shopify/Product/${l.productId || 100 + idx}`,
+            inCollections: l.inCollections || [],
             mixMatchOffer: l.mixMatchOffer ? { value: JSON.stringify(l.mixMatchOffer) } : null,
           },
         },
@@ -350,6 +351,55 @@ describe("Mix & Match / Build a Box Discount Function Tests", () => {
       expect(candidates.length).toBe(1);
       expect(candidates[0].value.percentage.value).toBe(50);
       expect(candidates[0].targets.length).toBe(6);
+    });
+
+    it("applies discount via colIds and product.inCollections when pool is empty (Collections mode)", () => {
+      const collectionOffer = {
+        id: "2002",
+        bid: "mix_match_2002",
+        t: "Summer Box",
+        min: 2,
+        max: 4,
+        dup: true,
+        applyTo: "COLLECTIONS",
+        pool: [],
+        colIds: ["999111"],
+        tiers: [
+          { items: 2, discountType: "PERCENTAGE", discountValue: 25 },
+        ],
+      };
+
+      const input = buildInput({
+        shopOffers: { "2002": collectionOffer },
+        lines: [
+          {
+            productId: "701",
+            quantity: 1,
+            bundleAttr: "mix_match_2002_111",
+            inCollections: [{ collectionId: "gid://shopify/Collection/999111", isMember: true }],
+          },
+          {
+            productId: "702",
+            quantity: 1,
+            bundleAttr: "mix_match_2002_111",
+            inCollections: [{ collectionId: "gid://shopify/Collection/999111", isMember: true }],
+          },
+          {
+            productId: "703",
+            quantity: 1,
+            bundleAttr: "mix_match_2002_111",
+            inCollections: [{ collectionId: "gid://shopify/Collection/999111", isMember: false }],
+          },
+        ],
+      });
+
+      const result = cartLinesDiscountsGenerateRun(input);
+      expect(result.operations.length).toBe(1);
+      const candidates = result.operations[0].productDiscountsAdd.candidates;
+      expect(candidates.length).toBe(1);
+      expect(candidates[0].value.percentage.value).toBe(25);
+      // Only 701 and 702 qualify; 703 has isMember: false
+      expect(candidates[0].targets.length).toBe(2);
     });
   });
 });

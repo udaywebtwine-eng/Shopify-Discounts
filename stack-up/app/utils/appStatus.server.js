@@ -159,7 +159,7 @@ export async function syncAppStatusMetafield(admin) {
 
     // Only update if the value has changed to avoid unnecessary API mutations
     if (shopId && currentMetafieldValue !== desiredValue) {
-      await admin.graphql(
+      const setRes = await admin.graphql(
         `#graphql
         mutation SyncAppStatus($metafields: [MetafieldsSetInput!]!) {
           metafieldsSet(metafields: $metafields) {
@@ -187,6 +187,17 @@ export async function syncAppStatusMetafield(admin) {
           },
         }
       );
+      if (!setRes.ok) {
+        console.warn(`[StackUp] SyncAppStatus HTTP ${setRes.status}`);
+      } else {
+        const setJson = await setRes.json();
+        const setErrs = setJson?.data?.metafieldsSet?.userErrors || [];
+        if (Array.isArray(setJson?.errors) && setJson.errors.length > 0) {
+          console.warn("[StackUp] SyncAppStatus GraphQL errors:", setJson.errors);
+        } else if (setErrs.length > 0) {
+          console.warn("[StackUp] SyncAppStatus userErrors:", setErrs);
+        }
+      }
     }
   } catch (err) {
     console.warn("[StackUp] Could not sync app status metafield:", err);
@@ -213,10 +224,14 @@ export async function forceAppStatusMetafield(admin, enabled) {
     const shopId = shopJson?.data?.shop?.id;
     if (!shopId) return false;
 
-    await admin.graphql(
+    const res = await admin.graphql(
       `#graphql
       mutation ForceStackUpAppStatus($metafields: [MetafieldsSetInput!]!) {
         metafieldsSet(metafields: $metafields) {
+          metafields {
+            id
+            value
+          }
           userErrors {
             field
             message
@@ -237,6 +252,20 @@ export async function forceAppStatusMetafield(admin, enabled) {
         },
       }
     );
+    if (!res.ok) {
+      console.warn(`[StackUp] ForceStackUpAppStatus HTTP ${res.status}`);
+      return false;
+    }
+    const json = await res.json();
+    if (Array.isArray(json?.errors) && json.errors.length > 0) {
+      console.warn("[StackUp] ForceStackUpAppStatus GraphQL errors:", json.errors);
+      return false;
+    }
+    const userErrors = json?.data?.metafieldsSet?.userErrors || [];
+    if (userErrors.length > 0) {
+      console.warn("[StackUp] ForceStackUpAppStatus userErrors:", userErrors);
+      return false;
+    }
     return true;
   } catch (err) {
     console.warn("[StackUp] Could not force app status metafield:", err?.message || err);

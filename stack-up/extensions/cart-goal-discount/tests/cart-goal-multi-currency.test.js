@@ -507,6 +507,88 @@ describe("Cart Goal Functions - Multi-Currency Precision Tests", () => {
       expect(candidate.value.fixedAmount.amount).toBe("30.00");
       expect(candidate.value.fixedAmount.appliesToEachItem).toBe(false);
     });
+
+    it("evaluates COLLECTIONS mode via product.inCollections when collectionProductIds is empty (product + shipping)", () => {
+      const colOffers = JSON.stringify([
+        {
+          id: "offer-col-1",
+          title: "Collection Goal",
+          status: "ACTIVE",
+          applyTo: "COLLECTIONS",
+          collections: [{ id: "gid://shopify/Collection/555", title: "Summer", handle: "summer" }],
+          collectionProductIds: [],
+          products: [],
+          tiers: [
+            {
+              minAmount: 100,
+              discountType: "PERCENTAGE",
+              discountValue: 15,
+              hasDiscount: true,
+              hasFreeShipping: true,
+              label: "15% off + Free Shipping",
+            },
+          ],
+        },
+      ]);
+
+      const input = {
+        presentmentCurrencyRate: "1.0",
+        discount: { discountClasses: ["PRODUCT", "SHIPPING"] },
+        shop: {
+          appStatus: { value: "true" },
+          cartGoalOffers: { value: colOffers },
+        },
+        cart: {
+          attribute: { value: "true" },
+          lines: [
+            {
+              id: "gid://shopify/CartLine/1",
+              quantity: 1,
+              cost: { subtotalAmount: { amount: "120.00" }, amountPerQuantity: { amount: "120.00" } },
+              merchandise: {
+                __typename: "ProductVariant",
+                id: "gid://shopify/ProductVariant/1",
+                product: {
+                  id: "gid://shopify/Product/10",
+                  inCollections: [{ collectionId: "gid://shopify/Collection/555", isMember: true }],
+                },
+              },
+            },
+            {
+              id: "gid://shopify/CartLine/2",
+              quantity: 1,
+              cost: { subtotalAmount: { amount: "50.00" }, amountPerQuantity: { amount: "50.00" } },
+              merchandise: {
+                __typename: "ProductVariant",
+                id: "gid://shopify/ProductVariant/2",
+                product: {
+                  id: "gid://shopify/Product/20",
+                  inCollections: [{ collectionId: "gid://shopify/Collection/555", isMember: false }],
+                },
+              },
+            },
+          ],
+          deliveryGroups: [
+            {
+              id: "gid://shopify/CartDeliveryGroup/1",
+              deliveryOptions: [{ deliveryMethodType: "SHIPPING" }],
+            },
+          ],
+        },
+      };
+
+      const lineRes = cartLinesDiscountsGenerateRun(input);
+      expect(lineRes.operations.length).toBe(1);
+      const lineCand = lineRes.operations[0].productDiscountsAdd.candidates[0];
+      expect(lineCand.value.percentage.value).toBe(15);
+      // Only CartLine/1 (in collection 555) is discounted
+      expect(lineCand.targets.length).toBe(1);
+      expect(lineCand.targets[0].cartLine.id).toBe("gid://shopify/CartLine/1");
+
+      const shipRes = cartDeliveryOptionsDiscountsGenerateRun(input);
+      expect(shipRes.operations.length).toBe(1);
+      expect(shipRes.operations[0].deliveryDiscountsAdd.candidates[0].value.percentage.value).toBe(100);
+    });
   });
 });
 

@@ -382,7 +382,10 @@ export const action = async ({ request, params }) => {
                 where: offerWhere,
                 data: { status: "EXPIRED" },
             });
-            await syncAllActiveOffersToShopMetafield(admin);
+            const syncResult = await syncAllActiveOffersToShopMetafield(admin);
+            if (syncResult && syncResult.success === false) {
+                return { error: syncResult.error || "Failed to sync Paired Products deactivation to Shopify." };
+            }
 
             // Best-effort cleanup for any legacy discount node in Shopify
             const targetId = formData.get("discountNodeId") || `gid://shopify/DiscountAutomaticNode/${numericId}`;
@@ -417,7 +420,13 @@ export const action = async ({ request, params }) => {
                 where: offerWhere,
                 data: check.updateData,
             });
-            await syncAllActiveOffersToShopMetafield(admin);
+            const syncResult = await syncAllActiveOffersToShopMetafield(admin);
+            if (syncResult && syncResult.success === false) {
+                if (existing) {
+                    await prisma.offer.updateMany({ where: offerWhere, data: { status: existing.status, startsAt: existing.startsAt } }).catch(() => { });
+                }
+                return { error: syncResult.error || "Failed to sync Paired Products activation to Shopify." };
+            }
 
             // Best-effort cleanup for any legacy discount node in Shopify
             const targetId = formData.get("discountNodeId") || `gid://shopify/DiscountAutomaticNode/${numericId}`;
@@ -453,7 +462,10 @@ export const action = async ({ request, params }) => {
             await prisma.offer.deleteMany({
                 where: offerWhere,
             });
-            await syncAllActiveOffersToShopMetafield(admin);
+            const syncResult = await syncAllActiveOffersToShopMetafield(admin);
+            if (syncResult && syncResult.success === false) {
+                return { error: syncResult.error || "Offer deleted, but failed to sync Paired Products rules to Shopify. Please run Sync Discounts in Settings." };
+            }
 
             // Best-effort cleanup for any legacy discount node in Shopify
             const deleteId = formData.get("discountNodeId") || `gid://shopify/DiscountAutomaticNode/${numericId}`;
@@ -612,7 +624,10 @@ export const action = async ({ request, params }) => {
         });
 
         // Sync updated bundle data to Shop Metafield for instant storefront rendering
-        await syncAllActiveOffersToShopMetafield(admin);
+        const syncResult = await syncAllActiveOffersToShopMetafield(admin);
+        if (syncResult && syncResult.success === false) {
+            return { error: syncResult.error || "Failed to sync updated Paired Products rules to Shopify. Please try again." };
+        }
 
         return { success: "saved" };
     } catch (err) {

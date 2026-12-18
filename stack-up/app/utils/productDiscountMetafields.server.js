@@ -19,6 +19,19 @@ export { DEFAULT_PRODUCT_DISCOUNT_WIDGET_SETTINGS };
  *    (no `productHandles` or bloated ID arrays).
  */
 
+const MAX_FUNCTION_METAFIELD_BYTES = 10240;
+
+async function parseGraphqlResponse(res, context) {
+  if (!res.ok) {
+    throw new Error(`${context}: Shopify API returned HTTP ${res.status}.`);
+  }
+  const json = await res.json();
+  if (Array.isArray(json.errors) && json.errors.length > 0) {
+    throw new Error(`${context}: ${json.errors.map((e) => e.message).join(", ")}`);
+  }
+  return json;
+}
+
 export function getProductDiscountConfiguration(offer) {
   if (!offer) return {};
   try {
@@ -46,43 +59,37 @@ async function resolveCollectionProductIds(admin, collections = []) {
       ? String(rawId)
       : `gid://shopify/Collection/${rawId}`;
 
-    try {
-      let hasNextPage = true;
-      let cursor = null;
-      let pageCount = 0;
+    let hasNextPage = true;
+    let cursor = null;
 
-      while (hasNextPage && pageCount < 4) {
-        pageCount += 1;
-        const res = await admin.graphql(
-          `#graphql
-          query GetCollectionProducts($id: ID!, $cursor: String) {
-            collection(id: $id) {
-              products(first: 250, after: $cursor) {
-                pageInfo {
-                  hasNextPage
-                  endCursor
-                }
-                nodes {
-                  id
-                }
+    while (hasNextPage) {
+      const res = await admin.graphql(
+        `#graphql
+        query GetCollectionProducts($id: ID!, $cursor: String) {
+          collection(id: $id) {
+            products(first: 250, after: $cursor) {
+              pageInfo {
+                hasNextPage
+                endCursor
+              }
+              nodes {
+                id
               }
             }
-          }`,
-          { variables: { id: colGid, cursor } }
-        );
-        const json = await res.json();
-        const prodConn = json.data?.collection?.products;
-        const nodes = prodConn?.nodes || [];
-        for (const n of nodes) {
-          if (n?.id) {
-            productIds.add(String(n.id).split("/").pop());
           }
+        }`,
+        { variables: { id: colGid, cursor } }
+      );
+      const json = await parseGraphqlResponse(res, `Failed to load products for collection ${colGid}`);
+      const prodConn = json.data?.collection?.products;
+      const nodes = prodConn?.nodes || [];
+      for (const n of nodes) {
+        if (n?.id) {
+          productIds.add(String(n.id).split("/").pop());
         }
-        hasNextPage = Boolean(prodConn?.pageInfo?.hasNextPage);
-        cursor = prodConn?.pageInfo?.endCursor || null;
       }
-    } catch (err) {
-      console.warn(`[ProductDiscountMetafields] Failed to resolve collection ${colGid}:`, err.message);
+      hasNextPage = Boolean(prodConn?.pageInfo?.hasNextPage);
+      cursor = prodConn?.pageInfo?.endCursor || null;
     }
   }
 
@@ -110,10 +117,8 @@ async function cleanupStaleProductDiscountMetafields(admin, activeProductIdsSet)
     const toDelete = [];
     let hasNextPage = true;
     let cursor = null;
-    let pages = 0;
 
-    while (hasNextPage && pages < 5) {
-      pages += 1;
+    while (hasNextPage) {
       const res = await admin.graphql(
         `#graphql
         query FindProductsWithProductDiscountMeta($cursor: String) {
@@ -129,7 +134,7 @@ async function cleanupStaleProductDiscountMetafields(admin, activeProductIdsSet)
         }`,
         { variables: { cursor } }
       );
-      const json = await res.json();
+      const json = await parseGraphqlResponse(res, "Failed to scan stale Product Discount metafields");
       const conn = json.data?.products;
       const nodes = conn?.nodes || [];
       for (const n of nodes) {
@@ -159,7 +164,7 @@ async function cleanupStaleProductDiscountMetafields(admin, activeProductIdsSet)
         }`,
         { variables: { metafields: batch } }
       );
-      const delJson = await delRes.json();
+      const delJson = await parseGraphqlResponse(delRes, "Failed to delete stale Product Discount metafields");
       const delErrors = delJson.data?.metafieldsDelete?.userErrors || [];
       if (delErrors.length > 0) {
         throw new Error(delErrors.map((e) => e.message).join(", "));
@@ -188,7 +193,7 @@ export async function syncAllActiveProductDiscountOffersToShopMetafield(admin) {
       }`
     );
 
-    const shopJson = await shopRes.json();
+    const shopJson = await parseGraphqlResponse(shopRes, "Failed to load shop info for Product Discount sync");
     const shopId = shopJson.data?.shop?.id;
     const shopDomain = shopJson.data?.shop?.myshopifyDomain || "";
     const ianaTimezone = shopJson.data?.shop?.ianaTimezone || "UTC";
@@ -344,13 +349,21 @@ export async function syncAllActiveProductDiscountOffersToShopMetafield(admin) {
     }
 
     // 1. Write compact Shop metafields
+    const shopOffersJson = JSON.stringify(shopOffersPayload);
+    const shopOffersBytes = Buffer.byteLength(shopOffersJson, "utf8");
+    if (shopOffersBytes > MAX_FUNCTION_METAFIELD_BYTES) {
+      throw new Error(
+        `Your active Product Discount rules are too large (${(shopOffersBytes / 1024).toFixed(1)} KB, max 10 KB). Please deactivate or shorten some storewide/product offers and try again.`
+      );
+    }
+
     const shopMetafieldsToSet = [
       {
         ownerId: shopId,
         namespace: "stack_up",
         key: "product_discount_offers",
         type: "json",
-        value: JSON.stringify(shopOffersPayload),
+        value: shopOffersJson,
       },
     ];
 
@@ -374,7 +387,7 @@ export async function syncAllActiveProductDiscountOffersToShopMetafield(admin) {
       }`,
       { variables: { metafields: shopMetafieldsToSet } }
     );
-    const setShopJson = await setShopRes.json();
+    const setShopJson = await parseGraphqlResponse(setShopRes, "Failed to save Product Discount shop metafield");
     const shopErrors = setShopJson.data?.metafieldsSet?.userErrors || [];
     if (shopErrors.length > 0) {
       throw new Error(shopErrors.map((e) => e.message).join(", "));
@@ -405,10 +418,10 @@ export async function syncAllActiveProductDiscountOffersToShopMetafield(admin) {
         }`,
         { variables: { metafields: batch } }
       );
-      const json = await res.json();
+      const json = await parseGraphqlResponse(res, "Failed to save Product Discount product metafields");
       const errs = json.data?.metafieldsSet?.userErrors || [];
       if (errs.length > 0) {
-        console.warn("[ProductDiscountMetafields] Batch warning:", errs);
+        throw new Error(errs.map((e) => e.message).join(", "));
       }
     }
 

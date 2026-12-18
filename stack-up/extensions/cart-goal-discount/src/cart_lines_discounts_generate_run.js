@@ -113,7 +113,21 @@ export function cartLinesDiscountsGenerateRun(input) {
             return pid === lineProdNum;
           });
         } else if (offer.applyTo === "COLLECTIONS") {
-          isEligible = Array.isArray(offer.collectionProductIds) && offer.collectionProductIds.length > 0 && offer.collectionProductIds.includes(lineProdNum);
+          const targetColIds = new Set(
+            (Array.isArray(offer.collections) ? offer.collections : [])
+              .map((c) => String(c?.id || c || "").split("/").pop())
+              .filter(Boolean)
+          );
+          const inMemberCol =
+            Array.isArray(line.merchandise?.product?.inCollections) &&
+            line.merchandise.product.inCollections.some(
+              (c) => c && c.isMember && targetColIds.has(String(c.collectionId || "").split("/").pop())
+            );
+          const inLegacyPool =
+            Array.isArray(offer.collectionProductIds) &&
+            offer.collectionProductIds.length > 0 &&
+            offer.collectionProductIds.includes(lineProdNum);
+          isEligible = inMemberCol || inLegacyPool;
         }
       }
 

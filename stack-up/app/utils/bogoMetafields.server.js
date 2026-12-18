@@ -1,6 +1,17 @@
 import prisma from "../db.server.js";
 import { computeOfferStatus } from "./timezone.js";
 
+async function parseGraphqlResponse(res, context) {
+  if (!res.ok) {
+    throw new Error(`${context}: Shopify API returned HTTP ${res.status}.`);
+  }
+  const json = await res.json();
+  if (Array.isArray(json.errors) && json.errors.length > 0) {
+    throw new Error(`${context}: ${json.errors.map((e) => e.message).join(", ")}`);
+  }
+  return json;
+}
+
 /**
  * ============================================================================
  * STACKUP BOGO & BUY X GET Y - PRODUCT-LEVEL METAFELD ENGINE (SHARDED ARCHITECTURE)
@@ -111,32 +122,28 @@ export async function removeBogoMetafieldFromProducts(admin, productIds = []) {
       key: "bogo_offer",
     }));
 
-    try {
-      const res = await admin.graphql(
-        `#graphql
-        mutation DeleteProductBogoMetafields($metafields: [MetafieldIdentifierInput!]!) {
-          metafieldsDelete(metafields: $metafields) {
-            deletedMetafields {
-              ownerId
-              namespace
-              key
-            }
-            userErrors {
-              field
-              message
-            }
+    const res = await admin.graphql(
+      `#graphql
+      mutation DeleteProductBogoMetafields($metafields: [MetafieldIdentifierInput!]!) {
+        metafieldsDelete(metafields: $metafields) {
+          deletedMetafields {
+            ownerId
+            namespace
+            key
           }
-        }`,
-        { variables: { metafields: deleteInputs } }
-      );
+          userErrors {
+            field
+            message
+          }
+        }
+      }`,
+      { variables: { metafields: deleteInputs } }
+    );
 
-      const json = await res.json();
-      const userErrors = json.data?.metafieldsDelete?.userErrors || [];
-      if (userErrors.length > 0) {
-        console.warn("[BogoMetafields] Warning deleting product bogo metafields:", userErrors);
-      }
-    } catch (err) {
-      console.warn("[BogoMetafields] Error deleting product bogo metafields:", err);
+    const json = await parseGraphqlResponse(res, "Failed to delete BOGO product metafields");
+    const userErrors = json.data?.metafieldsDelete?.userErrors || [];
+    if (userErrors.length > 0) {
+      throw new Error(`Failed to delete BOGO product metafields: ${userErrors.map((e) => e.message).join(", ")}`);
     }
   }
 }
@@ -149,7 +156,7 @@ export async function removeBogoMetafieldFromProducts(admin, productIds = []) {
  * @param {string} [shopDomain] - Optional explicit shop domain from session
  */
 export async function syncAllActiveBogoOffersToShopMetafield(admin, shopDomain = null) {
-  if (!admin) return;
+  if (!admin) return { success: false, error: "Shopify admin client is unavailable." };
 
   try {
     const shopRes = await admin.graphql(
@@ -161,14 +168,15 @@ export async function syncAllActiveBogoOffersToShopMetafield(admin, shopDomain =
         }
       }`
     );
-    const shopJson = await shopRes.json();
+    const shopJson = await parseGraphqlResponse(shopRes, "Failed to load shop info for BOGO sync");
     const shopId = shopJson.data?.shop?.id;
-    if (!shopId) return;
+    if (!shopId) {
+      throw new Error("Could not retrieve Shop ID for BOGO sync.");
+    }
 
     const canonicalShop = (shopDomain || shopJson.data?.shop?.myshopifyDomain || "").trim();
     if (!canonicalShop) {
-      console.warn("[BogoSync] No shop domain available, aborting metafield sync.");
-      return;
+      throw new Error("Could not determine shop domain for BOGO sync.");
     }
     const cleanShop = canonicalShop.replace(".myshopify.com", "");
     const shopFilter = {
@@ -307,15 +315,15 @@ export async function syncAllActiveBogoOffersToShopMetafield(admin, shopDomain =
       const res = await admin.graphql(mutation, {
         variables: { metafields: chunk },
       });
-      const json = await res.json();
+      const json = await parseGraphqlResponse(res, "Failed to save BOGO product metafields");
       const userErrors = json.data?.metafieldsSet?.userErrors || [];
       if (userErrors.length > 0) {
-        console.warn("[BogoMetafields] UserErrors saving product BOGO metafields:", userErrors);
+        throw new Error(`Failed to save BOGO product metafields: ${userErrors.map((e) => e.message).join(", ")}`);
       }
     }
 
     // 6. Ensure shop-level metafield is kept empty `{}` (2 bytes)
-    await admin.graphql(
+    const emptyRes = await admin.graphql(
       `#graphql
       mutation EmptyShopBogoMetafield($metafields: [MetafieldsSetInput!]!) {
         metafieldsSet(metafields: $metafields) {
@@ -341,9 +349,16 @@ export async function syncAllActiveBogoOffersToShopMetafield(admin, shopDomain =
         },
       }
     );
+    const emptyJson = await parseGraphqlResponse(emptyRes, "Failed to clear legacy BOGO shop metafield");
+    const emptyErrors = emptyJson.data?.metafieldsSet?.userErrors || [];
+    if (emptyErrors.length > 0) {
+      throw new Error(`Failed to clear legacy BOGO shop metafield: ${emptyErrors.map((e) => e.message).join(", ")}`);
+    }
 
+    return { success: true };
   } catch (err) {
     console.error("[BogoMetafields] Error syncing BOGO offers to product metafields:", err);
+    return { success: false, error: err.message };
   }
 }
 

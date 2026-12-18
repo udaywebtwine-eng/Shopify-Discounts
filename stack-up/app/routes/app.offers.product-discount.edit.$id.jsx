@@ -140,7 +140,12 @@ export const action = async ({ request, params }) => {
 
   if (intent === "delete") {
     await prisma.offer.delete({ where: { id: existing.id } });
-    await syncAllActiveProductDiscountOffersToShopMetafield(admin);
+    const syncResult = await syncAllActiveProductDiscountOffersToShopMetafield(admin);
+    if (syncResult && syncResult.success === false) {
+      return {
+        error: syncResult.error || "Offer deleted, but failed to sync rules to Shopify. Please run Sync Discounts in Settings.",
+      };
+    }
     return redirect("/app/offers");
   }
 
@@ -158,7 +163,16 @@ export const action = async ({ request, params }) => {
       where: { id: existing.id },
       data: updateData,
     });
-    await syncAllActiveProductDiscountOffersToShopMetafield(admin);
+    const syncResult = await syncAllActiveProductDiscountOffersToShopMetafield(admin);
+    if (syncResult && syncResult.success === false) {
+      await prisma.offer.update({
+        where: { id: existing.id },
+        data: { status: existing.status, startsAt: existing.startsAt },
+      }).catch(() => { });
+      return {
+        error: syncResult.error || "Failed to sync Product Discount status to Shopify. Please try again.",
+      };
+    }
     return { success: true, toggledStatus: nextStatus };
   }
 
@@ -280,7 +294,12 @@ export const action = async ({ request, params }) => {
       },
     });
 
-    await syncAllActiveProductDiscountOffersToShopMetafield(admin);
+    const syncResult = await syncAllActiveProductDiscountOffersToShopMetafield(admin);
+    if (syncResult && syncResult.success === false) {
+      return {
+        error: syncResult.error || "Failed to sync Product Discount rules to Shopify. Please try again.",
+      };
+    }
     await ensureMasterDiscounts(admin).catch(() => { });
 
     return { success: true };

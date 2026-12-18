@@ -1,4 +1,4 @@
-query CartInput {
+query CartInput($collectionIds: [ID!] = []) {
   presentmentCurrencyRate
   shop {
     appStatus: metafield(namespace: "stack_up", key: "stack_up_app_enabled") {
@@ -26,6 +26,10 @@ query CartInput {
           id
           product {
             id
+            inCollections(ids: $collectionIds) {
+              collectionId
+              isMember
+            }
             mixMatchOffer: metafield(namespace: "stack_up", key: "mix_match_offer") {
               value
             }

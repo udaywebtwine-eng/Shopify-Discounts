@@ -203,7 +203,7 @@ export const action = async ({ request }) => {
       announcementPages,
     };
 
-    await prisma.offer.create({
+    const createdOffer = await prisma.offer.create({
       data: {
         shop,
         discountId,
@@ -221,7 +221,13 @@ export const action = async ({ request }) => {
       },
     });
 
-    await syncAllActiveProductDiscountOffersToShopMetafield(admin);
+    const syncResult = await syncAllActiveProductDiscountOffersToShopMetafield(admin);
+    if (syncResult && syncResult.success === false) {
+      await prisma.offer.delete({ where: { id: createdOffer.id } }).catch(() => { });
+      return {
+        error: syncResult.error || "Failed to sync Product Discount rules to Shopify. Please try again.",
+      };
+    }
     await ensureMasterDiscounts(admin).catch(() => { });
 
     return redirect("/app/offers");

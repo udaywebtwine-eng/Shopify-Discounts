@@ -13,6 +13,8 @@ import { syncAllActiveSelectedOffersToShopMetafield } from "../utils/selectedOff
 import { syncAllActiveVolumeOffersToShopMetafield } from "../utils/volumeMetafields.server";
 import { syncAllActiveBogoOffersToShopMetafield } from "../utils/bogoMetafields.server";
 import { syncAllActiveCartGoalOffersToShopMetafield } from "../utils/cartGoalMetafields.server";
+import { syncAllActiveMixMatchOffersToShopMetafield } from "../utils/mixMatchMetafields.server";
+import { syncAllActiveProductDiscountOffersToShopMetafield } from "../utils/productDiscountMetafields.server";
 
 export const loader = async ({ request }) => {
     const { admin, session } = await authenticate.admin(request);
@@ -94,21 +96,34 @@ export const action = async ({ request }) => {
     if (actionType === "resync_discounts") {
         await cleanupLegacyDiscounts(admin).catch((e) => console.warn("Cleanup error:", e));
         const res = await ensureMasterDiscounts(admin);
-        await Promise.all([
-            syncAllActiveOffersToShopMetafield(admin).catch(() => { }),
-            syncAllActiveSelectedOffersToShopMetafield(admin).catch(() => { }),
-            syncAllActiveVolumeOffersToShopMetafield(admin).catch(() => { }),
-            syncAllActiveBogoOffersToShopMetafield(admin).catch(() => { }),
-            syncAllActiveCartGoalOffersToShopMetafield(admin).catch(() => { }),
+        const results = await Promise.allSettled([
+            syncAllActiveOffersToShopMetafield(admin),
+            syncAllActiveSelectedOffersToShopMetafield(admin),
+            syncAllActiveVolumeOffersToShopMetafield(admin),
+            syncAllActiveBogoOffersToShopMetafield(admin),
+            syncAllActiveCartGoalOffersToShopMetafield(admin),
+            syncAllActiveMixMatchOffersToShopMetafield(admin, session.shop),
+            syncAllActiveProductDiscountOffersToShopMetafield(admin, session.shop),
         ]);
-        return Response.json({ success: true, message: "Discounts synced.", masterDiscounts: res });
+        const failed = results.filter(
+            (r) => r.status === "rejected" || (r.status === "fulfilled" && r.value && r.value.success === false)
+        );
+        if (failed.length > 0) {
+            console.warn("[Settings:resync_discounts] Partial sync failures:", failed);
+            return Response.json({
+                success: false,
+                message: "Some discounts could not finish syncing. Please try again in a moment.",
+                masterDiscounts: res,
+            });
+        }
+        return Response.json({ success: true, message: "All discounts synced.", masterDiscounts: res });
     }
 
     return Response.json({ success: false });
 };
 
 export default function Settings() {
-    const { masterDiscounts, activeCombinations, discountsAdminUrl } = useLoaderData();
+    const { activeCombinations, discountsAdminUrl } = useLoaderData();
     const shopify = useAppBridge();
     const fetcher = useFetcher();
 
@@ -119,7 +134,9 @@ export default function Settings() {
     useEffect(() => {
         if (fetcher.data?.message) {
             try {
-                shopify.toast.show(fetcher.data.message);
+                shopify.toast.show(fetcher.data.message, {
+                    isError: fetcher.data.success === false,
+                });
             } catch {
                 // ignore if outside bridge
             }
@@ -258,7 +275,7 @@ export default function Settings() {
                                 >
 
                                     Privacy policy
-                                    <s-icon type="upload" />
+                                    ↗
 
                                 </s-button>
                             </s-stack>

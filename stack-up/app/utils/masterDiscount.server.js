@@ -1222,3 +1222,138 @@ export async function cleanupLegacyDiscounts(admin) {
     return { deletedCount: 0, deletedIds: [] };
   }
 }
+
+/**
+ * Shared helper that updates a Master Automatic Discount's `$app:discount.function_configuration`
+ * metafield with the deduplicated list of active Collection GIDs so `inCollections($collectionIds)`
+ * works natively in Shopify Functions.
+ */
+async function syncMasterFunctionCollectionIds(admin, { masterKey, label, collectionIds = [] }) {
+  if (!admin) return { success: false, error: "Missing Shopify admin client" };
+
+  try {
+    const statusMap = await getMasterDiscountsStatus(admin);
+    let master = statusMap?.[masterKey] || null;
+    if (!master?.nodeId) {
+      const ensured = await ensureMasterDiscounts(admin);
+      master = ensured?.[masterKey] || null;
+    }
+    if (!master?.nodeId) {
+      console.warn(`[MasterDiscount] ${label} Master Discount node not found.`);
+      return {
+        success: false,
+        error: `${label} automatic discount wasn't found in Shopify. Go to Settings and click Sync discounts, then try again.`,
+      };
+    }
+
+    const normalizedCollectionIds = Array.from(
+      new Set(
+        (Array.isArray(collectionIds) ? collectionIds : [])
+          .map((id) => {
+            const raw = String(id || "").trim();
+            if (!raw) return "";
+            return raw.startsWith("gid://") ? raw : `gid://shopify/Collection/${raw.split("/").pop()}`;
+          })
+          .filter(Boolean)
+      )
+    );
+
+    const payloadJson = JSON.stringify({
+      isMaster: true,
+      collectionIds: normalizedCollectionIds,
+    });
+
+    if (Buffer.byteLength(payloadJson, "utf8") > 10000) {
+      return {
+        success: false,
+        error: `Too many collections are selected across your active ${label} offers. Please remove a few collections and try again.`,
+      };
+    }
+
+    const numericId = String(master.nodeId).split("/").pop();
+    const ownerCandidates = Array.from(
+      new Set([
+        master.nodeId,
+        numericId ? `gid://shopify/DiscountAutomaticNode/${numericId}` : "",
+        numericId ? `gid://shopify/DiscountNode/${numericId}` : "",
+      ].filter(Boolean))
+    );
+
+    const mutation = `#graphql
+      mutation SetMasterDiscountFunctionConfig($metafields: [MetafieldsSetInput!]!) {
+        metafieldsSet(metafields: $metafields) {
+          metafields {
+            id
+          }
+          userErrors {
+            field
+            message
+          }
+        }
+      }
+    `;
+
+    let lastError = null;
+    for (const ownerId of ownerCandidates) {
+      try {
+        const res = await admin.graphql(mutation, {
+          variables: {
+            metafields: [
+              {
+                ownerId,
+                namespace: "$app:discount",
+                key: "function_configuration",
+                type: "json",
+                value: payloadJson,
+              },
+            ],
+          },
+        });
+        if (!res.ok) {
+          lastError = `HTTP ${res.status}`;
+          continue;
+        }
+        const json = await res.json();
+        if (Array.isArray(json?.errors) && json.errors.length > 0) {
+          lastError = json.errors.map((e) => e?.message || String(e)).join("; ");
+          continue;
+        }
+        const userErrors = json?.data?.metafieldsSet?.userErrors || [];
+        if (userErrors.length === 0) {
+          return { success: true };
+        }
+        lastError = userErrors.map((u) => u.message).join("; ");
+      } catch (innerErr) {
+        lastError = innerErr?.message || String(innerErr);
+      }
+    }
+
+    console.error(`[MasterDiscount] Failed updating ${label} master config:`, lastError);
+    return {
+      success: false,
+      error: `Could not update the ${label} discount in Shopify right now. Please try again or click Sync discounts in Settings.`,
+    };
+  } catch (err) {
+    console.error(`[MasterDiscount] Error updating ${label} function config:`, err);
+    return {
+      success: false,
+      error: `Could not update the ${label} discount in Shopify right now. Please try again.`,
+    };
+  }
+}
+
+export async function updateMixMatchMasterFunctionConfig(admin, collectionIds = []) {
+  return syncMasterFunctionCollectionIds(admin, {
+    masterKey: "mixMatchMaster",
+    label: "Mix & Match",
+    collectionIds,
+  });
+}
+
+export async function updateCartGoalMasterFunctionConfig(admin, collectionIds = []) {
+  return syncMasterFunctionCollectionIds(admin, {
+    masterKey: "cartGoalMaster",
+    label: "Cart Goal",
+    collectionIds,
+  });
+}

@@ -3,7 +3,6 @@ import db from "../db.server";
 import {
   getOfferProductIds,
   safeSaveOrderUsage,
-  cleanupMismatchedOrders,
   computeAttributedNetForOffer,
   computeAttributedNetForOrder,
 } from "../utils/orders.server";
@@ -73,10 +72,6 @@ export const action = async ({ request }) => {
   }
 
   const orderTime = payload.created_at ? new Date(payload.created_at).getTime() : Date.now();
-  const hasMasterSelected = appliedTitles.some((t) => (t.includes("stackup") || t.includes("stack-up")) && t.includes("selected"));
-  const hasMasterPaired = appliedTitles.some((t) => (t.includes("stackup") || t.includes("stack-up")) && t.includes("paired"));
-  const hasMasterVolume = appliedTitles.some((t) => ((t.includes("stackup") || t.includes("stack-up")) && (t.includes("volume") || t.includes("quantity"))) || t.includes("volume discount") || t.includes("buy more") || t.includes("quantity break"));
-  const hasMasterBogo = appliedTitles.some((t) => (t.includes("stackup") || t.includes("stack-up")) && (t.includes("bogo") || t.includes("buy x") || t.includes("buy 1")));
   const hasStackupOrderMarker =
     (Array.isArray(payload.note_attributes) &&
       payload.note_attributes.some((a) => String(a?.name || a?.key || "") === "_stackup_embed_active")) ||
@@ -84,21 +79,27 @@ export const action = async ({ request }) => {
       Array.isArray(item.properties) &&
       item.properties.some((p) => String(p?.name || p?.key || "") === "_stackup_bundle")
     );
+  const hasMixMatchBundleProp = orderLines.some((item) =>
+    Array.isArray(item.properties) &&
+    item.properties.some(
+      (p) => String(p?.name || p?.key || "") === "_stackup_bundle" && String(p?.value || "").includes("mix_match")
+    )
+  );
+  const hasMasterSelected = appliedTitles.some((t) => (t.includes("stackup") || t.includes("stack-up")) && t.includes("selected"));
+  const hasMasterPaired = appliedTitles.some((t) => (t.includes("stackup") || t.includes("stack-up")) && t.includes("paired"));
+  const hasMasterVolume = appliedTitles.some(
+    (t) =>
+      ((t.includes("stackup") || t.includes("stack-up")) && (t.includes("volume") || t.includes("quantity"))) ||
+      (hasStackupOrderMarker && (t.includes("volume discount") || t.includes("buy more") || t.includes("quantity break")))
+  );
+  const hasMasterBogo = appliedTitles.some((t) => (t.includes("stackup") || t.includes("stack-up")) && (t.includes("bogo") || t.includes("buy x") || t.includes("buy 1")));
   const hasMasterCartGoal = appliedTitles.some((t) =>
     ((t.includes("stackup") || t.includes("stack-up")) && (t.includes("cart goal") || t.includes("cart_goal"))) ||
-    t.includes("cart goal") ||
-    (hasStackupOrderMarker && (t.includes("free gift") || t.includes("free shipping")))
+    (hasStackupOrderMarker && (t.includes("cart goal") || t.includes("free gift") || t.includes("free shipping")))
   );
-  const hasMasterMixMatch = appliedTitles.some((t) =>
-    ((t.includes("stackup") || t.includes("stack-up")) && (t.includes("mix") || t.includes("box"))) ||
-    t.includes("mix & match") ||
-    t.includes("mix-match") ||
-    t.includes("mix and match") ||
-    t.includes("build a box") ||
-    t.includes("custom box") ||
-    t.includes("box") ||
-    t.includes("bundle")
-  );
+  const hasMasterMixMatch =
+    hasMixMatchBundleProp ||
+    appliedTitles.some((t) => (t.includes("stackup") || t.includes("stack-up")) && t.includes("mix"));
   const hasMasterProductDiscount = appliedTitles.some((t) =>
     (t.includes("stackup") || t.includes("stack-up")) && t.includes("product discount")
   );
@@ -137,13 +138,8 @@ export const action = async ({ request }) => {
         hasMatchingProduct = true;
       }
     } else if (off.type === "MIX_MATCH") {
-      // For Mix & Match, check bundle line item property, applied discount, or matching products
-      const hasBundleProp = orderLines.some((item) =>
-        (item.properties || []).some(
-          (p) => (p.name === "_stackup_bundle" || p.key === "_stackup_bundle") && String(p.value).includes("mix_match")
-        )
-      );
-      if (hasBundleProp || hasMasterMixMatch) {
+      // For Mix & Match, check bundle line item property or matching products
+      if (hasMixMatchBundleProp) {
         hasMatchingProduct = true;
       } else if (offerProductIds.size > 0) {
         for (const pid of offerProductIds) {
@@ -402,10 +398,26 @@ export const action = async ({ request }) => {
         offerId: matched.offer.id,
         createdAt: payload.created_at ? new Date(payload.created_at) : new Date(),
       });
-    }
 
-    // Audit to guarantee numbers match perfectly
-    await cleanupMismatchedOrders(shop);
+      // Recalculate totals only for the matched offer using a single SQL aggregate
+      const agg = await db.orderUsage.aggregate({
+        where: { offerId: matched.offer.id },
+        _count: { _all: true },
+        _sum: {
+          totalPrice: true,
+          discountAmount: true,
+        },
+      });
+
+      await db.offer.update({
+        where: { id: matched.offer.id },
+        data: {
+          usageCount: agg._count?._all || 0,
+          totalRevenue: agg._sum?.totalPrice || 0,
+          totalDiscountAmount: agg._sum?.discountAmount || 0,
+        },
+      });
+    }
 
     // Record billing revenue using matched StackUp items only (Paid immediately; COD as PENDING_COD)
     const billingNetAmount = computeAttributedNetForOrder(matchedOffers, netSubtotal);

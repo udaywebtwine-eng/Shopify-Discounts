@@ -62,6 +62,7 @@ export const action = async ({ request }) => {
     }
   } catch (err) {
     console.error("[Webhook: app_subscriptions/update] Error:", err);
+    return new Response("Internal error", { status: 500 });
   }
 
   return new Response(null, { status: 200 });

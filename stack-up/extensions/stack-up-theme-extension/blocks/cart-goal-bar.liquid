@@ -24,13 +24,19 @@
     {% endif %}
     <script id="stackup-cart-collection-map" type="application/json">
       {
-      {% for item in cart.items %}
+      {% assign seen_cg_pids = ',' %}{% assign cg_first = true %}
+      {% for item in cart.items %}{% assign pid_key = ',' | append: item.product_id | append: ',' %}{% unless seen_cg_pids contains pid_key %}{% assign seen_cg_pids = seen_cg_pids | append: item.product_id | append: ',' %}{% unless cg_first %},{% endunless %}{% assign cg_first = false %}
       "{{ item.product_id }}": [
       {% for c in item.product.collections %}
       "{{ c.id }}", "{{ c.handle }}"{% unless forloop.last %},{% endunless %}
       {% endfor %}
-      ]{% unless forloop.last %},{% endunless %}
+      ]{% endunless %}{% endfor %}
+      {% if product != blank %}{% assign prod_key = ',' | append: product.id | append: ',' %}{% unless seen_cg_pids contains prod_key %}{% unless cg_first %},{% endunless %}
+      "{{ product.id }}": [
+      {% for c in product.collections %}
+      "{{ c.id }}", "{{ c.handle }}"{% unless forloop.last %},{% endunless %}
       {% endfor %}
+      ]{% endunless %}{% endif %}
       }
     </script>
     <div

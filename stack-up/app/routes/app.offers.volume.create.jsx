@@ -242,7 +242,13 @@ export const action = async ({ request }) => {
 
 
     // Sync to Shopify Metafields
-    await syncAllActiveVolumeOffersToShopMetafield(admin);
+    const syncResult = await syncAllActiveVolumeOffersToShopMetafield(admin);
+    if (syncResult && syncResult.success === false) {
+      await prisma.offer.deleteMany({ where: { shop: session.shop, numericId } }).catch(() => { });
+      return {
+        error: syncResult.error || "Failed to sync Volume Discount rules to Shopify. Please try again.",
+      };
+    }
 
     return redirect("/app/offers?created=true");
   } catch (err) {

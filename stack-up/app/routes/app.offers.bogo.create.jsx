@@ -206,7 +206,13 @@ export const action = async ({ request }) => {
 
 
     // Sync to Shopify Product Metafields
-    await syncAllActiveBogoOffersToShopMetafield(admin);
+    const syncResult = await syncAllActiveBogoOffersToShopMetafield(admin);
+    if (syncResult && syncResult.success === false) {
+      await prisma.offer.deleteMany({ where: { shop: session.shop, numericId } }).catch(() => { });
+      return {
+        error: syncResult.error || "Failed to sync BOGO rules to Shopify. Please try again.",
+      };
+    }
 
     return redirect("/app/offers?created=true");
   } catch (err) {

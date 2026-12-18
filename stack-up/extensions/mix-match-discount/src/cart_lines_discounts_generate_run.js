@@ -118,9 +118,17 @@ export function cartLinesDiscountsGenerateRun(input) {
       });
     }
 
+    const memberColIds = Array.isArray(prod.inCollections)
+      ? prod.inCollections
+          .filter((c) => c && c.isMember && c.collectionId)
+          .map((c) => getNumericId(c.collectionId))
+          .filter(Boolean)
+      : [];
+
     bundleGroups.get(bundleGroupKey).lines.push({
       line,
       prodNumId,
+      memberColIds,
       lineQty,
     });
   }
@@ -141,14 +149,22 @@ export function cartLinesDiscountsGenerateRun(input) {
     const maxItems = Math.max(minItems, parseInt(offerRules.max || minItems, 10));
     const allowDuplicates = Boolean(offerRules.dup);
     const maxQuantityPerProduct = offerRules.maxPerProd ? parseInt(offerRules.maxPerProd, 10) : null;
-    const pool = Array.isArray(offerRules.pool) ? new Set(offerRules.pool.map(String)) : null;
+    const pool = Array.isArray(offerRules.pool) && offerRules.pool.length > 0
+      ? new Set(offerRules.pool.map(String))
+      : null;
+    const colIds = Array.isArray(offerRules.colIds) && offerRules.colIds.length > 0
+      ? new Set(offerRules.colIds.map(String))
+      : null;
 
-    // Filter lines that are in the eligible pool (strictly fail-closed for all modes)
+    // Filter lines that are in the eligible pool or matching collections (strictly fail-closed)
     const eligibleGroupLines = lines.filter((l) => {
-      if (!pool || pool.size === 0) {
-        return false;
+      if (pool && pool.has(l.prodNumId)) {
+        return true;
       }
-      return pool.has(l.prodNumId);
+      if (colIds && Array.isArray(l.memberColIds) && l.memberColIds.some((cid) => colIds.has(cid))) {
+        return true;
+      }
+      return false;
     });
 
     if (eligibleGroupLines.length === 0) {

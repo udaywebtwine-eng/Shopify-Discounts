@@ -451,6 +451,13 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
   function isExcludedContainer(el) {
     if (
       el.closest(
+        'cart-drawer, cart-drawer-component, .cart-drawer, #cart-drawer, #CartDrawer, [id*="cart-drawer"], [id*="CartDrawer"], cart-items, cart-items-component, .cart-items, .cart__items, #main-cart-items, .cart-item, [data-cart-item], form[action="/cart"], form[action^="/cart?"], .stackup-cart-goal-wrapper, .stackup-cart-goal-card'
+      )
+    ) {
+      return true;
+    }
+    if (
+      el.closest(
         'predictive-search, predictive-search-component, .predictive-search, search-modal, [id*="search-modal"], [id*="predictive-search"], [role="dialog"], dialog'
       )
     ) {
@@ -458,7 +465,7 @@ import { getStackUpCoordinator } from './lib/cartCoordinator.js';
     }
     return Boolean(
       el.closest(
-        'header, nav, footer, cart-drawer, .cart-drawer, #cart-drawer, [hidden], template'
+        'header, nav, footer, [hidden], template'
       )
     );
   }
